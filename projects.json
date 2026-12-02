@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-02T15:44:01+00:00",
+  "generated": "2026-12-02T16:01:35+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -90,7 +90,7 @@
       ],
       "hasIndex": true,
       "files": [],
-      "updated": "2026-12-02T16:43:51+01:00"
+      "updated": "2026-12-02T17:01:24+01:00"
     },
     {
       "folder": "trading-strategien",
