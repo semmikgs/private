@@ -69,6 +69,9 @@ b, strong { font-weight: 600; }
 .lv:disabled { opacity: .35; cursor: default; }
 .lv .s { font-size: 10px; color: var(--amber); letter-spacing: 1px; font-family: 'Exo 2'; }
 .lv.done { border-color: rgba(52,211,153,0.5); }
+.lv.ext { border-style: dashed; }
+.lv.ext::after { content: '⊕'; position: absolute; font-size: 10px; margin: -34px 0 0 34px; color: var(--muted); }
+.lv { position: relative; }
 .home-foot { margin-top: 36px; display: flex; gap: 24px; align-items: center; color: var(--muted); font-size: 14px; }
 .toggle { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 
@@ -144,3 +147,7 @@ b, strong { font-weight: 600; }
   .layout { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; overflow-y: auto; }
   .logo.small { display: none; }
 }
+
+.sw-flyout-label .blocklyFlyoutLabelText { fill: #64748b !important; font-family: Orbitron, sans-serif !important; font-size: 10px !important; letter-spacing: .12em; }
+.blocklyFlyoutButton { fill: rgba(34,211,238,0.12) !important; }
+.blocklyFlyoutButton .blocklyText { fill: #67e8f9 !important; }

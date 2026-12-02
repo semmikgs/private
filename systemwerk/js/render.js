@@ -21,6 +21,18 @@
     text: '#cbd5e1'
   };
   const OP_COLOR = { schneiden: '#22d3ee', pressen: '#a78bfa', lackieren: '#fbbf24' };
+  const PAL = {
+    factory: {
+      bg: '#060a14', floor: '#0c1526', floorLine: 'rgba(34,211,238,0.06)', floorDot: 'rgba(34,211,238,0.10)',
+      wall: '#111a2e', wallEdge: 'rgba(34,211,238,0.35)', wallHatch: 'rgba(34,211,238,0.08)', glow: '#22d3ee', backdrop: 'rgba(34,211,238,0.07)'
+    },
+    mars: {
+      bg: '#0c0604', floor: '#1d0f09', floorLine: 'rgba(251,146,60,0.06)', floorDot: 'rgba(251,146,60,0.16)',
+      wall: '#2b140b', wallEdge: 'rgba(251,146,60,0.5)', wallHatch: 'rgba(251,146,60,0.07)', glow: '#fb923c', backdrop: 'rgba(251,146,60,0.09)', speckle: true
+    }
+  };
+  // deterministische Pseudo-Zufallszahl je Feld (für Gestein, Krater …)
+  const hash = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + (k || 0) * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
 
   class Stage {
     constructor(canvas) {
@@ -30,9 +42,10 @@
       this.particles = [];
       this.flash = null;
       this.time = 0;
+      this.pal = PAL.factory;
     }
 
-    setWorld(w) { this.world = w; this.particles = []; this.flash = null; this.resize(); }
+    setWorld(w, theme) { this.world = w; this.pal = PAL[theme] || PAL.factory; this.particles = []; this.flash = null; this.resize(); }
 
     resize() {
       const r = this.cv.getBoundingClientRect();
@@ -86,7 +99,7 @@
       const ctx = this.ctx, w = this.world;
       this.time += dt;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-      ctx.fillStyle = C.bg;
+      ctx.fillStyle = this.pal.bg;
       ctx.fillRect(0, 0, this.W, this.H);
       this.drawBackdrop();
       if (!w) return;
@@ -110,6 +123,7 @@
       }
       // Agenten
       for (const a of w.agents) if (a.kind === 'arm') this.drawArm(a, t);
+      for (const a of w.agents) if (a.kind === 'rover') this.drawRover(a, t);
       for (const a of w.agents) if (a.kind === 'drone') this.drawDrone(a, t);
       for (const a of w.agents) if (a.kind === 'machine') this.drawMachineChip(a);
       // Fortschritt arbeitender Maschinen über den Geräten (bleibt sichtbar, wenn eine Drohne darüber schwebt)
@@ -133,6 +147,9 @@
       ctx.globalAlpha = 1;
       this.particles = this.particles.filter(p => p.life > 0);
 
+      if (w.storm) this.drawStorm();
+      if (w.station) this.drawGauges(w.station);
+
       // Fehler-Markierung
       if (this.flash) {
         this.flash.t += dt;
@@ -155,11 +172,13 @@
     drawBackdrop() {
       const ctx = this.ctx;
       const g = ctx.createRadialGradient(this.W * 0.5, this.H * 0.45, 10, this.W * 0.5, this.H * 0.5, Math.max(this.W, this.H) * 0.75);
-      g.addColorStop(0, 'rgba(34,211,238,0.07)');
+      g.addColorStop(0, this.pal.backdrop);
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, this.W, this.H);
     }
+
+    manyMobile() { return this.world.agents.filter(a => a.kind === 'drone' || a.kind === 'rover').length > 1; }
 
     cellRect(x, y) { return [this.ox + x * this.cell, this.oy + y * this.cell, this.cell]; }
 
@@ -169,27 +188,44 @@
       if (t.type === 'wall') {
         // nur Wände neben begehbaren Feldern zeichnen → Hallenkontur
         if (!this.nearOpen(x, y)) return;
-        ctx.fillStyle = C.wall;
+        ctx.fillStyle = this.pal.wall;
         ctx.fillRect(px, py, s, s);
-        ctx.strokeStyle = 'rgba(34,211,238,0.08)';
+        ctx.strokeStyle = this.pal.wallHatch;
         ctx.lineWidth = 1;
         for (let i = -s; i < s; i += 10) { ctx.beginPath(); ctx.moveTo(px + i, py + s); ctx.lineTo(px + i + s, py); ctx.stroke(); }
         this.wallEdges(x, y, px, py, s);
         return;
       }
       // Boden
-      ctx.fillStyle = C.floor;
+      ctx.fillStyle = this.pal.floor;
       ctx.fillRect(px, py, s, s);
-      ctx.strokeStyle = C.floorLine;
+      ctx.strokeStyle = this.pal.floorLine;
       ctx.lineWidth = 1;
       ctx.strokeRect(px + 0.5, py + 0.5, s - 1, s - 1);
-      ctx.fillStyle = 'rgba(34,211,238,0.10)';
-      ctx.fillRect(px + s / 2 - 1, py + s / 2 - 1, 2, 2);
+      if (this.pal.speckle) {
+        // Marsboden: Staub und kleine Krater
+        for (let i = 0; i < 5; i++) {
+          ctx.fillStyle = 'rgba(251,146,60,' + (0.05 + hash(x, y, i) * 0.08) + ')';
+          ctx.fillRect(px + hash(x, y, i + 9) * s, py + hash(x, y, i + 19) * s, 2, 2);
+        }
+        if (hash(x, y, 77) > 0.8) {
+          ctx.strokeStyle = 'rgba(251,146,60,0.12)';
+          ctx.beginPath(); ctx.arc(px + s * (0.25 + hash(x, y, 5) * 0.5), py + s * (0.25 + hash(x, y, 6) * 0.5), s * 0.08, 0, Math.PI * 2); ctx.stroke();
+        }
+      } else {
+        ctx.fillStyle = this.pal.floorDot;
+        ctx.fillRect(px + s / 2 - 1, py + s / 2 - 1, 2, 2);
+      }
 
       if (t.type === 'belt') this.drawBelt(px, py, s, t.dir, time);
       else if (t.type === 'source') this.drawSource(px, py, s, t);
       else if (t.type === 'sink') this.drawSink(px, py, s, t);
       else if (t.type === 'machine') this.drawMachine(px, py, s, t);
+      else if (t.type === 'rock') this.drawRock(px, py, s, x, y);
+      else if (t.type === 'ice') this.drawIce(px, py, s, t, x, y);
+      else if (t.type === 'goal') this.drawGoal(px, py, s);
+      else if (t.type === 'station') this.drawStation(px, py, s);
+      else if (t.type === 'panel') this.drawPanel(px, py, s);
     }
 
     nearOpen(x, y) {
@@ -201,9 +237,9 @@
 
     wallEdges(x, y, px, py, s) {
       const ctx = this.ctx, w = this.world;
-      ctx.strokeStyle = C.wallEdge;
+      ctx.strokeStyle = this.pal.wallEdge;
       ctx.lineWidth = 2;
-      ctx.shadowColor = C.cyan; ctx.shadowBlur = 6;
+      ctx.shadowColor = this.pal.glow; ctx.shadowBlur = 6;
       const open = (dx, dy) => w.tile(x + dx, y + dy).type !== 'wall';
       ctx.beginPath();
       if (open(0, -1)) { ctx.moveTo(px, py + 1); ctx.lineTo(px + s, py + 1); }
@@ -269,7 +305,9 @@
       ctx.lineDashOffset = -this.time * 10;
       ctx.beginPath(); ctx.arc(cx, cy, s * 0.27, 0, Math.PI * 2); ctx.stroke();
       ctx.setLineDash([]);
-      this.tileLabel(px, py, s, 'ABGABE', C.green);
+      if (t.base) this.drawDome(px, py, s, t.charger);
+      this.tileLabel(px, py, s, (t.name || 'Abgabe').toUpperCase(), C.green);
+      if (t.kind && !t.base) this.drawItem(px + s * 0.82, py + s * 0.2, { kind: t.kind, steps: [] }, s * 0.14, 0.9);
       // gewünschtes Teil als kleines Symbol
       if (t.accepts) this.drawItem(px + s * 0.82, py + s * 0.2, { steps: t.accepts }, s * 0.13, 0.9);
       ctx.restore();
@@ -333,6 +371,7 @@
 
     // Teil: Grundform Würfel; geschnitten = abgeschrägte Ecken, gepresst = Prägung, lackiert = Farbe
     drawItem(cx, cy, item, r, alpha) {
+      if (item.kind === 'eis' || item.kind === 'gestein') return this.drawSample(cx, cy, item.kind, r, alpha);
       const ctx = this.ctx, st = item.steps || [];
       const cut = st.includes('schneiden'), pressed = st.includes('pressen'), painted = st.includes('lackieren');
       ctx.save();
@@ -405,10 +444,12 @@
       // getragenes Teil im Greifer (beim Aufnehmen/Ablegen kleiner = weiter unten)
       if (a.carry) this.drawItem(0, 0, a.carry, s * (0.26 - lift * 0.08));
       ctx.restore();
-      ctx.fillStyle = C.cyan;
-      ctx.font = '700 ' + Math.max(8, Math.round(s * 0.11)) + 'px Orbitron, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(a.id, cx, cy + s * 0.42);
+      if (this.manyMobile()) {
+        ctx.fillStyle = C.cyan;
+        ctx.font = '700 ' + Math.max(8, Math.round(s * 0.11)) + 'px Orbitron, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(a.id, cx, cy + s * 0.42);
+      }
     }
 
     drawArm(a, t) {
@@ -459,12 +500,288 @@
       ctx.fillText('⌁ ' + a.id, px + s * 0.14, py + s * 0.24);
     }
 
+    /* ---------- Welt 2: Mars ---------- */
+    drawRock(px, py, s, x, y) {
+      const ctx = this.ctx, cx = px + s / 2, cy = py + s / 2, n = 7;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.ellipse(cx + s * 0.05, cy + s * 0.08, s * 0.36, s * 0.28, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const a = i / n * Math.PI * 2, r = s * (0.28 + hash(x, y, i) * 0.12);
+        ctx[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r * 0.85);
+      }
+      ctx.closePath();
+      const g = ctx.createLinearGradient(px, py, px + s, py + s);
+      g.addColorStop(0, '#7c3a1d'); g.addColorStop(1, '#3b1a0d');
+      ctx.fillStyle = g; ctx.fill();
+      ctx.strokeStyle = 'rgba(251,146,60,0.55)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = 'rgba(253,186,116,0.25)';
+      ctx.beginPath(); ctx.ellipse(cx - s * 0.08, cy - s * 0.1, s * 0.1, s * 0.05, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+
+    drawIce(px, py, s, t, x, y) {
+      const ctx = this.ctx, cx = px + s / 2, cy = py + s / 2;
+      ctx.save();
+      if (t.amount <= 0) {
+        ctx.strokeStyle = 'rgba(148,163,184,0.35)'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.arc(cx, cy, s * 0.3, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+        return;
+      }
+      ctx.fillStyle = 'rgba(125,211,252,0.12)';
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowColor = '#7dd3fc'; ctx.shadowBlur = 10;
+      for (let i = 0; i < 4; i++) {
+        const ox = (hash(x, y, i) - 0.5) * s * 0.45, oy = (hash(x, y, i + 4) - 0.5) * s * 0.4, r = s * (0.08 + hash(x, y, i + 8) * 0.07);
+        ctx.fillStyle = i % 2 ? '#bae6fd' : '#7dd3fc';
+        ctx.beginPath(); ctx.moveTo(cx + ox, cy + oy - r * 1.6); ctx.lineTo(cx + ox + r, cy + oy); ctx.lineTo(cx + ox, cy + oy + r * 1.1); ctx.lineTo(cx + ox - r, cy + oy); ctx.closePath(); ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      this.tileLabel(px, py, s, 'EIS', '#7dd3fc');
+      if (t.amount !== Infinity) this.cornerBadge(px, py, s, String(t.amount), '#7dd3fc');
+      ctx.restore();
+    }
+
+    drawGoal(px, py, s) {
+      const ctx = this.ctx, cx = px + s / 2, cy = py + s / 2;
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 3);
+      ctx.save();
+      ctx.strokeStyle = C.green; ctx.lineWidth = 2;
+      ctx.shadowColor = C.green; ctx.shadowBlur = 8 + pulse * 8;
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.36, 0, Math.PI * 2); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.font = '800 ' + Math.round(s * 0.34) + 'px Orbitron, sans-serif';
+      ctx.fillStyle = C.green; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('H', cx, cy + 1);
+      this.tileLabel(px, py, s, 'LANDEPLATZ', C.green);
+      ctx.restore();
+    }
+
+    drawDome(px, py, s, charger) {
+      const ctx = this.ctx, cx = px + s / 2, cy = py + s * 0.55;
+      ctx.save();
+      ctx.fillStyle = 'rgba(226,232,240,0.12)';
+      ctx.strokeStyle = 'rgba(226,232,240,0.6)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, s * 0.24, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (charger) {
+        ctx.fillStyle = C.amber;
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 0.02, cy - s * 0.2); ctx.lineTo(cx - s * 0.07, cy - s * 0.04); ctx.lineTo(cx, cy - s * 0.04);
+        ctx.lineTo(cx - s * 0.03, cy + s * 0.08); ctx.lineTo(cx + s * 0.08, cy - s * 0.09); ctx.lineTo(cx + s * 0.01, cy - s * 0.09); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    drawStation(px, py, s) {
+      const ctx = this.ctx, cx = px + s / 2, cy = py + s / 2;
+      ctx.save();
+      ctx.fillStyle = '#e2e8f0';
+      ctx.shadowColor = '#fb923c'; ctx.shadowBlur = 10;
+      roundRect(ctx, px + s * 0.12, py + s * 0.22, s * 0.76, s * 0.56, s * 0.14); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#94a3b8';
+      ctx.beginPath(); ctx.arc(cx, py + s * 0.24, s * 0.2, Math.PI, 0); ctx.fill();
+      ctx.fillStyle = '#0369a1';
+      for (let i = 0; i < 3; i++) ctx.fillRect(px + s * (0.24 + i * 0.2), cy - s * 0.02, s * 0.1, s * 0.1);
+      ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(px + s * 0.78, py + s * 0.22); ctx.lineTo(px + s * 0.84, py + s * 0.06); ctx.stroke();
+      ctx.fillStyle = (Math.sin(this.time * 4) > 0) ? '#ef4444' : '#7f1d1d';
+      ctx.beginPath(); ctx.arc(px + s * 0.84, py + s * 0.06, s * 0.035, 0, Math.PI * 2); ctx.fill();
+      const st = this.world.station;
+      if (st && st.producing) {
+        ctx.fillStyle = 'rgba(125,211,252,' + (0.4 + 0.3 * Math.sin(this.time * 6)) + ')';
+        ctx.beginPath(); ctx.arc(px + s * 0.22, py + s * 0.7, s * 0.05, 0, Math.PI * 2); ctx.fill();
+      }
+      this.tileLabel(px, py, s, 'STATION', '#fb923c');
+      ctx.restore();
+    }
+
+    drawPanel(px, py, s) {
+      const ctx = this.ctx, st = this.world.station;
+      const state = st ? st.panels : 'out';
+      let f = state === 'out' ? 1 : state === 'in' ? 0.18 : 0.55;
+      const agent = this.world.agents.find(a => a.kind === 'station');
+      if (state === 'moving' && agent && agent.anim && agent.anim.panels) {
+        const p = Math.max(0, Math.min(1, (this.world.tick - agent.anim.start) / agent.anim.dur));
+        f = agent.anim.panels === 'out' ? 0.18 + 0.82 * p : 1 - 0.82 * p;
+      }
+      ctx.save();
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(px + s * 0.47, py + s * 0.2, s * 0.06, s * 0.6);
+      const w = s * 0.8 * f, h = s * 0.62;
+      const x0 = px + (s - w) / 2, y0 = py + (s - h) / 2;
+      const exposed = st && this.world.storm && state === 'out';
+      ctx.fillStyle = exposed ? '#7f1d1d' : '#1e3a8a';
+      ctx.strokeStyle = exposed ? C.red : '#60a5fa'; ctx.lineWidth = 1.5;
+      ctx.fillRect(x0, y0, w, h); ctx.strokeRect(x0, y0, w, h);
+      ctx.strokeStyle = 'rgba(147,197,253,0.4)'; ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) { const xx = x0 + w * i / 4; ctx.beginPath(); ctx.moveTo(xx, y0); ctx.lineTo(xx, y0 + h); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(x0, y0 + h / 2); ctx.lineTo(x0 + w, y0 + h / 2); ctx.stroke();
+      if (state === 'out' && !this.world.storm) {
+        ctx.fillStyle = 'rgba(253,224,71,' + (0.08 + 0.06 * Math.sin(this.time * 2 + px)) + ')';
+        ctx.fillRect(x0, y0, w, h);
+      }
+      ctx.restore();
+    }
+
+    drawSample(cx, cy, kind, r, alpha) {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.globalAlpha = alpha == null ? 1 : alpha;
+      ctx.translate(cx, cy);
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath(); ctx.ellipse(r * 0.1, r * 0.2, r * 0.5, r * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      if (kind === 'eis') {
+        ctx.shadowColor = '#7dd3fc'; ctx.shadowBlur = 8;
+        ctx.fillStyle = '#7dd3fc';
+        ctx.beginPath(); ctx.moveTo(0, -r * 0.6); ctx.lineTo(r * 0.45, -r * 0.1); ctx.lineTo(r * 0.3, r * 0.45); ctx.lineTo(-r * 0.3, r * 0.45); ctx.lineTo(-r * 0.45, -r * 0.1); ctx.closePath(); ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#e0f2fe';
+        ctx.beginPath(); ctx.moveTo(0, -r * 0.6); ctx.lineTo(r * 0.12, -r * 0.05); ctx.lineTo(-r * 0.2, -r * 0.05); ctx.closePath(); ctx.fill();
+      } else {
+        ctx.fillStyle = '#92400e';
+        ctx.beginPath(); ctx.moveTo(-r * 0.5, 0); ctx.lineTo(-r * 0.25, -r * 0.45); ctx.lineTo(r * 0.3, -r * 0.4); ctx.lineTo(r * 0.5, r * 0.05); ctx.lineTo(r * 0.2, r * 0.42); ctx.lineTo(-r * 0.35, r * 0.35); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#fdba74'; ctx.lineWidth = Math.max(1, r * 0.08); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawRover(a, t) {
+      const ctx = this.ctx, s = this.cell;
+      const st = this.animState(a, t);
+      const cx = this.ox + (st.x + 0.5) * s, cy = this.oy + (st.y + 0.5) * s;
+      const L = s * 0.62, W = s * 0.46;
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.45)';
+      ctx.beginPath(); ctx.ellipse(cx + s * 0.04, cy + s * 0.06, s * 0.36, s * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.translate(cx, cy);
+      ctx.rotate(st.dir * Math.PI / 2);
+      // Räder (6)
+      ctx.fillStyle = '#1f2937';
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1;
+      const moving = st.anim && st.p < 1 && !st.anim.grab && !st.anim.drop && !st.anim.mine && st.anim.charge == null;
+      for (const yy of [-0.34, 0, 0.34]) for (const side of [-1, 1]) {
+        const wx = side * (W / 2 + s * 0.02), wy = yy * L;
+        roundRect(ctx, wx - s * 0.06, wy - s * 0.09, s * 0.12, s * 0.18, s * 0.03); ctx.fill(); ctx.stroke();
+        if (moving) { ctx.strokeStyle = 'rgba(148,163,184,0.6)'; ctx.beginPath(); const o = ((this.time * 20) % 1) * s * 0.18 - s * 0.09; ctx.moveTo(wx - s * 0.05, wy + o); ctx.lineTo(wx + s * 0.05, wy + o); ctx.stroke(); ctx.strokeStyle = '#64748b'; }
+      }
+      // Karosserie
+      ctx.fillStyle = '#e5e7eb';
+      ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 2;
+      ctx.shadowColor = '#fb923c'; ctx.shadowBlur = 8;
+      roundRect(ctx, -W / 2, -L / 2, W, L, s * 0.08); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 0;
+      // Solardeck
+      ctx.fillStyle = '#1e3a8a';
+      ctx.fillRect(-W * 0.36, L * 0.02, W * 0.72, L * 0.36);
+      ctx.strokeStyle = 'rgba(147,197,253,0.5)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, L * 0.02); ctx.lineTo(0, L * 0.38); ctx.moveTo(-W * 0.36, L * 0.2); ctx.lineTo(W * 0.36, L * 0.2); ctx.stroke();
+      // Mast mit Kamera (vorne)
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(-s * 0.025, -L * 0.42, s * 0.05, L * 0.3);
+      ctx.fillStyle = '#fb923c';
+      roundRect(ctx, -s * 0.08, -L * 0.5, s * 0.16, s * 0.07, s * 0.02); ctx.fill();
+      // Bohrer beim Abbauen
+      if (st.anim && st.anim.mine && st.p < 1) {
+        ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2;
+        const r = s * 0.1;
+        ctx.beginPath(); ctx.arc(0, -L * 0.05, r, this.time * 20, this.time * 20 + 4); ctx.stroke();
+        if (Math.random() < 0.4) this.burst(a.x, a.y, '#bae6fd', 1);
+      }
+      // getragene Probe
+      if (a.carry) this.drawSample(0, -L * 0.12, a.carry.kind, s * 0.26);
+      ctx.restore();
+      if (this.manyMobile()) {
+        ctx.fillStyle = '#fb923c';
+        ctx.font = '700 ' + Math.max(8, Math.round(s * 0.11)) + 'px Orbitron, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(a.id, cx, cy + s * 0.44);
+      }
+      // Akku
+      if (a.useEnergy) {
+        let e = a.energy;
+        if (st.anim && st.anim.charge != null) {
+          const setup = SW.DUR.rover.chargeSetup, el = t - st.anim.start;
+          e = el <= setup ? st.anim.charge : Math.min(100, st.anim.charge + (el - setup) * 5);
+        }
+        const bw = s * 0.6, bx = cx - bw / 2, by = cy - s * 0.5;
+        ctx.fillStyle = 'rgba(8,13,26,0.85)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 6);
+        ctx.fillStyle = e < 30 ? C.red : e < 60 ? C.amber : C.green;
+        ctx.fillRect(bx, by, bw * Math.max(0, e) / 100, 4);
+        if (st.anim && st.anim.charge != null && st.p < 1) {
+          ctx.fillStyle = C.amber;
+          ctx.font = '700 ' + Math.max(9, Math.round(s * 0.14)) + 'px sans-serif';
+          ctx.fillText('⚡', cx + bw / 2 + 8, by + 2);
+        }
+      }
+    }
+
+    drawStorm() {
+      const ctx = this.ctx;
+      ctx.save();
+      ctx.fillStyle = 'rgba(180,83,9,' + (0.16 + 0.05 * Math.sin(this.time * 2)) + ')';
+      ctx.fillRect(0, 0, this.W, this.H);
+      ctx.strokeStyle = 'rgba(253,186,116,0.35)'; ctx.lineWidth = 1;
+      for (let i = 0; i < 70; i++) {
+        const sp = 0.5 + hash(i, 1, 2);
+        const x = ((hash(i, 3, 4) * this.W + this.time * 380 * sp) % (this.W + 80)) - 40;
+        const y = hash(i, 5, 6) * this.H;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 26 * sp, y + 5 * sp); ctx.stroke();
+      }
+      ctx.font = '800 14px Orbitron, sans-serif';
+      ctx.fillStyle = Math.sin(this.time * 6) > 0 ? '#fdba74' : '#f97316';
+      ctx.textAlign = 'center';
+      ctx.fillText('⚠ STAUBSTURM', this.W / 2, this.H - 18);
+      ctx.restore();
+    }
+
+    drawGauges(st) {
+      const ctx = this.ctx;
+      const rows = [['ENERGIE', st.energy, '#fbbf24', null, null]];
+      if (st.o2use || st.o2min != null) rows.push(['O₂', st.o2, '#22d3ee', st.o2min, st.o2max]);
+      if (st.water != null) rows.push(['WASSER', st.water, '#60a5fa', null, null]);
+      const showElec = !!(st.o2use || st.o2min != null);
+      const w = 200, h = 20 + rows.length * 26 + (showElec ? 40 : 24), x = this.W - w - 10, y = 10;
+      ctx.save();
+      ctx.fillStyle = 'rgba(8,13,26,0.85)';
+      ctx.strokeStyle = 'rgba(251,146,60,0.45)'; ctx.lineWidth = 1;
+      roundRect(ctx, x, y, w, h, 8); ctx.fill(); ctx.stroke();
+      ctx.textBaseline = 'middle';
+      rows.forEach(([label, v, col, lo, hi], i) => {
+        const yy = y + 16 + i * 26;
+        ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'left';
+        ctx.fillText(label, x + 10, yy);
+        ctx.font = '500 12px "JetBrains Mono", monospace'; ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'right';
+        ctx.fillText(Math.round(v) + ' %', x + w - 10, yy);
+        const bx = x + 10, bw = w - 20, by = yy + 7;
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(bx, by, bw, 5);
+        ctx.fillStyle = col; ctx.fillRect(bx, by, bw * Math.max(0, Math.min(100, v)) / 100, 5);
+        ctx.fillStyle = C.red;
+        if (lo != null) ctx.fillRect(bx + bw * lo / 100 - 1, by - 2, 2, 9);
+        if (hi != null) ctx.fillRect(bx + bw * hi / 100 - 1, by - 2, 2, 9);
+      });
+      const yy = y + h - (showElec ? 30 : 14);
+      ctx.font = '600 11px "Exo 2", sans-serif'; ctx.textAlign = 'left';
+      const pan = st.panels === 'out' ? 'ausgefahren' : st.panels === 'in' ? 'eingefahren' : 'fahren …';
+      ctx.fillStyle = '#94a3b8'; ctx.fillText('☀ Solarpanels', x + 10, yy);
+      ctx.textAlign = 'right'; ctx.fillStyle = st.panels === 'out' ? '#93c5fd' : '#e2e8f0'; ctx.fillText(pan, x + w - 10, yy);
+      if (showElec) {
+        ctx.textAlign = 'left'; ctx.fillStyle = '#94a3b8'; ctx.fillText('💧 Elektrolyse', x + 10, yy + 16);
+        ctx.textAlign = 'right'; ctx.fillStyle = st.producing ? '#22d3ee' : st.elec ? '#fbbf24' : '#64748b';
+        ctx.fillText(st.elec ? (st.producing ? 'AN' : 'AN – kein Wasser/Strom') : 'AUS', x + w - 10, yy + 16);
+      }
+      ctx.restore();
+    }
+
     drawCommandTag(a, t) {
       if (!a.action || a.done) return;
       const label = SW.commandLabel(a.action, a);
       if (!label) return;
       const ctx = this.ctx, s = this.cell;
-      const st = a.kind === 'drone' ? this.animState(a, t) : { x: a.x, y: a.y };
+      const st = a.kind === 'drone' || a.kind === 'rover' ? this.animState(a, t) : { x: a.x, y: a.y };
       const cx = this.ox + (st.x + 0.5) * s, cy = this.oy + st.y * s - 6;
       ctx.font = '600 12px "Exo 2", sans-serif';
       const tw = ctx.measureText(label).width + 14;
@@ -489,6 +806,11 @@
       case 'process': return n.op;
       case 'eject': return 'gib aus';
       case 'wait': return 'warte';
+      case 'mine': return 'baue Eis ab';
+      case 'charge': return 'lädt …';
+      case 'panels': return n.state === 'in' ? 'Panels einfahren' : 'Panels ausfahren';
+      case 'elec': return 'Elektrolyse ' + (n.on ? 'an' : 'aus');
+      case 'tick': return 'prüft …';
       default: return '';
     }
   };

@@ -7,13 +7,18 @@
   const COL = {
     move: '#0e7490',     // Bewegung
     hand: '#b45309',     // Greifen
+    rover: '#c2410c',    // Rover-Werkzeuge
     ctrl: '#6d28d9',     // Steuerung
+    logic: '#15803d',    // Bedingungen & Sensoren
+    vars: '#a16207',     // Variablen & Zahlen
     wait: '#0f766e',     // Warten
     mach: '#be185d',     // Maschine
+    station: '#0369a1',  // Station
     start: '#1e293b'
   };
   SW.BLOCK_COLORS = COL;
 
+  const stmt = { previousStatement: null, nextStatement: null };
   const defs = [
     {
       type: 'sw_start',
@@ -23,52 +28,149 @@
       colour: COL.start,
       tooltip: 'Hier beginnt das Programm dieses Geräts.'
     },
-    { type: 'sw_forward', message0: '⇧  vorwärts', previousStatement: null, nextStatement: null, colour: COL.move, tooltip: 'Die Drohne fliegt ein Feld in Blickrichtung.' },
-    {
+    /* Bewegung & Greifen */
+    Object.assign({ type: 'sw_forward', message0: '⇧  vorwärts', colour: COL.move, tooltip: 'Ein Feld in Blickrichtung.' }, stmt),
+    Object.assign({
       type: 'sw_turn', message0: '⟳  drehe %1',
       args0: [{ type: 'field_dropdown', name: 'DIR', options: [['rechts', 'R'], ['links', 'L']] }],
-      previousStatement: null, nextStatement: null, colour: COL.move, tooltip: 'Dreht um 90°.'
-    },
-    { type: 'sw_grab', message0: '✊  nimm Teil', previousStatement: null, nextStatement: null, colour: COL.hand, tooltip: 'Nimmt ein Teil auf. Drohne: vom eigenen Feld. Greifarm: vom Feld, auf das er zeigt.' },
-    { type: 'sw_drop', message0: '✋  lege ab', previousStatement: null, nextStatement: null, colour: COL.hand, tooltip: 'Legt das getragene Teil ab.' },
-    { type: 'sw_wait_item', message0: '⏳  warte bis Teil bereit', previousStatement: null, nextStatement: null, colour: COL.wait, tooltip: 'Wartet, bis an der Greifposition ein Teil zum Nehmen bereitliegt.' },
-    {
+      colour: COL.move, tooltip: 'Dreht um 90°.'
+    }, stmt),
+    Object.assign({ type: 'sw_grab', message0: '✊  nimm Teil', colour: COL.hand, tooltip: 'Nimmt ein Teil auf. Drohne/Rover: vom eigenen Feld. Greifarm: vom Feld, auf das er zeigt.' }, stmt),
+    Object.assign({ type: 'sw_drop', message0: '✋  lege ab', colour: COL.hand, tooltip: 'Legt das getragene Teil ab.' }, stmt),
+    /* Rover */
+    Object.assign({ type: 'sw_mine', message0: '⛏  baue Eis ab', colour: COL.rover, tooltip: 'Der Rover baut auf einem Eisfeld eine Eisprobe ab.' }, stmt),
+    Object.assign({ type: 'sw_charge', message0: '🔋  lade Akku', colour: COL.rover, tooltip: 'Lädt den Akku an einer Ladestation auf 100 %.' }, stmt),
+    /* Station */
+    Object.assign({
+      type: 'sw_panels', message0: '☀  Solarpanels %1',
+      args0: [{ type: 'field_dropdown', name: 'STATE', options: [['ausfahren', 'out'], ['einfahren', 'in']] }],
+      colour: COL.station, tooltip: 'Fährt die Solarpanels aus (Strom) oder ein (Schutz).'
+    }, stmt),
+    Object.assign({
+      type: 'sw_elec', message0: '💧  Elektrolyse %1',
+      args0: [{ type: 'field_dropdown', name: 'ON', options: [['an', 'on'], ['aus', 'off']] }],
+      colour: COL.station, tooltip: 'Erzeugt Sauerstoff aus Wasser – kostet Energie.'
+    }, stmt),
+    /* Warten */
+    Object.assign({ type: 'sw_wait_item', message0: '⏳  warte bis Teil bereit', colour: COL.wait, tooltip: 'Wartet, bis an der Greifposition ein Teil zum Nehmen bereitliegt.' }, stmt),
+    Object.assign({
       type: 'sw_wait', message0: '⏱  warte %1 Takte',
       args0: [{ type: 'field_number', name: 'N', value: 5, min: 1, max: 500, precision: 1 }],
-      previousStatement: null, nextStatement: null, colour: COL.wait, tooltip: 'Wartet eine feste Zeit.'
-    },
-    {
+      colour: COL.wait, tooltip: 'Wartet eine feste Zeit.'
+    }, stmt),
+    /* Steuerung */
+    Object.assign({
       type: 'sw_repeat', message0: '↻  wiederhole %1 mal', args0: [{ type: 'field_number', name: 'N', value: 3, min: 0, max: 999, precision: 1 }],
       message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
-      previousStatement: null, nextStatement: null, colour: COL.ctrl, tooltip: 'Führt die Befehle darin mehrmals aus.'
-    },
+      colour: COL.ctrl, tooltip: 'Führt die Befehle darin mehrmals aus.'
+    }, stmt),
+    Object.assign({
+      type: 'sw_repeat_n', message0: '↻  wiederhole %1 mal', args0: [{ type: 'input_value', name: 'TIMES', check: 'Number' }],
+      message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
+      inputsInline: true, colour: COL.ctrl, tooltip: 'Führt die Befehle darin so oft aus, wie der Wert angibt – auch eine Variable.'
+    }, stmt),
     {
       type: 'sw_forever', message0: '∞  wiederhole fortlaufend',
       message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
       previousStatement: null, colour: COL.ctrl, tooltip: 'Führt die Befehle darin immer wieder aus.'
     },
-    { type: 'sw_m_wait', message0: '⏳  warte auf Teil', previousStatement: null, nextStatement: null, colour: COL.wait, tooltip: 'Die Maschine wartet, bis ein Teil in ihr liegt.' },
+    Object.assign({
+      type: 'sw_until', message0: '↻  wiederhole bis %1', args0: [{ type: 'input_value', name: 'COND', check: 'Boolean' }],
+      message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
+      colour: COL.ctrl, tooltip: 'Wiederholt, bis die Bedingung wahr ist. Ist sie gleich zu Beginn wahr, passiert nichts.'
+    }, stmt),
+    Object.assign({
+      type: 'sw_if', message0: '◇  falls %1 dann', args0: [{ type: 'input_value', name: 'COND', check: 'Boolean' }],
+      message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
+      colour: COL.ctrl, tooltip: 'Führt die Befehle nur aus, wenn die Bedingung wahr ist.'
+    }, stmt),
+    Object.assign({
+      type: 'sw_if_else', message0: '◇  falls %1 dann', args0: [{ type: 'input_value', name: 'COND', check: 'Boolean' }],
+      message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
+      message2: 'sonst', message3: '%1', args3: [{ type: 'input_statement', name: 'ELSE' }],
+      colour: COL.ctrl, tooltip: 'Ist die Bedingung wahr, laufen die oberen Befehle – sonst die unteren.'
+    }, stmt),
+    /* Bedingungen & Sensoren */
+    { type: 'sw_s_front', message0: 'vorne frei?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn das Feld in Blickrichtung frei ist.' },
+    { type: 'sw_s_ready', message0: 'Teil bereit?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn an der Greifposition ein Teil liegt.' },
     {
+      type: 'sw_s_carry', message0: 'Teil ist %1 ?', args0: [{ type: 'field_dropdown', name: 'KIND', options: [['Eis', 'eis'], ['Gestein', 'gestein']] }],
+      output: 'Boolean', colour: COL.logic, tooltip: 'Prüft, was das Gerät gerade trägt.'
+    },
+    { type: 'sw_s_storm', message0: 'Sturm?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, solange ein Staubsturm tobt.' },
+    { type: 'sw_s_energy', message0: '⚡ Energie', output: 'Number', colour: COL.logic, tooltip: 'Akku- bzw. Stationsenergie in Prozent (0–100).' },
+    { type: 'sw_s_o2', message0: 'O₂ Sauerstoff', output: 'Number', colour: COL.logic, tooltip: 'Sauerstoffgehalt der Station in Prozent.' },
+    {
+      type: 'sw_compare', message0: '%1 %2 %3',
+      args0: [
+        { type: 'input_value', name: 'A', check: 'Number' },
+        { type: 'field_dropdown', name: 'OP', options: [['<', 'LT'], ['>', 'GT'], ['=', 'EQ'], ['≤', 'LE'], ['≥', 'GE'], ['≠', 'NEQ']] },
+        { type: 'input_value', name: 'B', check: 'Number' }
+      ],
+      inputsInline: true, output: 'Boolean', colour: COL.logic, tooltip: 'Vergleicht zwei Zahlen.'
+    },
+    { type: 'sw_not', message0: 'nicht %1', args0: [{ type: 'input_value', name: 'A', check: 'Boolean' }], inputsInline: true, output: 'Boolean', colour: COL.logic, tooltip: 'Kehrt die Bedingung um.' },
+    {
+      type: 'sw_and', message0: '%1 %2 %3',
+      args0: [
+        { type: 'input_value', name: 'A', check: 'Boolean' },
+        { type: 'field_dropdown', name: 'OP', options: [['und', 'and'], ['oder', 'or']] },
+        { type: 'input_value', name: 'B', check: 'Boolean' }
+      ],
+      inputsInline: true, output: 'Boolean', colour: COL.logic, tooltip: 'und: beide wahr · oder: mindestens eine wahr.'
+    },
+    /* Variablen & Zahlen */
+    { type: 'sw_num', message0: '%1', args0: [{ type: 'field_number', name: 'N', value: 0, precision: 1 }], output: 'Number', colour: COL.vars, tooltip: 'Eine Zahl.' },
+    { type: 'sw_var', message0: '%1', args0: [{ type: 'field_variable', name: 'VAR', variable: 'weg' }], output: 'Number', colour: COL.vars, tooltip: 'Der aktuelle Wert der Variable.' },
+    Object.assign({
+      type: 'sw_set_var', message0: '📦  setze %1 auf %2',
+      args0: [{ type: 'field_variable', name: 'VAR', variable: 'weg' }, { type: 'input_value', name: 'VALUE', check: 'Number' }],
+      inputsInline: true, colour: COL.vars, tooltip: 'Speichert einen Wert in der Variable.'
+    }, stmt),
+    Object.assign({
+      type: 'sw_change_var', message0: '📦  ändere %1 um %2',
+      args0: [{ type: 'field_variable', name: 'VAR', variable: 'weg' }, { type: 'input_value', name: 'VALUE', check: 'Number' }],
+      inputsInline: true, colour: COL.vars, tooltip: 'Erhöht die Variable um den Wert (negativ: verringert).'
+    }, stmt),
+    /* Maschine (Welt 1) */
+    Object.assign({ type: 'sw_m_wait', message0: '⏳  warte auf Teil', colour: COL.wait, tooltip: 'Die Maschine wartet, bis ein Teil in ihr liegt.' }, stmt),
+    Object.assign({
       type: 'sw_process', message0: '⚙  bearbeite: %1',
       args0: [{ type: 'field_dropdown', name: 'OP', options: [['schneiden', 'schneiden'], ['pressen', 'pressen'], ['lackieren', 'lackieren']] }],
-      previousStatement: null, nextStatement: null, colour: COL.mach, tooltip: 'Bearbeitet das Teil in der Maschine.'
-    },
-    { type: 'sw_eject', message0: '➜  gib Teil aus', previousStatement: null, nextStatement: null, colour: COL.mach, tooltip: 'Schiebt das Teil zum Ausgang der Maschine.' }
+      colour: COL.mach, tooltip: 'Bearbeitet das Teil in der Maschine.'
+    }, stmt),
+    Object.assign({ type: 'sw_eject', message0: '➜  gib Teil aus', colour: COL.mach, tooltip: 'Schiebt das Teil zum Ausgang der Maschine.' }, stmt)
   ];
 
-  // Welche Blöcke passen zu welchem Gerät
-  const KIND_BLOCKS = {
-    drone: ['sw_forward', 'sw_turn', 'sw_grab', 'sw_drop', 'sw_wait_item', 'sw_wait', 'sw_repeat', 'sw_forever'],
-    arm: ['sw_turn', 'sw_grab', 'sw_drop', 'sw_wait_item', 'sw_wait', 'sw_repeat', 'sw_forever'],
-    machine: ['sw_m_wait', 'sw_process', 'sw_eject', 'sw_wait', 'sw_repeat', 'sw_forever']
+  // Geräte-gebundene Blöcke; alle übrigen (Steuerung, Logik, Variablen, Warten) passen zu jedem Gerät
+  const DEVICE = {
+    sw_forward: ['drone', 'rover'],
+    sw_turn: ['drone', 'arm', 'rover'],
+    sw_grab: ['drone', 'arm', 'rover'],
+    sw_drop: ['drone', 'arm', 'rover'],
+    sw_wait_item: ['drone', 'arm'],
+    sw_mine: ['rover'], sw_charge: ['rover'],
+    sw_panels: ['station'], sw_elec: ['station'],
+    sw_m_wait: ['machine'], sw_process: ['machine'], sw_eject: ['machine'],
+    sw_s_front: ['drone', 'rover'],
+    sw_s_ready: ['drone', 'arm'],
+    sw_s_carry: ['drone', 'arm', 'rover'],
+    sw_s_storm: ['station', 'rover'],
+    sw_s_energy: ['rover', 'station'],
+    sw_s_o2: ['station']
   };
-  const CATEGORY = {
-    sw_forward: 'Bewegung', sw_turn: 'Bewegung',
-    sw_grab: 'Greifen', sw_drop: 'Greifen',
-    sw_wait_item: 'Warten', sw_wait: 'Warten', sw_m_wait: 'Warten',
-    sw_repeat: 'Steuerung', sw_forever: 'Steuerung',
-    sw_process: 'Maschine', sw_eject: 'Maschine'
-  };
+  // Reihenfolge und Gruppen in der Werkzeugleiste
+  const GROUPS = [
+    ['Bewegung', ['sw_forward', 'sw_turn']],
+    ['Greifen', ['sw_grab', 'sw_drop']],
+    ['Rover', ['sw_mine', 'sw_charge']],
+    ['Station', ['sw_panels', 'sw_elec']],
+    ['Maschine', ['sw_m_wait', 'sw_process', 'sw_eject']],
+    ['Warten', ['sw_wait_item', 'sw_wait']],
+    ['Steuerung', ['sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
+    ['Sensoren & Bedingungen', ['sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
+    ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num']]
+  ];
 
   let ready = false;
   SW.initBlocks = function () {
@@ -76,7 +178,7 @@
     ready = true;
     B.defineBlocksWithJsonArray(defs);
     B.Blocks.sw_start.init = (function (orig) {
-      return function () { orig.call(this); this.setDeletable(false); this.setEditable(true); };
+      return function () { orig.call(this); this.setDeletable(false); };
     })(B.Blocks.sw_start.init);
 
     SW.theme = B.Theme.defineTheme('systemwerk', {
@@ -87,7 +189,7 @@
         toolboxBackgroundColour: '#0d1628',
         toolboxForegroundColour: '#cbd5e1',
         flyoutBackgroundColour: '#111c33',
-        flyoutForegroundColour: '#cbd5e1',
+        flyoutForegroundColour: '#94a3b8',
         flyoutOpacity: 0.97,
         scrollbarColour: '#22d3ee',
         scrollbarOpacity: 0.25,
@@ -102,42 +204,105 @@
     });
   };
 
-  // Toolbox für ein Gerät im aktuellen Level (flach, wenige Blöcke = übersichtlich)
-  SW.toolboxFor = function (kind, allowed) {
-    const list = (KIND_BLOCKS[kind] || []).filter(t => allowed.includes(t));
+  // Vorbelegungen in der Werkzeugleiste (Schatten-Zahlen, Standard-Variable)
+  function toolboxBlock(t, level) {
+    const v = (level.vars && level.vars[0]) || 'weg';
+    const numShadow = n => ({ shadow: { type: 'sw_num', fields: { N: n } } });
+    switch (t) {
+      case 'sw_repeat_n': return { kind: 'block', type: t, inputs: { TIMES: numShadow(3) } };
+      case 'sw_compare': return { kind: 'block', type: t, inputs: { B: numShadow(30) } };
+      case 'sw_set_var': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { VALUE: numShadow(1) } };
+      case 'sw_change_var': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { VALUE: numShadow(1) } };
+      case 'sw_var': return { kind: 'block', type: t, fields: { VAR: { name: v } } };
+      case 'sw_num': return { kind: 'block', type: t, fields: { N: 1 } };
+      default: return { kind: 'block', type: t };
+    }
+  }
+
+  // Toolbox für ein Gerät im aktuellen Level (flach, nur erlaubte Blöcke, nach Gruppen)
+  SW.toolboxFor = function (kind, level) {
+    const allowed = level.blocks || [];
     const contents = [];
-    let lastCat = null;
-    for (const t of list) {
-      const cat = CATEGORY[t];
-      if (lastCat && cat !== lastCat) contents.push({ kind: 'sep', gap: 28 });
-      lastCat = cat;
-      contents.push({ kind: 'block', type: t });
+    for (const [label, types] of GROUPS) {
+      const list = types.filter(t => allowed.includes(t) && (!DEVICE[t] || DEVICE[t].includes(kind)));
+      if (!list.length) continue;
+      contents.push({ kind: 'label', text: label, 'web-class': 'sw-flyout-label' });
+      if (label === 'Variablen & Zahlen' && list.some(t => t !== 'sw_num')) {
+        contents.push({ kind: 'button', text: '＋ neue Variable', callbackKey: 'SW_NEW_VAR' });
+      }
+      for (const t of list) contents.push(toolboxBlock(t, level));
     }
     return { kind: 'flyoutToolbox', contents };
   };
 
-  // Workspace → Programm (Liste von Knoten für die Engine)
+  SW.registerWorkspaceButtons = function (ws) {
+    ws.registerButtonCallback('SW_NEW_VAR', btn => B.Variables.createVariableButtonHandler(btn.getTargetWorkspace()));
+  };
+
+  /* ---------- Workspace → Programm ---------- */
+  function varName(b) {
+    const v = b.getField('VAR').getVariable();
+    return v ? (v.getName ? v.getName() : v.name) : '?';
+  }
+
+  function exprFrom(b) {
+    if (!b || (b.isEnabled && !b.isEnabled())) return null;
+    switch (b.type) {
+      case 'sw_num': return { type: 'num', v: Number(b.getFieldValue('N')) || 0 };
+      case 'sw_var': return { type: 'var', name: varName(b) };
+      case 'sw_s_front': return { type: 'sensor', s: 'front_free' };
+      case 'sw_s_ready': return { type: 'sensor', s: 'item_ready' };
+      case 'sw_s_carry': return { type: 'sensor', s: 'carry_is', arg: b.getFieldValue('KIND') };
+      case 'sw_s_storm': return { type: 'sensor', s: 'storm' };
+      case 'sw_s_energy': return { type: 'sensor', s: 'energy' };
+      case 'sw_s_o2': return { type: 'sensor', s: 'o2' };
+      case 'sw_compare': return { type: 'cmp', op: b.getFieldValue('OP'), a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
+      case 'sw_not': return { type: 'not', a: exprFrom(b.getInputTargetBlock('A')) };
+      case 'sw_and': return { type: b.getFieldValue('OP') === 'or' ? 'or' : 'and', a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
+      default: return null;
+    }
+  }
+  // Fehlende Teile in Ausdrücken auf null lassen – die Engine meldet sie beim betroffenen Block
+
   function blockToNode(b) {
     const id = b.id;
+    const cond = () => exprFrom(b.getInputTargetBlock('COND'));
     switch (b.type) {
       case 'sw_forward': return { type: 'forward', id };
       case 'sw_turn': return { type: 'turn', dir: b.getFieldValue('DIR'), id };
       case 'sw_grab': return { type: 'grab', id };
       case 'sw_drop': return { type: 'drop', id };
+      case 'sw_mine': return { type: 'mine', id };
+      case 'sw_charge': return { type: 'charge', id };
+      case 'sw_panels': return { type: 'panels', state: b.getFieldValue('STATE'), id };
+      case 'sw_elec': return { type: 'elec', on: b.getFieldValue('ON') === 'on', id };
       case 'sw_wait_item': return { type: 'wait_item', id };
       case 'sw_wait': return { type: 'wait', ticks: Number(b.getFieldValue('N')) || 1, id };
       case 'sw_m_wait': return { type: 'm_wait', id };
       case 'sw_process': return { type: 'process', op: b.getFieldValue('OP'), id };
       case 'sw_eject': return { type: 'eject', id };
       case 'sw_repeat': return { type: 'repeat', times: Number(b.getFieldValue('N')) || 0, body: chain(b.getInputTargetBlock('DO')), id };
+      case 'sw_repeat_n': {
+        const e = exprFrom(b.getInputTargetBlock('TIMES'));
+        return { type: 'repeat', timesExpr: e || null, times: 0, body: chain(b.getInputTargetBlock('DO')), id, needExpr: !e };
+      }
       case 'sw_forever': return { type: 'forever', body: chain(b.getInputTargetBlock('DO')), id };
+      case 'sw_until': return { type: 'until', cond: cond(), body: chain(b.getInputTargetBlock('DO')), id };
+      case 'sw_if': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), id };
+      case 'sw_if_else': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), else: chain(b.getInputTargetBlock('ELSE')), id };
+      case 'sw_set_var': return { type: 'set', name: varName(b), value: exprFrom(b.getInputTargetBlock('VALUE')), id };
+      case 'sw_change_var': return { type: 'change', name: varName(b), value: exprFrom(b.getInputTargetBlock('VALUE')), id };
       default: return null;
     }
   }
   function chain(b) {
     const out = [];
     while (b) {
-      if (!b.isEnabled || b.isEnabled()) { const n = blockToNode(b); if (n) out.push(n); }
+      if (!b.isEnabled || b.isEnabled()) {
+        const n = blockToNode(b);
+        if (n && n.needExpr) { n.timesExpr = null; n.missing = true; }
+        if (n) out.push(n);
+      }
       b = b.getNextBlock();
     }
     return out;

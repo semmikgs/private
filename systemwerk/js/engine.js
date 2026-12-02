@@ -1,6 +1,10 @@
 /* Systemwerk – Simulations-Engine
  * Taktbasiert und deterministisch: gleicher Level + gleiches Programm = gleiches Ergebnis.
  * Keine Abhängigkeit von Grafik oder Blockly. Läuft im Browser und in Node (Tests).
+ *
+ * Geräte (Agenten): drone, arm, machine (Welt 1), rover, station (Welt 2)
+ * Programme: Liste von Knoten. Steuerknoten (repeat, forever, until, if, set, change)
+ * werden im Generator aufgelöst, Aktionsknoten gehen an die Engine.
  */
 (function (global) {
   'use strict';
@@ -14,39 +18,101 @@
   const DUR = {
     drone: { forward: 5, turn: 3, grab: 3, drop: 3 },
     arm: { turn: 3, grab: 2, drop: 2 },
-    machine: { eject: 2 }
+    machine: { eject: 2 },
+    rover: { forward: 6, turn: 3, grab: 3, drop: 3, mine: 6, chargeSetup: 10 },
+    station: { panels: 6, elec: 2 }
   };
   const BELT_TICKS = 6;        // Takte pro Bandfeld
   const MACHINE_TICKS = 12;    // Standard-Bearbeitungszeit
   const IDLE_LIMIT = 40;       // Takte ohne Veränderung, nachdem alle Programme beendet sind
+  const EVAL_LIMIT = 20000;    // Rechenschritte ohne Aktion → Endlosschleife
 
   const OP_LABEL = { schneiden: 'geschnitten', pressen: 'gepresst', lackieren: 'lackiert' };
+  const KIND_LABEL = { roh: 'Rohling', eis: 'Eisprobe', gestein: 'Gesteinsprobe' };
 
   class SWError extends Error {
     constructor(msg, agentId, blockId) { super(msg); this.agentId = agentId; this.blockId = blockId; }
   }
 
   const key = (x, y) => x + ',' + y;
+  const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
+
+  /* ---------- Ausdrücke ---------- */
+  function evalExpr(e, ctx, id) {
+    if (!e) throw new SWError('Hier fehlt ein Wert oder eine Bedingung – setze einen passenden Block in die Lücke.', ctx.agentId, id);
+    switch (e.type) {
+      case 'num': return Number(e.v) || 0;
+      case 'var':
+        if (!(e.name in ctx.vars)) throw new SWError('Die Variable „' + e.name + '“ hat noch keinen Wert. Setze sie zuerst mit „setze … auf“.', ctx.agentId, id);
+        return ctx.vars[e.name];
+      case 'sensor': return ctx.world.sensor(ctx.agent, e.s, e.arg);
+      case 'cmp': {
+        const a = evalExpr(e.a, ctx, id), b = evalExpr(e.b, ctx, id);
+        switch (e.op) {
+          case 'LT': return a < b;
+          case 'GT': return a > b;
+          case 'LE': return a <= b;
+          case 'GE': return a >= b;
+          case 'NEQ': return a !== b;
+          default: return a === b;
+        }
+      }
+      case 'not': return !evalExpr(e.a, ctx, id);
+      case 'and': return !!(evalExpr(e.a, ctx, id) && evalExpr(e.b, ctx, id));
+      case 'or': return !!(evalExpr(e.a, ctx, id) || evalExpr(e.b, ctx, id));
+      case 'arith': {
+        const a = evalExpr(e.a, ctx, id), b = evalExpr(e.b, ctx, id);
+        return e.op === 'MINUS' ? a - b : e.op === 'MUL' ? a * b : a + b;
+      }
+      default: throw new SWError('Unbekannter Wert-Block.', ctx.agentId, id);
+    }
+  }
 
   /* ---------- Programm-Ausführung (Generatoren) ---------- */
-  // Programm = Liste von Knoten. Aktionen werden per yield an die Engine gegeben,
-  // Steuerstrukturen werden hier aufgelöst.
+  function guard(ctx, id) {
+    if (++ctx.evals > EVAL_LIMIT) throw new SWError('Endlosschleife: Das Programm rechnet immer weiter, ohne dass etwas passiert.', ctx.agentId, id);
+  }
   function* runList(list, ctx) {
     for (const node of list) yield* runNode(node, ctx);
   }
+  // Schleifendurchlauf ohne Aktion → einen Takt warten, damit sich die Welt verändern kann
+  const TICK = id => ({ type: 'tick', id, internal: true });
+
   function* runNode(n, ctx) {
+    guard(ctx, n.id);
     switch (n.type) {
       case 'repeat': {
-        const times = Math.max(0, Math.min(999, n.times | 0));
+        if (n.missing) evalExpr(null, ctx, n.id);
+        const times = clampInt(n.timesExpr ? evalExpr(n.timesExpr, ctx, n.id) : n.times, 0, 999);
         for (let i = 0; i < times; i++) yield* runList(n.body || [], ctx);
-        break;
+        return;
       }
       case 'forever': {
+        if (!n.body || !n.body.length) throw new SWError('Die Dauerschleife ist leer – sie würde nie etwas tun.', ctx.agentId, n.id);
         for (;;) {
           const before = ctx.actions;
-          yield* runList(n.body || [], ctx);
-          if (ctx.actions === before) throw new SWError('Die Dauerschleife ist leer – sie würde nie etwas tun.', ctx.agentId, n.id);
+          yield* runList(n.body, ctx);
+          if (ctx.actions === before) yield TICK(n.id);
         }
+      }
+      case 'until': {
+        for (;;) {
+          if (evalExpr(n.cond, ctx, n.id)) return;
+          const before = ctx.actions;
+          yield* runList(n.body || [], ctx);
+          if (ctx.actions === before) yield TICK(n.id);
+        }
+      }
+      case 'if': {
+        if (evalExpr(n.cond, ctx, n.id)) yield* runList(n.then || [], ctx);
+        else if (n.else) yield* runList(n.else, ctx);
+        return;
+      }
+      case 'set': ctx.vars[n.name] = evalExpr(n.value, ctx, n.id); return;
+      case 'change': {
+        if (!(n.name in ctx.vars)) throw new SWError('Die Variable „' + n.name + '“ hat noch keinen Wert. Setze sie zuerst mit „setze … auf“.', ctx.agentId, n.id);
+        ctx.vars[n.name] += evalExpr(n.value, ctx, n.id);
+        return;
       }
       default:
         ctx.actions++;
@@ -56,8 +122,10 @@
 
   /* ---------- Welt ---------- */
   class World {
-    constructor(level) {
+    constructor(level, variant) {
+      if (level.variants && level.variants.length) level = Object.assign({}, level, level.variants[variant || 0]);
       this.level = level;
+      this.variant = variant || 0;
       const rows = level.map;
       this.h = rows.length;
       this.w = Math.max(...rows.map(r => r.length));
@@ -66,14 +134,21 @@
       this.agents = [];
       this.tick = 0;
       this.delivered = 0;
+      this.win = level.win || { type: 'deliver' };
       this.target = level.target || 1;
-      this.maxTicks = level.maxTicks || 2000;
+      this.maxTicks = level.maxTicks || (this.win.type === 'survive' ? this.win.ticks + 10 : 2000);
       this.status = 'ready';       // ready | running | won | failed
       this.message = '';
       this.error = null;
       this.events = [];
       this.idle = 0;
       this.nextItemId = 1;
+      this.storm = false;
+      this.station = level.station ? Object.assign({
+        energy: 50, o2: 60, panels: 'out', elec: false,
+        load: 0.1, solar: 0.25, o2use: 0, o2gen: 0.4, elecUse: 0.2,
+        o2min: null, o2max: null, storms: [], stormDamage: 8, exposed: 0, checkEnergy: true
+      }, JSON.parse(JSON.stringify(level.station))) : null;
       const legend = level.legend || {};
 
       for (let y = 0; y < this.h; y++) {
@@ -90,22 +165,28 @@
     }
 
     makeTile(def) {
-      const t = Object.assign({}, def);
+      const t = JSON.parse(JSON.stringify(def));
       if (t.type === 'source') { t.emitted = 0; t.timer = 0; t.every = t.every || 1; t.total = t.total == null ? Infinity : t.total; }
       if (t.type === 'machine') { t.item = null; t.state = 'empty'; t.timer = 0; t.time = t.time || MACHINE_TICKS; t.auto = t.auto !== false; }
       if (t.type === 'sink') { t.count = 0; }
+      if (t.type === 'ice') { t.amount = t.amount == null ? Infinity : t.amount; }
       return t;
     }
 
     addAgent(def) {
       const a = {
         id: def.id, kind: def.kind, x: def.x, y: def.y, dir: def.dir || 0,
-        label: def.label || def.id, carry: null, program: [], gen: null,
+        label: def.label || def.id, carry: null, program: [], gen: null, ctx: null,
         busy: 0, action: null, blockId: null, done: false, waiting: false,
         anim: null
       };
       if (a.kind === 'arm') this.tile(a.x, a.y).arm = a.id;
       if (a.kind === 'machine') this.tile(a.x, a.y).auto = false; // programmierte Maschine arbeitet nicht selbst
+      if (a.kind === 'rover') {
+        const r = this.level.rover || {};
+        a.energy = r.start == null ? 100 : r.start;
+        a.useEnergy = !!this.level.rover;
+      }
       this.agents.push(a);
       return a;
     }
@@ -120,8 +201,8 @@
 
     start() {
       for (const a of this.agents) {
-        const ctx = { actions: 0, agentId: a.id };
-        a.gen = runList(a.program, ctx);
+        a.ctx = { actions: 0, evals: 0, agentId: a.id, agent: a, world: this, vars: {} };
+        a.gen = runList(a.program, a.ctx);
         a.done = a.program.length === 0;
       }
       this.status = 'running';
@@ -137,10 +218,45 @@
       this.emit('fail', { msg, agentId, blockId });
     }
 
+    /* ----- Sensoren ----- */
+    sensor(a, s, arg) {
+      switch (s) {
+        case 'front_free': {
+          const d = DIRS[a.dir];
+          return this.canEnter(a, a.x + d.x, a.y + d.y) === null;
+        }
+        case 'item_ready': { const c = this.targetCell(a); return this.canTake(c.x, c.y); }
+        case 'carrying': return !!a.carry;
+        case 'carry_is': return !!a.carry && a.carry.kind === arg;
+        case 'on_ice': { const t = this.tile(a.x, a.y); return t.type === 'ice' && t.amount > 0; }
+        case 'storm': return this.storm;
+        case 'energy':
+          if (a.kind === 'rover') return Math.round(a.energy);
+          return this.station ? Math.round(this.station.energy) : 0;
+        case 'o2': return this.station ? Math.round(this.station.o2) : 0;
+        default: throw new SWError('Unbekannter Sensor.', a.id);
+      }
+    }
+
+    // null = frei, sonst Grund als Text
+    canEnter(a, x, y) {
+      const t = this.tile(x, y);
+      if (t.type === 'wall') return a.kind === 'rover' ? 'eine Felswand' : 'eine Wand';
+      if (t.arm) return 'einen Greifarm';
+      if (a.kind === 'rover') {
+        if (t.type === 'rock') return 'einen Felsen';
+        if (t.type === 'station' || t.type === 'panel') return 'die Station';
+        if (this.agents.some(o => o !== a && o.kind === 'rover' && o.x === x && o.y === y)) return 'einen anderen Rover';
+      } else if (a.kind === 'drone') {
+        if (this.agents.some(o => o !== a && o.kind === 'drone' && o.x === x && o.y === y)) return 'eine andere Drohne';
+      }
+      return null;
+    }
+
     /* ----- Teile annehmen / abgeben ----- */
     canAccept(x, y) {
       const t = this.tile(x, y);
-      if (t.type === 'wall' || t.arm) return false;
+      if (t.type === 'wall' || t.type === 'rock' || t.arm) return false;
       if (t.type === 'sink') return true;
       if (t.type === 'machine') return t.item === null;
       return !this.items.has(key(x, y));
@@ -175,21 +291,23 @@
     }
 
     deliver(sink, item, by) {
+      const bad = msg => { this.fail(msg, by && by.agentId, by && by.blockId); return false; };
+      if (sink.kind && item.kind !== sink.kind) {
+        return bad('Falsches Ziel: ' + (KIND_LABEL[item.kind] || 'Dieses Teil') + ' gehört nicht in „' + (sink.name || 'diese Abgabe') + '“.');
+      }
       const want = sink.accepts || null;
       if (want) {
         const ok = want.length === item.steps.length && want.every((s, i) => s === item.steps[i]);
-        if (!ok) {
-          this.fail('Falsches Teil abgegeben. Erwartet: ' + describeSteps(want) + ' – geliefert: ' + describeSteps(item.steps) + '.', by && by.agentId, by && by.blockId);
-          return false;
-        }
+        if (!ok) return bad('Falsches Teil abgegeben. Erwartet: ' + describeSteps(want) + ' – geliefert: ' + describeSteps(item.steps) + '.');
       }
       sink.count++;
       this.delivered++;
-      this.emit('deliver', { count: this.delivered });
+      if (this.station && this.station.water != null && item.kind === 'eis') this.station.water = Math.min(100, this.station.water + (this.station.waterPerIce || 20));
+      this.emit('deliver', { count: this.delivered, sink: sink.name });
       return true;
     }
 
-    newItem() { return { id: this.nextItemId++, steps: [], beltT: 0 }; }
+    newItem(kind) { return { id: this.nextItemId++, kind: kind || 'roh', steps: [], beltT: 0 }; }
 
     /* ----- ein Takt ----- */
     step() {
@@ -198,6 +316,8 @@
       this.tick++;
       this.events = [];
       this.changed = false;
+      this.updateStation();
+      if (this.status !== 'running') return;
       this.updateSources();
       this.updateMachines();
       this.updateBelts();
@@ -206,19 +326,67 @@
         this.updateAgent(a);
       }
       if (this.status !== 'running') return;
-      if (this.delivered >= this.target) {
+      if (this.checkWin()) {
         this.status = 'won';
-        this.message = 'Auftrag erfüllt!';
+        this.message = this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
         this.emit('won', {});
         return;
       }
       if (this.tick >= this.maxTicks) { this.fail('Die Zeit ist abgelaufen – der Auftrag wurde nicht rechtzeitig erfüllt.'); return; }
+      if (this.win.type === 'survive') return; // Station läuft weiter, auch wenn Programme enden
       const allDone = this.agents.every(a => a.done);
       if (allDone && !this.changed) this.idle++; else this.idle = 0;
       if (allDone && this.idle > IDLE_LIMIT) {
-        this.fail('Alle Programme sind beendet, aber der Auftrag ist noch nicht erfüllt (' + this.delivered + ' von ' + this.target + ').');
+        this.fail(this.win.type === 'reach'
+          ? 'Alle Programme sind beendet, aber das Ziel wurde nicht erreicht.'
+          : 'Alle Programme sind beendet, aber der Auftrag ist noch nicht erfüllt (' + this.delivered + ' von ' + this.target + ').');
       }
     }
+
+    checkWin() {
+      switch (this.win.type) {
+        case 'reach': return !!this.reached;
+        case 'survive': return this.tick >= this.win.ticks;
+        default: return this.delivered >= this.target;
+      }
+    }
+
+    winProgress() {
+      switch (this.win.type) {
+        case 'reach': return { label: 'Ziel', text: this.status === 'won' ? 'erreicht' : 'offen' };
+        case 'survive': return { label: 'Zeit', text: Math.min(this.tick, this.win.ticks) + ' / ' + this.win.ticks };
+        default: return { label: 'Lieferungen', text: this.delivered + ' / ' + this.target };
+      }
+    }
+
+    updateStation() {
+      const st = this.station;
+      if (!st) return;
+      const was = this.storm;
+      this.storm = st.storms.some(([a, b]) => this.tick >= a && this.tick < b);
+      if (this.storm !== was) this.emit(this.storm ? 'stormStart' : 'stormEnd', {});
+      if (st.panels === 'out' && !this.storm) st.energy += st.solar;
+      if (this.storm && st.panels === 'out') {
+        st.exposed++;
+        if (st.exposed > st.stormDamage) return this.fail('Der Staubsturm hat die ausgefahrenen Solarpanels zerstört.', this.stationAgentId());
+      } else st.exposed = 0;
+      st.energy -= st.load;
+      // Elektrolyse: braucht Energie (und, falls die Station Wasser verwaltet, Wasser aus Eis)
+      st.producing = false;
+      if (st.elec && st.energy > 0 && (st.water == null || st.water > 0)) {
+        st.energy -= st.elecUse; st.o2 += st.o2gen; st.producing = true;
+        if (st.water != null) st.water = Math.max(0, st.water - st.waterUse);
+      }
+      // Rover laden zieht Strom aus der Station
+      if (st.chargeCost) for (const a of this.agents) if (a.kind === 'rover' && a.action && a.action.type === 'charge' && a.busy > 0) st.energy -= st.chargeCost;
+      st.o2 -= st.o2use;
+      st.energy = Math.min(100, st.energy);
+      st.o2 = Math.max(0, Math.min(100, st.o2));
+      if (st.checkEnergy && st.energy <= 0) { st.energy = 0; return this.fail('Die Station hat keine Energie mehr.', this.stationAgentId()); }
+      if (st.o2min != null && st.o2 < st.o2min) return this.fail('Zu wenig Sauerstoff in der Station (unter ' + st.o2min + ' %).', this.stationAgentId());
+      if (st.o2max != null && st.o2 > st.o2max) return this.fail('Zu viel Sauerstoff (über ' + st.o2max + ' %) – Brandgefahr!', this.stationAgentId());
+    }
+    stationAgentId() { const a = this.agents.find(x => x.kind === 'station'); return a && a.id; }
 
     updateSources() {
       for (const [k, t] of this.tiles) {
@@ -237,8 +405,10 @@
         if (this.items.has(k) || t.emitted >= t.total) { t.timer = 0; continue; }
         t.timer++;
         if (t.timer >= t.every) {
-          t.timer = 0; t.emitted++;
-          this.items.set(k, this.newItem());
+          t.timer = 0;
+          const kind = t.seq ? t.seq[t.emitted % t.seq.length] : t.kind;
+          t.emitted++;
+          this.items.set(k, this.newItem(kind));
           this.changed = true;
           this.emit('spawn', { x, y });
         }
@@ -271,8 +441,8 @@
 
     updateBelts() {
       const moved = new Set();
-      let progress = true, guard = 0;
-      while (progress && guard++ < 50) {
+      let progress = true, g = 0;
+      while (progress && g++ < 50) {
         progress = false;
         for (const [k, item] of Array.from(this.items)) {
           if (moved.has(item.id)) continue;
@@ -314,6 +484,7 @@
       }
       // nächste Aktion holen
       let r;
+      a.ctx.evals = 0;
       try { r = a.gen.next(); }
       catch (e) {
         if (e instanceof SWError) { this.fail(e.message, a.id, e.blockId); return; }
@@ -324,9 +495,16 @@
     }
 
     targetCell(a) {
-      if (a.kind === 'drone') return { x: a.x, y: a.y };
+      if (a.kind === 'drone' || a.kind === 'rover' || a.kind === 'machine' || a.kind === 'station') return { x: a.x, y: a.y };
       const d = DIRS[a.dir];
       return { x: a.x + d.x, y: a.y + d.y };
+    }
+
+    useEnergy(a, amount, n) {
+      if (a.kind !== 'rover' || !a.useEnergy || !amount) return true;
+      if (a.energy < amount) { this.fail('Der Akku von ' + a.label + ' ist leer.', a.id, n.id); return false; }
+      a.energy -= amount;
+      return true;
     }
 
     beginAction(a, n) {
@@ -334,29 +512,36 @@
       a.blockId = n.id;
       const err = msg => this.fail(msg, a.id, n.id);
       const dur = DUR[a.kind] || {};
+      const costs = this.level.rover || {};
+      const mobile = a.kind === 'drone' || a.kind === 'rover';
+      const handy = mobile || a.kind === 'arm';
       this.changed = true;
       switch (n.type) {
+        case 'tick': a.busy = 1; return;
         case 'forward': {
-          if (a.kind !== 'drone') return err('Dieses Gerät kann nicht fahren.');
+          if (!mobile) return err('Dieses Gerät kann sich nicht fortbewegen.');
           const d = DIRS[a.dir], nx = a.x + d.x, ny = a.y + d.y;
-          const t = this.tile(nx, ny);
-          if (t.type === 'wall') return err(a.label + ' ist gegen eine Wand geflogen.');
-          if (t.arm) return err(a.label + ' ist mit einem Greifarm zusammengestoßen.');
-          if (this.agents.some(o => o !== a && o.kind === 'drone' && o.x === nx && o.y === ny)) return err(a.label + ' ist mit einer anderen Drohne zusammengestoßen.');
+          const why = this.canEnter(a, nx, ny);
+          if (why) {
+            const DATIV = { 'eine andere Drohne': 'einer anderen Drohne', 'einen anderen Rover': 'einem anderen Rover', 'einen Greifarm': 'einem Greifarm' };
+            if (DATIV[why]) return err(a.label + ' ist mit ' + DATIV[why] + ' zusammengestoßen.');
+            return err(a.label + ' ist gegen ' + why + (a.kind === 'rover' ? ' gefahren.' : ' geflogen.'));
+          }
+          if (!this.useEnergy(a, costs.move, n)) return;
           a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: dur.forward };
           a.x = nx; a.y = ny;
           a.busy = dur.forward;
           return;
         }
         case 'turn': {
-          if (a.kind === 'machine') return err('Eine Maschine kann sich nicht drehen.');
+          if (!handy) return err('Dieses Gerät kann sich nicht drehen.');
           a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: dur.turn };
           a.dir = (a.dir + (n.dir === 'L' ? 3 : 1)) % 4;
           a.busy = dur.turn;
           return;
         }
         case 'grab': {
-          if (a.kind === 'machine') return err('Eine Maschine kann nicht greifen.');
+          if (!handy) return err('Dieses Gerät kann nicht greifen.');
           if (a.carry) return err(a.label + ' trägt schon ein Teil.');
           const c = this.targetCell(a);
           if (!this.canTake(c.x, c.y)) {
@@ -370,7 +555,7 @@
           return;
         }
         case 'drop': {
-          if (a.kind === 'machine') return err('Eine Maschine kann nichts ablegen – nutze „gib Teil aus“.');
+          if (!handy) return err('Dieses Gerät kann nichts ablegen – nutze „gib Teil aus“.');
           if (!a.carry) return err(a.label + ' trägt kein Teil.');
           const c = this.targetCell(a);
           if (!this.canAccept(c.x, c.y)) return err('Hier ist kein Platz: Das Feld ist belegt.');
@@ -379,11 +564,47 @@
           a.pendingDrop = c;
           return;
         }
+        case 'mine': {
+          if (a.kind !== 'rover') return err('Nur ein Rover kann Eis abbauen.');
+          if (a.carry) return err(a.label + ' hat schon eine Probe geladen.');
+          const t = this.tile(a.x, a.y);
+          if (t.type !== 'ice') return err(a.label + ' steht nicht auf einem Eisfeld.');
+          if (t.amount <= 0) return err('Dieses Eisfeld ist leer – hier gibt es nichts mehr abzubauen.');
+          if (!this.useEnergy(a, costs.mine, n)) return;
+          t.amount--;
+          a.carry = this.newItem('eis');
+          a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: dur.mine, mine: true };
+          a.busy = dur.mine;
+          this.emit('mine', { x: a.x, y: a.y });
+          return;
+        }
+        case 'charge': {
+          if (a.kind !== 'rover') return err('Nur ein Rover hat einen Akku zum Laden.');
+          const t = this.tile(a.x, a.y);
+          if (!t.charger) return err(a.label + ' steht nicht an einer Ladestation.');
+          const need = Math.ceil((100 - a.energy) / 5);
+          a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: dur.chargeSetup + need, charge: a.energy };
+          a.busy = dur.chargeSetup + need;
+          return;
+        }
+        case 'panels': {
+          if (a.kind !== 'station') return err('Nur die Station steuert die Solarpanels.');
+          const st = this.station, target = n.state === 'in' ? 'in' : 'out';
+          if (st.panels === target) { a.busy = 1; return; }
+          st.panels = 'moving'; st.panelTarget = target;
+          a.anim = { start: this.tick, dur: dur.panels, panels: target };
+          a.busy = dur.panels;
+          return;
+        }
+        case 'elec': {
+          if (a.kind !== 'station') return err('Nur die Station steuert die Elektrolyse.');
+          this.station.elec = n.on === true || n.on === 'on';
+          a.busy = dur.elec;
+          return;
+        }
         case 'wait_item':
         case 'm_wait': {
-          a.waiting = true;
-          if (this.waitSatisfied(a, n)) a.waiting = false;
-          if (!a.waiting) return this.beginNextImmediately(a);
+          a.waiting = !this.waitSatisfied(a, n);
           return;
         }
         case 'process': {
@@ -415,9 +636,6 @@
       }
     }
 
-    // Warte-Bedingung erfüllt → im selben Takt geht es noch nicht weiter (vermeidet Endlosschleifen ohne Zeit)
-    beginNextImmediately() { /* bewusst leer: nächste Aktion im nächsten Takt */ }
-
     waitSatisfied(a, n) {
       if (n.type === 'm_wait') {
         const t = this.tile(a.x, a.y);
@@ -429,18 +647,26 @@
 
     finishAction(a) {
       const n = a.action;
-      if (n && n.type === 'drop' && a.pendingDrop) {
+      if (!n) return;
+      if (n.type === 'drop' && a.pendingDrop) {
         const c = a.pendingDrop;
         a.pendingDrop = null;
         if (!this.canAccept(c.x, c.y)) return this.fail('Hier ist kein Platz: Das Feld ist belegt.', a.id, n.id);
         const it = a.carry; a.carry = null;
         this.place(c.x, c.y, it, { agentId: a.id, blockId: n.id });
+      } else if (n.type === 'forward') {
+        if (this.tile(a.x, a.y).type === 'goal') this.reached = true;
+      } else if (n.type === 'charge') {
+        a.energy = 100;
+        this.emit('charged', { agent: a.id });
+      } else if (n.type === 'panels' && this.station.panels === 'moving') {
+        this.station.panels = this.station.panelTarget;
       }
     }
 
     /* ----- Auswertung ----- */
     result() {
-      return { status: this.status, tick: this.tick, delivered: this.delivered, target: this.target, message: this.message, error: this.error };
+      return { status: this.status, tick: this.tick, delivered: this.delivered, target: this.target, message: this.message, error: this.error, variant: this.variant };
     }
   }
 
@@ -449,21 +675,34 @@
     return steps.map(s => OP_LABEL[s] || s).join(' → ');
   }
 
-  // Zählt Befehlsblöcke eines Programms (für Sterne)
+  // Zählt Befehlsblöcke eines Programms (für Sterne); Wert-/Bedingungsblöcke zählen nicht
   function countBlocks(list) {
     let n = 0;
-    for (const node of list || []) { n++; if (node.body) n += countBlocks(node.body); }
+    for (const node of list || []) {
+      n++;
+      if (node.body) n += countBlocks(node.body);
+      if (node.then) n += countBlocks(node.then);
+      if (node.else) n += countBlocks(node.else);
+    }
     return n;
   }
 
-  // Ganzes Level ohne Grafik durchrechnen (Tests, Sterne-Bewertung)
-  function simulate(level, programs, maxSteps) {
-    const w = new World(level);
-    for (const id in programs) w.setProgram(id, programs[id]);
-    w.start();
-    const limit = maxSteps || (w.maxTicks + 5);
-    for (let i = 0; i < limit && w.status === 'running'; i++) w.step();
-    return w.result();
+  function variantCount(level) { return level.variants && level.variants.length ? level.variants.length : 1; }
+
+  // Ganzes Level ohne Grafik durchrechnen – über alle Testkarten (Tests, Sterne-Bewertung)
+  function simulate(level, programs) {
+    let total = 0, last = null;
+    for (let v = 0; v < variantCount(level); v++) {
+      const w = new World(level, v);
+      for (const id in programs) w.setProgram(id, programs[id]);
+      w.start();
+      for (let i = 0; i < w.maxTicks + 5 && w.status === 'running'; i++) w.step();
+      last = w.result();
+      total += last.tick;
+      if (last.status !== 'won') return last;
+    }
+    last.tick = total;
+    return last;
   }
 
   function stars(level, result, programs) {
@@ -485,6 +724,8 @@
   SW.simulate = simulate;
   SW.stars = stars;
   SW.countBlocks = countBlocks;
+  SW.variantCount = variantCount;
   SW.describeSteps = describeSteps;
   SW.OP_LABEL = OP_LABEL;
+  SW.KIND_LABEL = KIND_LABEL;
 })(typeof window !== 'undefined' ? window : globalThis);

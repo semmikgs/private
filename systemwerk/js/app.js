@@ -62,9 +62,9 @@
       lv.forEach(l => {
         const b = document.createElement('button');
         const st = save.stars[l.id] || 0;
-        b.className = 'lv' + (st ? ' done' : '');
+        b.className = 'lv' + (st ? ' done' : '') + (l.extension ? ' ext' : '');
         b.disabled = !isUnlocked(l);
-        b.title = l.title;
+        b.title = l.title + (l.extension ? ' (Erweiterung)' : '');
         b.innerHTML = l.nr + '<span class="s">' + (st ? '★'.repeat(st) : '') + '</span>';
         b.onclick = () => openLevel(l.id);
         lvBox.appendChild(b);
@@ -95,7 +95,7 @@
 
   SW.initBlocks();
 
-  function programmable(lv) { return lv.agents.filter(a => ['drone', 'arm', 'machine'].includes(a.kind)); }
+  function programmable(lv) { return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station'].includes(a.kind)); }
 
   function stateFor(agentDef) {
     const p = save.programs[level.id] || {};
@@ -123,7 +123,7 @@
     const wIdx = SW.WORLDS.findIndex(w => w.id === level.world);
     $('lvWorld').textContent = 'WELT ' + (wIdx + 1) + ' · LEVEL ' + level.nr;
     $('lvTitle').textContent = level.title;
-    $('lvConcept').textContent = level.concept;
+    $('lvConcept').textContent = level.concept + (level.extension ? ' · ⊕ Erweiterung' : '');
     $('lvGoal').textContent = level.goal;
     $('lvStory').textContent = level.story;
     $('lvInfo').innerHTML = (level.info || []).map(t => '<p>' + t + '</p>').join('');
@@ -154,7 +154,7 @@
     el.innerHTML = [0, 1, 2].map(i => '<span class="' + (i < n ? 'on' : '') + '">★</span>').join('');
   }
 
-  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' } };
+  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' } };
   function buildTabs() {
     const box = $('deviceTabs');
     box.innerHTML = '';
@@ -183,6 +183,7 @@
       media: 'vendor/media/'
     });
     ws.addChangeListener(onWorkspaceChange);
+    SW.registerWorkspaceButtons(ws);
     window.addEventListener('resize', () => { Blockly.svgResize(ws); stage && stage.resize(); });
   }
 
@@ -194,9 +195,12 @@
     const def = level.agents.find(a => a.id === id);
     document.querySelectorAll('#deviceTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.agent === id));
     loading = true;
-    ws.updateToolbox(SW.toolboxFor(def.kind, level.blocks));
+    ws.updateToolbox(SW.toolboxFor(def.kind, level));
     ws.clear();
     Blockly.serialization.workspaces.load(stateFor(def), ws);
+    for (const v of level.vars || []) {
+      try { if (!ws.getVariableMap().getVariable(v)) ws.getVariableMap().createVariable(v); } catch (e) { /* ältere API */ }
+    }
     // Startblock sicherstellen
     if (!ws.getTopBlocks(false).some(b => b.type === 'sw_start')) {
       Blockly.serialization.blocks.append({ type: 'sw_start', x: 30, y: 30, fields: { LABEL: def.label || def.id } }, ws);
@@ -224,11 +228,18 @@
   }
 
   /* ---------- Simulation ---------- */
+  let variant = 0, variantTicks = 0, variantTimer = null;
+  function worldTheme() { const w = SW.WORLDS.find(x => x.id === level.world); return (w && w.theme) || 'factory'; }
   function resetWorld() {
     running = false; stepTarget = null; acc = 0;
-    world = new SW.World(level);
+    variant = 0; variantTicks = 0;
+    clearTimeout(variantTimer);
+    loadVariant();
+  }
+  function loadVariant() {
+    world = new SW.World(level, variant);
     if (!stage) stage = new SW.Stage($('stage'));
-    stage.setWorld(world);
+    stage.setWorld(world, worldTheme());
     setRunButton();
     setStatus(null);
     highlight(null);
@@ -274,9 +285,11 @@
     stage.handleEvents(world.events);
     for (const e of world.events) {
       if (e.type === 'deliver') sfx.deliver();
-      else if (e.type === 'processed') sfx.processed();
+      else if (e.type === 'processed' || e.type === 'mine') sfx.processed();
+      else if (e.type === 'stormStart') beep(140, 0.6, 'sawtooth', 0.04, 70);
     }
-    if (world.status === 'won') onWon();
+    if (world.status === 'won' && variant < SW.variantCount(level) - 1) onVariantPassed();
+    else if (world.status === 'won') onWon();
     else if (world.status === 'failed') onFailed();
   }
 
@@ -327,8 +340,13 @@
   }
 
   function updateHud() {
-    $('hudDelivered').textContent = world.delivered + ' / ' + world.target;
-    $('hudTick').textContent = world.tick;
+    const p = world.winProgress();
+    $('hudGoalLabel').textContent = p.label;
+    $('hudDelivered').textContent = p.text;
+    $('hudTick').textContent = variantTicks + world.tick;
+    const n = SW.variantCount(level);
+    $('hudVariant').parentNode.style.display = n > 1 ? '' : 'none';
+    $('hudVariant').textContent = (variant + 1) + ' / ' + n;
   }
 
   function setStatus(kind, msg) {
@@ -340,17 +358,37 @@
   function onFailed() {
     running = false; stepTarget = null; setRunButton();
     sfx.fail();
-    setStatus('err', '⚠ ' + world.message);
+    const n = SW.variantCount(level);
+    setStatus('err', '⚠ ' + (n > 1 ? 'Testkarte ' + (variant + 1) + ': ' : '') + world.message);
     if (world.error && world.error.agentId && world.error.agentId !== currentAgent && level.agents.some(a => a.id === world.error.agentId)) {
       const errAgent = world.error.agentId;
       selectAgent(errAgent);
     }
   }
 
+  // Testkarte bestanden → nächste Karte mit demselben Programm
+  function onVariantPassed() {
+    running = false; stepTarget = null; setRunButton();
+    sfx.deliver();
+    variantTicks += world.tick;
+    const n = SW.variantCount(level);
+    setStatus('ok', '✓ Testkarte ' + (variant + 1) + ' von ' + n + ' bestanden – weiter mit Karte ' + (variant + 2) + ' …');
+    variantTimer = setTimeout(() => {
+      variant++;
+      const progs = lastRunPrograms || allPrograms();
+      loadVariant();
+      for (const id in progs) world.setProgram(id, progs[id]);
+      world.start();
+      running = true; setRunButton();
+      setStatus('info', 'Testkarte ' + (variant + 1) + ' von ' + n);
+    }, 1100);
+  }
+
   function onWon() {
     running = false; stepTarget = null; setRunButton();
     sfx.won();
     const res = world.result();
+    res.tick += variantTicks;
     const progs = lastRunPrograms || allPrograms();
     const st = SW.stars(level, res, progs);
     let blocks = 0; for (const id in progs) blocks += SW.countBlocks(progs[id]);
