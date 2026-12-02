@@ -134,12 +134,14 @@
     renderStars($('lvStars'), save.stars[level.id] || 0);
     buildTabs();
     if (!ws) createWorkspace();
+    // Erst nach dem Layout laden: Blockly braucht die echte Größe des sichtbaren Editors
+    Blockly.svgResize(ws);
     selectAgent(programmable(level)[0].id, true);
     const list = levelsOf(level.world), i = list.indexOf(level);
     $('btnPrev').disabled = i <= 0;
     $('btnNext').disabled = i >= list.length - 1 || !isUnlocked(list[i + 1]);
     resetWorld();
-    requestAnimationFrame(() => { stage.resize(); Blockly.svgResize(ws); });
+    afterLayout(() => { refreshEditor(); stage.resize(); });
   }
 
   function drawGoalItem() {
@@ -170,6 +172,29 @@
     }
   }
 
+  // zwei Frames warten, bis der Browser das Layout wirklich berechnet hat (wichtig für Safari/iPad)
+  function afterLayout(fn) { requestAnimationFrame(() => requestAnimationFrame(fn)); }
+
+  // Editor neu vermessen; ist er beim ersten Laden ohne Größe gewesen, Inhalt neu aufbauen
+  function refreshEditor() {
+    if (!ws || !currentAgent) return;
+    const box = $('blockly').getBoundingClientRect();
+    if (box.width < 50 || box.height < 50) { afterLayout(refreshEditor); return; }
+    Blockly.svgResize(ws);
+    const metrics = ws.getMetrics && ws.getMetrics();
+    const flyout = ws.getFlyout && ws.getFlyout();
+    const flyoutEmpty = flyout && flyout.getWorkspace().getTopBlocks(false).length === 0;
+    if (flyoutEmpty || (metrics && metrics.viewWidth < 50)) selectAgent(currentAgent, true);
+    else if (flyout && flyout.reflow) flyout.reflow();
+    const start = ws.getTopBlocks(false).find(b => b.type === 'sw_start');
+    if (start) {
+      // Startblock sichtbar halten
+      const xy = start.getRelativeToSurfaceXY(), m = ws.getMetrics();
+      const sx = xy.x * ws.scale, sy = xy.y * ws.scale;
+      if (sx < m.viewLeft || sy < m.viewTop || sx > m.viewLeft + m.viewWidth - 40 || sy > m.viewTop + m.viewHeight - 40) ws.scroll(-xy.x * ws.scale + 40, -xy.y * ws.scale + 40);
+    }
+  }
+
   function createWorkspace() {
     ws = Blockly.inject('blockly', {
       toolbox: { kind: 'flyoutToolbox', contents: [] },
@@ -185,6 +210,11 @@
     ws.addChangeListener(onWorkspaceChange);
     SW.registerWorkspaceButtons(ws);
     window.addEventListener('resize', () => { Blockly.svgResize(ws); stage && stage.resize(); });
+    // Größenänderungen des Editors/der Bühne (Drehen des iPads, Fenster, Layout-Wechsel) sofort übernehmen
+    if (window.ResizeObserver) {
+      new ResizeObserver(() => { if (ws) Blockly.svgResize(ws); }).observe($('blockly'));
+      new ResizeObserver(() => { if (stage) stage.resize(); }).observe($('stage'));
+    }
   }
 
   let loading = false;
@@ -452,5 +482,8 @@
   renderHome();
   requestAnimationFrame(loop);
   // Schriften nachladen → Bühne neu messen
-  if (document.fonts) document.fonts.ready.then(() => stage && stage.resize());
+  if (document.fonts) document.fonts.ready.then(() => {
+    stage && stage.resize();
+    if (ws && currentAgent && $('game').classList.contains('active')) selectAgent(currentAgent, true);
+  });
 })();

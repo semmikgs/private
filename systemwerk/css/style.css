@@ -22,11 +22,13 @@
   --radius: 12px;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font-family: 'Exo 2', 'Segoe UI', sans-serif; overflow: hidden; }
+html, body { margin: 0; height: 100%; height: 100dvh; -webkit-text-size-adjust: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; background: var(--bg); color: var(--text); font-family: 'Exo 2', 'Segoe UI', sans-serif; overflow: hidden; }
 button { font: inherit; }
 b, strong { font-weight: 600; }
 
 .screen { display: none; position: absolute; inset: 0; }
+.bar, .controls, .tabs, .hud, .home-foot, .lv { -webkit-user-select: none; user-select: none; }
+#stage { touch-action: none; }
 .screen.active { display: flex; flex-direction: column; }
 
 /* ---------- Logo ---------- */
@@ -143,9 +145,23 @@ b, strong { font-weight: 600; }
 .blocklyText { font-family: 'Exo 2', sans-serif !important; }
 .blocklyMainBackground { stroke: none !important; }
 
+/* iPad quer (1180 px) und kleinere Laptops */
+@media (max-width: 1280px) {
+  .layout { grid-template-columns: minmax(380px, 1fr) minmax(400px, 1fr); gap: 10px; padding: 10px; }
+  .bar { gap: 10px; padding: 8px 12px; }
+  .level-title strong { font-size: 16px; }
+  .mission { padding: 12px; }
+  .goal { font-size: 15px; }
+  .info p, .story { font-size: 13px; }
+}
+/* iPad hoch (820 px): Editor oben, Bühne darunter */
 @media (max-width: 1100px) {
-  .layout { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; overflow-y: auto; }
+  .layout { grid-template-columns: 1fr; grid-template-rows: minmax(420px, 1fr) auto; overflow-y: auto; }
+  .side { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .stage { min-height: 240px; height: 28vh; flex: none; }
+  .mission { max-height: 17vh; min-height: 0; }
   .logo.small { display: none; }
+  .speed input { width: 90px; }
 }
 
 .sw-flyout-label .blocklyFlyoutLabelText { fill: #64748b !important; font-family: Orbitron, sans-serif !important; font-size: 10px !important; letter-spacing: .12em; }
