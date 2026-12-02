@@ -1,0 +1,418 @@
+/* Systemwerk – Oberfläche, Spielablauf, Speicherstand */
+(function () {
+  'use strict';
+  const SW = window.SW;
+  const $ = id => document.getElementById(id);
+
+  /* ---------- Speicherstand (nur dieses Gerät) ---------- */
+  const STORE_KEY = 'systemwerk.v1';
+  let save = { stars: {}, programs: {}, unlockAll: false, sound: true };
+  try { Object.assign(save, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) { /* ohne Speicher weiter */ }
+  function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) { /* ignorieren */ } }
+  if (/[?&]lehrer/.test(location.search)) save.unlockAll = true;
+
+  /* ---------- Ton (kurze Synth-Signale, kein Download nötig) ---------- */
+  let actx = null;
+  function beep(freq, dur, type, vol, slide) {
+    if (!save.sound) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, actx.currentTime);
+      if (slide) o.frequency.exponentialRampToValueAtTime(slide, actx.currentTime + dur);
+      g.gain.setValueAtTime(vol || 0.06, actx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(); o.stop(actx.currentTime + dur);
+    } catch (e) { /* ohne Ton weiter */ }
+  }
+  const sfx = {
+    deliver: () => { beep(660, 0.12, 'triangle', 0.07); setTimeout(() => beep(990, 0.16, 'triangle', 0.07), 90); },
+    processed: () => beep(420, 0.08, 'square', 0.03),
+    fail: () => beep(220, 0.35, 'sawtooth', 0.05, 90),
+    won: () => [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.18, 'triangle', 0.07), i * 110))
+  };
+
+  /* ---------- Startseite ---------- */
+  function levelsOf(worldId) { return SW.LEVELS.filter(l => l.world === worldId); }
+  function isUnlocked(level) {
+    if (save.unlockAll) return true;
+    const list = levelsOf(level.world);
+    const i = list.indexOf(level);
+    return i === 0 || (save.stars[list[i - 1].id] || 0) > 0;
+  }
+
+  function renderHome() {
+    const box = $('worlds');
+    box.innerHTML = '';
+    SW.WORLDS.forEach((w, wi) => {
+      const el = document.createElement('div');
+      const lv = levelsOf(w.id);
+      el.className = 'world ' + (lv.length ? 'open' : 'locked');
+      el.style.setProperty('--wc', w.color);
+      el.innerHTML =
+        '<div class="nr">WELT ' + (wi + 1) + '</div>' +
+        '<h2></h2><p class="sub"></p>' +
+        '<span class="badge">' + (w.core ? 'Kern' : 'Erweiterung') + (w.planned ? ' · in Planung' : '') + '</span>' +
+        '<div class="levels"></div>';
+      el.querySelector('h2').textContent = w.title;
+      el.querySelector('.sub').textContent = w.subtitle;
+      const lvBox = el.querySelector('.levels');
+      lv.forEach(l => {
+        const b = document.createElement('button');
+        const st = save.stars[l.id] || 0;
+        b.className = 'lv' + (st ? ' done' : '');
+        b.disabled = !isUnlocked(l);
+        b.title = l.title;
+        b.innerHTML = l.nr + '<span class="s">' + (st ? '★'.repeat(st) : '') + '</span>';
+        b.onclick = () => openLevel(l.id);
+        lvBox.appendChild(b);
+      });
+      box.appendChild(el);
+    });
+    $('unlockAll').checked = !!save.unlockAll;
+  }
+  $('unlockAll').onchange = e => { save.unlockAll = e.target.checked; persist(); renderHome(); };
+  $('resetProgress').onclick = () => {
+    if (!confirm('Gesamten Fortschritt und alle Programme auf diesem Gerät löschen?')) return;
+    save.stars = {}; save.programs = {}; persist(); renderHome();
+  };
+
+  function show(screen) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === screen));
+  }
+
+  /* ---------- Spielzustand ---------- */
+  let level = null, world = null, stage = null, ws = null;
+  let currentAgent = null;
+  let running = false, acc = 0, lastT = 0, stepTarget = null;
+  let hintsShown = 0;
+  let lastHighlight = null;
+  const SPEEDS = [0.25, 0.5, 1, 2, 4, 8];
+  const BASE_TPS = 10; // Takte pro Sekunde bei 1×
+  let speed = 1;
+
+  SW.initBlocks();
+
+  function programmable(lv) { return lv.agents.filter(a => ['drone', 'arm', 'machine'].includes(a.kind)); }
+
+  function stateFor(agentDef) {
+    const p = save.programs[level.id] || {};
+    return p[agentDef.id] || SW.emptyState(agentDef.label || agentDef.id);
+  }
+
+  function storeCurrent() {
+    if (!ws || !currentAgent) return;
+    save.programs[level.id] = save.programs[level.id] || {};
+    save.programs[level.id][currentAgent] = Blockly.serialization.workspaces.save(ws);
+    persist();
+  }
+
+  function allPrograms() {
+    storeCurrent();
+    const out = {};
+    for (const a of programmable(level)) out[a.id] = SW.programFromState(stateFor(a));
+    return out;
+  }
+
+  function openLevel(id) {
+    level = SW.LEVELS.find(l => l.id === id);
+    if (!level) return;
+    show('game');
+    const wIdx = SW.WORLDS.findIndex(w => w.id === level.world);
+    $('lvWorld').textContent = 'WELT ' + (wIdx + 1) + ' · LEVEL ' + level.nr;
+    $('lvTitle').textContent = level.title;
+    $('lvConcept').textContent = level.concept;
+    $('lvGoal').textContent = level.goal;
+    $('lvStory').textContent = level.story;
+    $('lvInfo').innerHTML = (level.info || []).map(t => '<p>' + t + '</p>').join('');
+    hintsShown = 0;
+    $('hintList').innerHTML = '';
+    $('btnHint').disabled = !(level.hints && level.hints.length);
+    drawGoalItem();
+    renderStars($('lvStars'), save.stars[level.id] || 0);
+    buildTabs();
+    if (!ws) createWorkspace();
+    selectAgent(programmable(level)[0].id, true);
+    const list = levelsOf(level.world), i = list.indexOf(level);
+    $('btnPrev').disabled = i <= 0;
+    $('btnNext').disabled = i >= list.length - 1 || !isUnlocked(list[i + 1]);
+    resetWorld();
+    requestAnimationFrame(() => { stage.resize(); Blockly.svgResize(ws); });
+  }
+
+  function drawGoalItem() {
+    const sinkDef = Object.values(level.legend || {}).find(d => d.type === 'sink');
+    const cv = $('goalItem');
+    cv.style.display = sinkDef ? '' : 'none';
+    if (sinkDef) SW.drawItemPreview(cv, sinkDef.accepts || []);
+    cv.title = 'Gewünschtes Teil: ' + SW.describeSteps(sinkDef && sinkDef.accepts || []);
+  }
+
+  function renderStars(el, n) {
+    el.innerHTML = [0, 1, 2].map(i => '<span class="' + (i < n ? 'on' : '') + '">★</span>').join('');
+  }
+
+  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' } };
+  function buildTabs() {
+    const box = $('deviceTabs');
+    box.innerHTML = '';
+    for (const a of programmable(level)) {
+      const b = document.createElement('button');
+      b.className = 'tab';
+      b.dataset.agent = a.id;
+      b.style.setProperty('--kc', KIND_ICON[a.kind].c);
+      b.innerHTML = '<span class="dot"></span><span></span>';
+      b.lastChild.textContent = a.label || (KIND_ICON[a.kind].t + ' ' + a.id);
+      b.onclick = () => selectAgent(a.id);
+      box.appendChild(b);
+    }
+  }
+
+  function createWorkspace() {
+    ws = Blockly.inject('blockly', {
+      toolbox: { kind: 'flyoutToolbox', contents: [] },
+      theme: SW.theme,
+      renderer: 'zelos',
+      grid: { spacing: 28, length: 2, colour: '#1b2944', snap: true },
+      zoom: { controls: true, wheel: true, startScale: 0.85, maxScale: 1.6, minScale: 0.4, scaleSpeed: 1.15 },
+      trashcan: true,
+      move: { scrollbars: true, drag: true, wheel: false },
+      sounds: false,
+      media: 'vendor/media/'
+    });
+    ws.addChangeListener(onWorkspaceChange);
+    window.addEventListener('resize', () => { Blockly.svgResize(ws); stage && stage.resize(); });
+  }
+
+  let loading = false;
+  function selectAgent(id, force) {
+    if (!force && id === currentAgent) return;
+    if (!force) storeCurrent();
+    currentAgent = id;
+    const def = level.agents.find(a => a.id === id);
+    document.querySelectorAll('#deviceTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.agent === id));
+    loading = true;
+    ws.updateToolbox(SW.toolboxFor(def.kind, level.blocks));
+    ws.clear();
+    Blockly.serialization.workspaces.load(stateFor(def), ws);
+    // Startblock sicherstellen
+    if (!ws.getTopBlocks(false).some(b => b.type === 'sw_start')) {
+      Blockly.serialization.blocks.append({ type: 'sw_start', x: 30, y: 30, fields: { LABEL: def.label || def.id } }, ws);
+    }
+    loading = false;
+    lastHighlight = null;
+    updateBlockCount();
+  }
+
+  function onWorkspaceChange(e) {
+    if (loading || e.isUiEvent) return;
+    storeCurrent();
+    updateBlockCount();
+    if (world && world.status !== 'ready') {
+      resetWorld();
+      setStatus('info', 'Programm geändert – die Simulation wurde zurückgesetzt.');
+    }
+  }
+
+  function updateBlockCount() {
+    if (!level) return;
+    let n = 0;
+    for (const a of programmable(level)) n += SW.countBlocks(a.id === currentAgent && ws ? SW.programFromWorkspace(ws) : SW.programFromState(stateFor(a)));
+    $('hudBlocks').textContent = n + (level.par && level.par.blocks ? ' / ' + level.par.blocks : '');
+  }
+
+  /* ---------- Simulation ---------- */
+  function resetWorld() {
+    running = false; stepTarget = null; acc = 0;
+    world = new SW.World(level);
+    if (!stage) stage = new SW.Stage($('stage'));
+    stage.setWorld(world);
+    setRunButton();
+    setStatus(null);
+    highlight(null);
+    updateHud();
+  }
+
+  function prepareRun() {
+    if (world.status === 'ready') {
+      const progs = allPrograms();
+      for (const id in progs) world.setProgram(id, progs[id]);
+      world.start();
+      lastRunPrograms = progs;
+    }
+  }
+  let lastRunPrograms = null;
+
+  function run() {
+    if (running) { running = false; setRunButton(); return; }
+    if (world.status === 'won' || world.status === 'failed') resetWorld();
+    prepareRun();
+    running = true; stepTarget = null;
+    setStatus(null);
+    setRunButton();
+  }
+
+  function stepOnce() {
+    if (world.status === 'won' || world.status === 'failed') resetWorld();
+    prepareRun();
+    running = true;
+    const sig = world.agents.map(a => a.blockId + ':' + a.busy + ':' + a.waiting).join('|');
+    stepTarget = { sig, ticks: 0 };
+    setRunButton();
+  }
+
+  function setRunButton() {
+    const b = $('btnRun');
+    if (running && !stepTarget) { b.textContent = '⏸ Pause'; b.classList.add('stop'); }
+    else { b.textContent = world && world.status === 'running' ? '▶ Weiter' : '▶ Start'; b.classList.remove('stop'); }
+  }
+
+  function tickWorld() {
+    world.step();
+    stage.handleEvents(world.events);
+    for (const e of world.events) {
+      if (e.type === 'deliver') sfx.deliver();
+      else if (e.type === 'processed') sfx.processed();
+    }
+    if (world.status === 'won') onWon();
+    else if (world.status === 'failed') onFailed();
+  }
+
+  function loop(t) {
+    const dt = Math.min(0.1, (t - lastT) / 1000 || 0);
+    lastT = t;
+    if (running && world && world.status === 'running') {
+      if (stepTarget) {
+        // Einzelschritt: so lange rechnen, bis ein Gerät den nächsten Befehl beginnt
+        acc += dt * BASE_TPS * Math.max(1, speed);
+        while (acc >= 1 && running) {
+          acc -= 1;
+          tickWorld();
+          stepTarget.ticks++;
+          const busyFree = world.agents.every(a => a.done || a.busy === 0);
+          const sig = world.agents.map(a => a.blockId + ':' + a.busy + ':' + a.waiting).join('|');
+          if (world.status !== 'running' || (busyFree && sig !== stepTarget.sig) || stepTarget.ticks > 300) {
+            running = false; stepTarget = null; acc = 0; setRunButton();
+          }
+        }
+      } else {
+        acc += dt * BASE_TPS * speed;
+        let n = 0;
+        while (acc >= 1 && running && n++ < 200) { acc -= 1; tickWorld(); }
+      }
+      updateHud();
+    }
+    if (stage && world) {
+      const frac = running && world.status === 'running' ? Math.min(0.999, acc) : 0;
+      stage.draw(world.tick + frac, dt, { labels: world.status !== 'ready' });
+      syncHighlight();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  function syncHighlight() {
+    if (!ws || !world) return;
+    const a = world.agent(currentAgent);
+    let id = null;
+    if (world.status === 'failed' && world.error && world.error.agentId === currentAgent) id = world.error.blockId;
+    else if (a && !a.done && world.status === 'running') id = a.blockId;
+    if (id !== lastHighlight) { highlight(id); }
+  }
+  function highlight(id) {
+    lastHighlight = id;
+    if (!ws) return;
+    try { ws.highlightBlock(id || null); } catch (e) { /* Block evtl. gelöscht */ }
+  }
+
+  function updateHud() {
+    $('hudDelivered').textContent = world.delivered + ' / ' + world.target;
+    $('hudTick').textContent = world.tick;
+  }
+
+  function setStatus(kind, msg) {
+    const el = $('status');
+    el.className = 'status' + (kind ? ' show ' + kind : '');
+    el.textContent = msg || '';
+  }
+
+  function onFailed() {
+    running = false; stepTarget = null; setRunButton();
+    sfx.fail();
+    setStatus('err', '⚠ ' + world.message);
+    if (world.error && world.error.agentId && world.error.agentId !== currentAgent && level.agents.some(a => a.id === world.error.agentId)) {
+      const errAgent = world.error.agentId;
+      selectAgent(errAgent);
+    }
+  }
+
+  function onWon() {
+    running = false; stepTarget = null; setRunButton();
+    sfx.won();
+    const res = world.result();
+    const progs = lastRunPrograms || allPrograms();
+    const st = SW.stars(level, res, progs);
+    let blocks = 0; for (const id in progs) blocks += SW.countBlocks(progs[id]);
+    const prev = save.stars[level.id] || 0;
+    if (st > prev) { save.stars[level.id] = st; persist(); }
+    renderStars($('lvStars'), save.stars[level.id] || 0);
+    setStatus('ok', '✓ ' + world.message);
+    const par = level.par || {};
+    renderStars($('resStars'), st);
+    $('resList').innerHTML = '';
+    const rows = [
+      [true, 'Auftrag erfüllt', res.delivered + ' / ' + res.target],
+      [par.blocks == null || blocks <= par.blocks, 'Kurzes Programm', blocks + ' Blöcke' + (par.blocks ? ' (Ziel ≤ ' + par.blocks + ')' : '')],
+      [par.ticks == null || res.tick <= par.ticks, 'Schnelles System', res.tick + ' Takte' + (par.ticks ? ' (Ziel ≤ ' + par.ticks + ')' : '')]
+    ];
+    for (const [ok, label, val] of rows) {
+      const li = document.createElement('li');
+      li.className = ok ? 'ok' : 'no';
+      li.innerHTML = '<span></span><b></b>';
+      li.firstChild.textContent = label; li.lastChild.textContent = val;
+      $('resList').appendChild(li);
+    }
+    const list = levelsOf(level.world), i = list.indexOf(level);
+    const next = list[i + 1];
+    $('resNext').style.display = next ? '' : 'none';
+    $('btnNext').disabled = !next;
+    setTimeout(() => $('result').classList.add('show'), 700);
+  }
+
+  /* ---------- Bedienelemente ---------- */
+  $('btnRun').onclick = run;
+  $('btnStep').onclick = stepOnce;
+  $('btnReset').onclick = resetWorld;
+  $('btnHome').onclick = () => { storeCurrent(); running = false; renderHome(); show('home'); };
+  $('btnHint').onclick = () => {
+    if (!level.hints || hintsShown >= level.hints.length) return;
+    const li = document.createElement('li');
+    li.textContent = level.hints[hintsShown++];
+    $('hintList').appendChild(li);
+    if (hintsShown >= level.hints.length) $('btnHint').disabled = true;
+  };
+  const moveLevel = d => {
+    const list = levelsOf(level.world), i = list.indexOf(level) + d;
+    if (list[i] && isUnlocked(list[i])) { storeCurrent(); openLevel(list[i].id); }
+  };
+  $('btnPrev').onclick = () => moveLevel(-1);
+  $('btnNext').onclick = () => moveLevel(1);
+  $('resRetry').onclick = () => { $('result').classList.remove('show'); resetWorld(); };
+  $('resNext').onclick = () => { $('result').classList.remove('show'); moveLevel(1); };
+  $('speed').oninput = e => { speed = SPEEDS[+e.target.value]; $('speedLabel').textContent = speed + '×'; };
+  const setSoundBtn = () => { $('btnSound').textContent = save.sound ? '🔊' : '🔇'; };
+  $('btnSound').onclick = () => { save.sound = !save.sound; persist(); setSoundBtn(); };
+  setSoundBtn();
+  document.addEventListener('keydown', e => {
+    if (!$('game').classList.contains('active')) return;
+    if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.key === 'F5' && !e.ctrlKey) { e.preventDefault(); run(); }
+    if (e.key === 'Escape') $('result').classList.remove('show');
+  });
+
+  renderHome();
+  requestAnimationFrame(loop);
+  // Schriften nachladen → Bühne neu messen
+  if (document.fonts) document.fonts.ready.then(() => stage && stage.resize());
+})();

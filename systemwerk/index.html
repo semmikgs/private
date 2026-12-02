@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Systemwerk – Systeme programmieren</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- Startseite -->
+<section id="home" class="screen active">
+  <div class="home-bg"></div>
+  <header class="home-head">
+    <div class="logo">SYSTEM<span>WERK</span></div>
+    <p class="tagline">Programmiere Maschinen, Drohnen und Roboter – und baue daraus Systeme.</p>
+  </header>
+  <div id="worlds" class="worlds"></div>
+  <footer class="home-foot">
+    <label class="toggle"><input type="checkbox" id="unlockAll"> Lehrkraft-Modus: alle Level freischalten</label>
+    <button class="link" id="resetProgress">Fortschritt löschen</button>
+  </footer>
+</section>
+
+<!-- Spiel -->
+<section id="game" class="screen">
+  <header class="bar">
+    <button class="btn ghost" id="btnHome" title="Zur Übersicht">◀ Übersicht</button>
+    <div class="logo small">SYSTEM<span>WERK</span></div>
+    <div class="level-title"><span id="lvWorld"></span><strong id="lvTitle"></strong><span class="concept" id="lvConcept"></span></div>
+    <div class="stars" id="lvStars"></div>
+    <div class="bar-right">
+      <button class="btn ghost" id="btnSound" title="Ton an/aus">🔊</button>
+      <button class="btn ghost" id="btnPrev" title="Vorheriges Level">‹</button>
+      <button class="btn ghost" id="btnNext" title="Nächstes Level">›</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <div class="editor panel">
+      <div class="tabs" id="deviceTabs"></div>
+      <div id="blockly"></div>
+    </div>
+
+    <div class="side">
+      <div class="stage panel">
+        <canvas id="stage"></canvas>
+        <div class="hud">
+          <div class="hud-item"><span>Lieferungen</span><b id="hudDelivered">0 / 1</b></div>
+          <div class="hud-item"><span>Takt</span><b id="hudTick">0</b></div>
+          <div class="hud-item"><span>Blöcke</span><b id="hudBlocks">0</b></div>
+        </div>
+        <div class="status" id="status"></div>
+      </div>
+
+      <div class="controls panel">
+        <button class="btn primary" id="btnRun">▶ Start</button>
+        <button class="btn" id="btnStep" title="Einen Befehl weiter">⏭ Schritt</button>
+        <button class="btn" id="btnReset" title="Zurück auf Anfang">⟲ Zurücksetzen</button>
+        <label class="speed">Tempo <input type="range" id="speed" min="0" max="5" step="1" value="2"><span id="speedLabel">1×</span></label>
+      </div>
+
+      <div class="mission panel">
+        <div class="mission-head">
+          <h3>Auftrag</h3>
+          <canvas id="goalItem" width="44" height="44" title="Gewünschtes Teil"></canvas>
+        </div>
+        <p class="goal" id="lvGoal"></p>
+        <p class="story" id="lvStory"></p>
+        <div class="info" id="lvInfo"></div>
+        <div class="hints">
+          <button class="btn small" id="btnHint">💡 Tipp</button>
+          <ol id="hintList"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Ergebnis -->
+<div class="modal" id="result">
+  <div class="modal-box">
+    <h2 id="resTitle">Auftrag erfüllt!</h2>
+    <div class="stars big" id="resStars"></div>
+    <ul class="res-list" id="resList"></ul>
+    <div class="modal-actions">
+      <button class="btn" id="resRetry">Nochmal</button>
+      <button class="btn primary" id="resNext">Nächstes Level ▶</button>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/blockly_compressed.js"></script>
+<script src="vendor/blockly_de.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
