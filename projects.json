@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-02T13:58:32+00:00",
+  "generated": "2026-12-02T15:44:01+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -80,7 +80,7 @@
     {
       "folder": "systemwerk",
       "title": "Systemwerk – Systeme programmieren",
-      "description": "Blockly-Lernspiel Informatik Kl. 9/10: Drohnen, Greifarme und Maschinen programmieren und daraus Systeme bauen. Welt 1 „Fertigungsstraße“ im Aufbau (Prototyp).",
+      "description": "Blockly-Lernspiel Informatik Kl. 9/10: Drohnen, Greifarme, Rover und Stationen programmieren und daraus Systeme bauen. Welt 1 „Fertigungsstraße“ (Level 1–2) und Welt 2 „Mars-Station“ (8 Level: Bedingungen, Sensoren, Variablen, Regler).",
       "icon": "🏭",
       "tags": [
         "Informatik",
@@ -90,7 +90,7 @@
       ],
       "hasIndex": true,
       "files": [],
-      "updated": "2026-12-02T14:58:20+01:00"
+      "updated": "2026-12-02T16:43:51+01:00"
     },
     {
       "folder": "trading-strategien",
