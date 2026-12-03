@@ -35,6 +35,10 @@
       wall: '#0a1016', wallEdge: 'rgba(52,211,153,0.35)', wallHatch: 'rgba(52,211,153,0.05)', glow: '#34d399', backdrop: 'rgba(52,211,153,0.07)', city: true
     }
   };
+  PAL.crypto = {
+    bg: '#07040e', floor: '#120a1f', floorLine: 'rgba(192,132,252,0.06)', floorDot: 'rgba(192,132,252,0.1)',
+    wall: '#0d0718', wallEdge: 'rgba(192,132,252,0.4)', wallHatch: 'rgba(192,132,252,0.06)', glow: '#c084fc', backdrop: 'rgba(192,132,252,0.08)'
+  };
   const ROADS = { road: 1, cross: 1, light: 1, junction: 1, goal: 1, parking: 1, parked: 1 };
   // deterministische Pseudo-Zufallszahl je Feld (für Gestein, Krater …)
   const hash = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + (k || 0) * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -114,6 +118,7 @@
       ctx.fillRect(0, 0, this.W, this.H);
       this.drawBackdrop();
       if (!w) return;
+      if (w.cipher) { this.drawCipher(w, t, dt); this.drawParticles(dt); return; }
       const s = this.cell;
 
       // Kacheln
@@ -151,8 +156,8 @@
       // Befehlsanzeigen über den Geräten
       if (opts && opts.labels) for (const a of w.agents) this.drawCommandTag(a, t);
 
-      // Partikel
-      for (const p of this.particles) {
+      this.drawParticles(dt);
+      if (false) for (const p of this.particles) {
         p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt * 1.4;
         ctx.globalAlpha = Math.max(0, p.life);
         ctx.fillStyle = p.color;
@@ -180,6 +185,124 @@
           ctx.fillStyle = 'rgba(248,113,113,' + (0.18 * (1 - this.flash.t * 2)) + ')';
           ctx.fillRect(0, 0, this.W, this.H);
         }
+      }
+    }
+
+    drawParticles(dt) {
+      const ctx = this.ctx;
+      for (const p of this.particles) {
+        p.x += p.vx; p.y += p.vy; p.vx *= 0.94; p.vy *= 0.94; p.life -= dt * 1.4;
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+      }
+      ctx.globalAlpha = 1;
+      this.particles = this.particles.filter(p => p.life > 0);
+    }
+
+    /* ---------- Welt 4: Funkzentrale ---------- */
+    drawCipher(w, t) {
+      const ctx = this.ctx, c = w.cipher, W = this.W, H = this.H;
+      const agent = w.agents[0];
+      const vars = agent && agent.ctx ? agent.ctx.vars : (w.level.presetVars || {});
+      const pad = 18, top = 92;  // Platz für die Anzeigen oben
+      // Bänder
+      const n = Math.max(c.input.length, c.expected.length, 1);
+      let cs = Math.min(34, Math.max(14, Math.floor((W - pad * 2) / Math.min(n, 26))));
+      const perRow = Math.max(1, Math.floor((W - pad * 2) / cs));
+      const rowsIn = Math.ceil(c.input.length / perRow) || 1;
+      const rowsOut = Math.ceil(Math.max(c.expected.length, c.output.length) / perRow) || 1;
+      const tapeH = r => r * (cs + 4);
+      const mono = sz => '500 ' + sz + 'px "JetBrains Mono", monospace';
+      const label = (txt, x, y, col) => { ctx.font = '600 11px Orbitron, sans-serif'; ctx.fillStyle = col; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(txt, x, y); };
+      const cell = (x, y, ch, fill, stroke, col, glow) => {
+        ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 1;
+        if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 14; }
+        roundRect(ctx, x, y, cs - 3, cs - 3, 4); ctx.fill(); ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = col; ctx.font = mono(Math.round(cs * 0.55)); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(ch === ' ' ? '␣' : ch, x + (cs - 3) / 2, y + (cs - 3) / 2 + 1);
+      };
+      // Eingang
+      label('EMPFANG', pad, top - 8, '#c084fc');
+      for (let i = 0; i < c.input.length; i++) {
+        const x = pad + (i % perRow) * cs, y = top + Math.floor(i / perRow) * (cs + 4);
+        const cur = i === c.cursor && w.status !== 'ready', done = i < c.cursor;
+        cell(x, y, c.input[i], cur ? 'rgba(192,132,252,0.35)' : 'rgba(192,132,252,0.08)', cur ? '#e9d5ff' : 'rgba(192,132,252,0.3)', done ? '#7c6a99' : '#f3e8ff', cur ? '#c084fc' : null);
+      }
+      // Ausgabe unten
+      const outTop = H - 58 - tapeH(rowsOut) + 4;  // Platz für die Statuszeile unten
+      label('AUSGABE', pad, outTop - 8, '#34d399');
+      const total = Math.max(c.expected.length, c.output.length);
+      for (let i = 0; i < total; i++) {
+        const x = pad + (i % perRow) * cs, y = outTop + Math.floor(i / perRow) * (cs + 4);
+        if (i < c.output.length) {
+          const ok = c.written[i] !== false;
+          const col = !c.live ? '#e2e8f0' : ok ? '#6ee7b7' : '#fca5a5';
+          cell(x, y, c.output[i], ok ? 'rgba(52,211,153,0.12)' : 'rgba(248,113,113,0.25)', ok ? 'rgba(52,211,153,0.45)' : '#f87171', col, i === c.output.length - 1 ? (ok ? '#34d399' : '#f87171') : null);
+        } else if (i < c.expected.length) {
+          ctx.strokeStyle = 'rgba(148,163,184,0.18)'; ctx.setLineDash([3, 3]);
+          roundRect(ctx, x, y, cs - 3, cs - 3, 4); ctx.stroke(); ctx.setLineDash([]);
+        }
+      }
+      // Mitte: Chiffrierscheibe + aktueller Buchstabe + Variablen
+      const midTop = top + tapeH(rowsIn) + 10, midBot = outTop - 22;
+      const midH = Math.max(60, midBot - midTop);
+      const R = Math.max(30, Math.min(midH / 2 - 4, 92));
+      const cx = pad + R + 10, cy = midTop + midH / 2;
+      const k = c.lastShift == null ? 0 : c.lastShift;
+      const A = SW.ALPHA;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(192,132,252,0.5)'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.72, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(192,132,252,0.08)'; ctx.beginPath(); ctx.arc(cx, cy, R * 0.72, 0, Math.PI * 2); ctx.fill();
+      const fs = Math.max(8, Math.round(R * 0.13));
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const curL = c.cursor >= 0 ? c.input[c.cursor] : null;
+      for (let i = 0; i < 26; i++) {
+        const ang = -Math.PI / 2 + i / 26 * Math.PI * 2;
+        const hi = curL === A[i];
+        ctx.font = (hi ? '700 ' : '500 ') + fs + 'px "JetBrains Mono", monospace';
+        ctx.fillStyle = hi ? '#fbbf24' : '#e9d5ff';
+        ctx.fillText(A[i], cx + Math.cos(ang) * R * 0.86, cy + Math.sin(ang) * R * 0.86);
+        // innerer Ring: Ergebnis der Verschiebung
+        const j = (((i + Math.round(k)) % 26) + 26) % 26;
+        ctx.fillStyle = hi ? '#34d399' : 'rgba(167,139,250,0.75)';
+        ctx.fillText(A[j], cx + Math.cos(ang) * R * 0.58, cy + Math.sin(ang) * R * 0.58);
+      }
+      ctx.font = '700 ' + Math.round(R * 0.2) + 'px Orbitron, sans-serif'; ctx.fillStyle = '#c084fc';
+      ctx.fillText((k > 0 ? '+' : '') + Math.round(k), cx, cy);
+      ctx.restore();
+      // aktueller Buchstabe groß
+      const bx = cx + R + 30;
+      if (curL != null && w.status !== 'ready') {
+        ctx.font = '600 11px Orbitron, sans-serif'; ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('BUCHSTABE', bx, cy - 26);
+        ctx.font = '700 40px "JetBrains Mono", monospace'; ctx.fillStyle = '#fbbf24';
+        ctx.fillText(curL === ' ' ? '␣' : curL, bx, cy + 14);
+        const last = c.output.length ? c.output[c.output.length - 1] : '';
+        if (last) {
+          ctx.fillStyle = '#64748b'; ctx.font = '700 26px "JetBrains Mono", monospace'; ctx.fillText('→', bx + 38, cy + 12);
+          ctx.fillStyle = '#34d399'; ctx.font = '700 40px "JetBrains Mono", monospace'; ctx.fillText(last === ' ' ? '␣' : last, bx + 76, cy + 14);
+        }
+      }
+      // Variablen
+      const names = Object.keys(vars).filter(n => !n.startsWith('__'));
+      if (names.length) {
+        const vw = 170, vx = W - vw - pad, vy = midTop + 4, vh = 22 + names.length * 22;
+        ctx.fillStyle = 'rgba(13,7,24,0.85)'; ctx.strokeStyle = 'rgba(192,132,252,0.4)';
+        roundRect(ctx, vx, vy, vw, vh, 8); ctx.fill(); ctx.stroke();
+        ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = '#a78bfa'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('VARIABLEN', vx + 10, vy + 15);
+        names.forEach((nm, i) => {
+          const yy = vy + 35 + i * 22;
+          ctx.font = '600 13px "Exo 2", sans-serif'; ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'left';
+          ctx.fillText(nm, vx + 10, yy);
+          ctx.font = '500 14px "JetBrains Mono", monospace'; ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'right';
+          const val = vars[nm];
+          ctx.fillText(typeof val === 'string' ? '„' + val + '“' : String(val), vx + vw - 10, yy);
+        });
       }
     }
 

@@ -65,8 +65,42 @@
       case 'or': return !!(evalExpr(e.a, ctx, id) || evalExpr(e.b, ctx, id));
       case 'arith': {
         const a = evalExpr(e.a, ctx, id), b = evalExpr(e.b, ctx, id);
+        if (typeof a !== 'number' || typeof b !== 'number') throw new SWError('Rechnen geht nur mit Zahlen – hier steckt ein Buchstabe oder Text im Rechenblock.', ctx.agentId, id);
+        if (e.op === 'MOD') {
+          if (b === 0) throw new SWError('Rest bei Division durch 0 ist nicht möglich.', ctx.agentId, id);
+          return ((a % b) + b) % b;
+        }
         return e.op === 'MINUS' ? a - b : e.op === 'MUL' ? a * b : a + b;
       }
+      /* Text (Welt 4) */
+      case 'text': return String(e.v == null ? '' : e.v);
+      case 'curletter':
+        if (ctx.vars.__letter == null) throw new SWError('„Buchstabe“ gibt es nur innerhalb von „für jeden Buchstaben der Nachricht“.', ctx.agentId, id);
+        return ctx.vars.__letter;
+      case 'pos': {
+        const l = String(evalExpr(e.a, ctx, id)).toUpperCase();
+        return l.length === 1 ? ALPHA.indexOf(l) : -1;
+      }
+      case 'chr': {
+        const n = evalExpr(e.a, ctx, id);
+        if (typeof n !== 'number') throw new SWError('Hier wird eine Zahl gebraucht.', ctx.agentId, id);
+        return ALPHA[((Math.round(n) % 26) + 26) % 26];
+      }
+      case 'shift': {
+        const l = String(evalExpr(e.a, ctx, id)), k = evalExpr(e.b, ctx, id);
+        if (l.length !== 1 || ALPHA.indexOf(l) < 0) throw new SWError('„' + (l === ' ' ? 'Leerzeichen' : l) + '“ ist kein Buchstabe von A bis Z und kann nicht verschoben werden.', ctx.agentId, id);
+        if (typeof k !== 'number') throw new SWError('Die Verschiebung muss eine Zahl sein.', ctx.agentId, id);
+        if (ctx.world.cipher) ctx.world.cipher.lastShift = k;
+        return ALPHA[(((ALPHA.indexOf(l) + Math.round(k)) % 26) + 26) % 26];
+      }
+      case 'isletter': { const l = String(evalExpr(e.a, ctx, id)); return l.length === 1 && ALPHA.indexOf(l) >= 0; }
+      case 'charat': {
+        const n = evalExpr(e.a, ctx, id), t = String(evalExpr(e.b, ctx, id));
+        if (typeof n !== 'number' || n < 1 || n > t.length) throw new SWError('Zeichen Nr. ' + n + ' gibt es in „' + t + '“ nicht (erlaubt: 1 bis ' + t.length + ').', ctx.agentId, id);
+        return t[Math.round(n) - 1];
+      }
+      case 'len': return String(evalExpr(e.a, ctx, id)).length;
+      case 'outcontains': return ctx.world.cipher ? ctx.world.cipher.output.includes(String(evalExpr(e.a, ctx, id))) : false;
       default: throw new SWError('Unbekannter Wert-Block.', ctx.agentId, id);
     }
   }
@@ -112,6 +146,38 @@
         return;
       }
       case 'set': ctx.vars[n.name] = evalExpr(n.value, ctx, n.id); return;
+      case 'foreach': {
+        const cw = ctx.world.cipher;
+        if (!cw) throw new SWError('Hier gibt es keine Nachricht zum Durchlaufen.', ctx.agentId, n.id);
+        const outer = ctx.vars.__letter;
+        for (let i = 0; i < cw.input.length; i++) {
+          ctx.actions++;
+          yield { type: 'read', index: i, id: n.id };
+          ctx.vars.__letter = cw.input[i];
+          yield* runList(n.body || [], ctx);
+        }
+        ctx.vars.__letter = outer;
+        return;
+      }
+      case 'for': {
+        const from = evalExpr(n.from, ctx, n.id), to = evalExpr(n.to, ctx, n.id);
+        if (typeof from !== 'number' || typeof to !== 'number') throw new SWError('„zähle von … bis …“ braucht zwei Zahlen.', ctx.agentId, n.id);
+        if (Math.abs(to - from) > 999) throw new SWError('Diese Zählschleife wäre zu lang.', ctx.agentId, n.id);
+        const step = to >= from ? 1 : -1;
+        for (let i = Math.round(from); step > 0 ? i <= to : i >= to; i += step) {
+          ctx.vars[n.name] = i;
+          const before = ctx.actions;
+          yield* runList(n.body || [], ctx);
+          if (ctx.actions === before) yield TICK(n.id);
+        }
+        return;
+      }
+      case 'write': {
+        const val = evalExpr(n.value, ctx, n.id);
+        ctx.actions++;
+        yield { type: 'write', text: typeof val === 'boolean' ? (val ? 'wahr' : 'falsch') : String(val), id: n.id };
+        return;
+      }
       case 'change': {
         if (!(n.name in ctx.vars)) throw new SWError('Die Variable „' + n.name + '“ hat noch keinen Wert. Setze sie zuerst mit „setze … auf“.', ctx.agentId, n.id);
         ctx.vars[n.name] += evalExpr(n.value, ctx, n.id);
@@ -166,6 +232,9 @@
       }
       for (const a of level.agents || []) this.addAgent(a);
       this.initTraffic(level);
+      if (level.message != null) {
+        this.cipher = { input: level.message, expected: String(level.expected), output: '', cursor: -1, live: level.liveCheck !== false, lastShift: null, written: [] };
+      }
     }
 
     /* ---------- Welt 3: Verkehr (Ampeln, Fußgänger, andere Autos) ---------- */
@@ -296,7 +365,7 @@
 
     start() {
       for (const a of this.agents) {
-        a.ctx = { actions: 0, evals: 0, agentId: a.id, agent: a, world: this, vars: {} };
+        a.ctx = { actions: 0, evals: 0, agentId: a.id, agent: a, world: this, vars: Object.assign({}, this.level.presetVars || {}) };
         a.gen = runList(a.program, a.ctx);
         a.done = a.program.length === 0;
       }
@@ -455,6 +524,13 @@
       if (this.tick >= this.maxTicks) { this.fail('Die Zeit ist abgelaufen – der Auftrag wurde nicht rechtzeitig erfüllt.'); return; }
       if (this.win.type === 'survive') return; // Station läuft weiter, auch wenn Programme enden
       const allDone = this.agents.every(a => a.done);
+      if (this.win.type === 'output' && allDone) {
+        const c = this.cipher;
+        if (c.output === c.expected) { this.status = 'won'; this.message = 'Ausgabe korrekt!'; this.emit('won', {}); }
+        else if (!c.output.length) this.fail('Das Programm ist fertig, aber die Ausgabe ist leer.');
+        else this.fail('Die Ausgabe stimmt nicht. Erwartet: „' + c.expected + '“ – erhalten: „' + c.output + '“.');
+        return;
+      }
       if (allDone && !this.changed) this.idle++; else this.idle = 0;
       if (allDone && this.idle > IDLE_LIMIT) {
         this.fail(this.win.type === 'reach'
@@ -467,6 +543,7 @@
       switch (this.win.type) {
         case 'reach': return !!this.reached;
         case 'survive': return this.tick >= this.win.ticks;
+        case 'output': return false;   // wird geprüft, wenn alle Programme fertig sind
         default: return this.delivered >= this.target;
       }
     }
@@ -475,6 +552,7 @@
       switch (this.win.type) {
         case 'reach': return { label: 'Ziel', text: this.status === 'won' ? 'erreicht' : 'offen' };
         case 'survive': return { label: 'Zeit', text: Math.min(this.tick, this.win.ticks) + ' / ' + this.win.ticks };
+        case 'output': return { label: 'Zeichen', text: this.cipher.output.length + ' / ' + this.cipher.expected.length };
         default: return { label: 'Lieferungen', text: this.delivered + ' / ' + this.target };
       }
     }
@@ -759,6 +837,38 @@
           a.busy = DUR.machine.eject;
           return;
         }
+        case 'read': {
+          this.cipher.cursor = n.index;
+          a.busy = 2;
+          return;
+        }
+        case 'write': {
+          const c = this.cipher;
+          if (!c) return err('Hier gibt es keine Ausgabe.');
+          for (const ch of n.text) {
+            const i = c.output.length;
+            if (c.live && c.expected[i] !== ch) {
+              c.output += ch; c.written.push(false);
+              if (i >= c.expected.length) return err('Die Ausgabe ist zu lang: Die Nachricht hat nur ' + c.expected.length + ' Zeichen.');
+              return err('Zeichen ' + (i + 1) + ' ist falsch: erwartet „' + show(c.expected[i]) + '“, geschrieben „' + show(ch) + '“.');
+            }
+            c.output += ch; c.written.push(true);
+          }
+          this.emit('write', { text: n.text });
+          a.busy = 2;
+          return;
+        }
+        case 'clear': {
+          if (!this.cipher) return err('Hier gibt es keine Ausgabe.');
+          this.cipher.output = ''; this.cipher.written = [];
+          a.busy = 2;
+          return;
+        }
+        case 'stop': {
+          a.done = true; a.action = null; a.blockId = null;
+          this.emit('agentDone', { agent: a.id });
+          return;
+        }
         case 'wait': {
           a.busy = Math.max(1, Math.min(500, n.ticks | 0));
           return;
@@ -805,6 +915,9 @@
       return { status: this.status, tick: this.tick, delivered: this.delivered, target: this.target, message: this.message, error: this.error, variant: this.variant };
     }
   }
+
+  const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const show = ch => ch === ' ' ? '␣' : ch;
 
   function dirBetween(a, b) {
     const dx = b[0] - a[0], dy = b[1] - a[1];
@@ -869,4 +982,5 @@
   SW.describeSteps = describeSteps;
   SW.OP_LABEL = OP_LABEL;
   SW.KIND_LABEL = KIND_LABEL;
+  SW.ALPHA = ALPHA;
 })(typeof window !== 'undefined' ? window : globalThis);

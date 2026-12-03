@@ -14,6 +14,8 @@
     wait: '#0f766e',     // Warten
     mach: '#be185d',     // Maschine
     station: '#0369a1',  // Station
+    text: '#a21caf',     // Text & Nachricht
+    out: '#7e22ce',      // Ausgabe
     start: '#1e293b'
   };
   SW.BLOCK_COLORS = COL;
@@ -119,11 +121,11 @@
     {
       type: 'sw_compare', message0: '%1 %2 %3',
       args0: [
-        { type: 'input_value', name: 'A', check: 'Number' },
+        { type: 'input_value', name: 'A' },
         { type: 'field_dropdown', name: 'OP', options: [['<', 'LT'], ['>', 'GT'], ['=', 'EQ'], ['≤', 'LE'], ['≥', 'GE'], ['≠', 'NEQ']] },
-        { type: 'input_value', name: 'B', check: 'Number' }
+        { type: 'input_value', name: 'B' }
       ],
-      inputsInline: true, output: 'Boolean', colour: COL.logic, tooltip: 'Vergleicht zwei Zahlen.'
+      inputsInline: true, output: 'Boolean', colour: COL.logic, tooltip: 'Vergleicht zwei Werte (Zahlen oder Buchstaben).'
     },
     { type: 'sw_not', message0: 'nicht %1', args0: [{ type: 'input_value', name: 'A', check: 'Boolean' }], inputsInline: true, output: 'Boolean', colour: COL.logic, tooltip: 'Kehrt die Bedingung um.' },
     {
@@ -135,12 +137,50 @@
       ],
       inputsInline: true, output: 'Boolean', colour: COL.logic, tooltip: 'und: beide wahr · oder: mindestens eine wahr.'
     },
+    /* Text & Nachricht (Welt 4) */
+    Object.assign({
+      type: 'sw_foreach', message0: '🔁  für jeden Buchstaben der Nachricht',
+      message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
+      colour: COL.ctrl, tooltip: 'Geht die Nachricht Zeichen für Zeichen durch. Innen ist „Buchstabe“ das aktuelle Zeichen.'
+    }, stmt),
+    Object.assign({
+      type: 'sw_for', message0: '🔢  zähle %1 von %2 bis %3',
+      args0: [{ type: 'field_variable', name: 'VAR', variable: 'k' }, { type: 'input_value', name: 'FROM', check: 'Number' }, { type: 'input_value', name: 'TO', check: 'Number' }],
+      message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
+      inputsInline: true, colour: COL.ctrl, tooltip: 'Die Variable nimmt nacheinander jeden Wert von … bis … an.'
+    }, stmt),
+    Object.assign({ type: 'sw_write', message0: '✎  schreibe %1', args0: [{ type: 'input_value', name: 'VALUE' }], inputsInline: true, colour: COL.out, tooltip: 'Hängt den Wert hinten an die Ausgabe an.' }, stmt),
+    Object.assign({ type: 'sw_clear', message0: '⌫  leere Ausgabe', colour: COL.out, tooltip: 'Löscht die ganze Ausgabe.' }, stmt),
+    { type: 'sw_stop', message0: '■  stoppe Programm', previousStatement: null, colour: COL.out, tooltip: 'Beendet das Programm sofort.' },
+    { type: 'sw_letter', message0: 'Buchstabe', output: null, colour: COL.text, tooltip: 'Das aktuelle Zeichen in „für jeden Buchstaben“.' },
+    { type: 'sw_text', message0: '„%1“', args0: [{ type: 'field_input', name: 'TEXT', text: 'E' }], output: null, colour: COL.text, tooltip: 'Ein Text (Großbuchstaben).' },
+    {
+      type: 'sw_shift', message0: 'verschiebe %1 um %2', args0: [{ type: 'input_value', name: 'A' }, { type: 'input_value', name: 'B', check: 'Number' }],
+      inputsInline: true, output: null, colour: COL.text, tooltip: 'Verschiebt einen Buchstaben im Alphabet. Nach Z geht es bei A weiter.'
+    },
+    { type: 'sw_pos', message0: 'Position von %1', args0: [{ type: 'input_value', name: 'A' }], inputsInline: true, output: 'Number', colour: COL.text, tooltip: 'Stelle im Alphabet: A = 0, B = 1 … Z = 25.' },
+    { type: 'sw_isletter', message0: '%1 ist Buchstabe?', args0: [{ type: 'input_value', name: 'A' }], inputsInline: true, output: 'Boolean', colour: COL.text, tooltip: 'Wahr bei A bis Z, falsch bei Leerzeichen und Satzzeichen.' },
+    {
+      type: 'sw_charat', message0: 'Zeichen %1 von %2', args0: [{ type: 'input_value', name: 'N', check: 'Number' }, { type: 'input_value', name: 'T' }],
+      inputsInline: true, output: null, colour: COL.text, tooltip: 'Das Zeichen an einer Stelle (1 = erstes Zeichen).'
+    },
+    { type: 'sw_len', message0: 'Länge von %1', args0: [{ type: 'input_value', name: 'A' }], inputsInline: true, output: 'Number', colour: COL.text, tooltip: 'Anzahl der Zeichen.' },
+    { type: 'sw_outcontains', message0: 'Ausgabe enthält %1 ?', args0: [{ type: 'input_value', name: 'A' }], inputsInline: true, output: 'Boolean', colour: COL.text, tooltip: 'Wahr, wenn der Text irgendwo in der Ausgabe steht.' },
+    {
+      type: 'sw_arith', message0: '%1 %2 %3',
+      args0: [
+        { type: 'input_value', name: 'A', check: 'Number' },
+        { type: 'field_dropdown', name: 'OP', options: [['+', 'PLUS'], ['−', 'MINUS'], ['×', 'MUL'], ['mod', 'MOD']] },
+        { type: 'input_value', name: 'B', check: 'Number' }
+      ],
+      inputsInline: true, output: 'Number', colour: COL.vars, tooltip: 'Rechnen. mod = Rest beim Teilen (7 mod 3 = 1).'
+    },
     /* Variablen & Zahlen */
     { type: 'sw_num', message0: '%1', args0: [{ type: 'field_number', name: 'N', value: 0, precision: 1 }], output: 'Number', colour: COL.vars, tooltip: 'Eine Zahl.' },
-    { type: 'sw_var', message0: '%1', args0: [{ type: 'field_variable', name: 'VAR', variable: 'weg' }], output: 'Number', colour: COL.vars, tooltip: 'Der aktuelle Wert der Variable.' },
+    { type: 'sw_var', message0: '%1', args0: [{ type: 'field_variable', name: 'VAR', variable: 'weg' }], output: null, colour: COL.vars, tooltip: 'Der aktuelle Wert der Variable.' },
     Object.assign({
       type: 'sw_set_var', message0: '📦  setze %1 auf %2',
-      args0: [{ type: 'field_variable', name: 'VAR', variable: 'weg' }, { type: 'input_value', name: 'VALUE', check: 'Number' }],
+      args0: [{ type: 'field_variable', name: 'VAR', variable: 'weg' }, { type: 'input_value', name: 'VALUE' }],
       inputsInline: true, colour: COL.vars, tooltip: 'Speichert einen Wert in der Variable.'
     }, stmt),
     Object.assign({
@@ -174,6 +214,7 @@
     sw_s_ready: ['drone', 'arm'],
     sw_s_carry: ['drone', 'arm', 'rover'],
     sw_s_storm: ['station', 'rover'],
+    sw_foreach: ['cipher'], sw_write: ['cipher'], sw_clear: ['cipher'], sw_outcontains: ['cipher'], sw_letter: ['cipher'],
     sw_s_energy: ['rover', 'station'],
     sw_s_o2: ['station']
   };
@@ -184,10 +225,12 @@
     ['Rover', ['sw_mine', 'sw_charge']],
     ['Station', ['sw_panels', 'sw_elec']],
     ['Maschine', ['sw_m_wait', 'sw_process', 'sw_eject']],
+    ['Ausgabe', ['sw_write', 'sw_clear', 'sw_stop']],
     ['Warten', ['sw_wait_item', 'sw_wait']],
-    ['Steuerung', ['sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
+    ['Steuerung', ['sw_foreach', 'sw_for', 'sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
+    ['Text', ['sw_letter', 'sw_text', 'sw_shift', 'sw_pos', 'sw_isletter', 'sw_charat', 'sw_len', 'sw_outcontains']],
     ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
-    ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num']]
+    ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num', 'sw_arith']]
   ];
 
   let ready = false;
@@ -234,6 +277,13 @@
       case 'sw_change_var': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { VALUE: numShadow(1) } };
       case 'sw_var': return { kind: 'block', type: t, fields: { VAR: { name: v } } };
       case 'sw_num': return { kind: 'block', type: t, fields: { N: 1 } };
+      case 'sw_shift': return { kind: 'block', type: t, inputs: { A: { block: { type: 'sw_letter' } }, B: numShadow(3) } };
+      case 'sw_pos': return { kind: 'block', type: t, inputs: { A: { block: { type: 'sw_letter' } } } };
+      case 'sw_isletter': return { kind: 'block', type: t, inputs: { A: { block: { type: 'sw_letter' } } } };
+      case 'sw_charat': return { kind: 'block', type: t, inputs: { N: numShadow(1) } };
+      case 'sw_arith': return { kind: 'block', type: t, inputs: { B: numShadow(1) } };
+      case 'sw_outcontains': return { kind: 'block', type: t, inputs: { A: { shadow: { type: 'sw_text', fields: { TEXT: 'MARS' } } } } };
+      case 'sw_for': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { FROM: numShadow(1), TO: numShadow(25) } };
       default: return { kind: 'block', type: t };
     }
   }
@@ -282,6 +332,15 @@
       case 'sw_s_spot': return { type: 'sensor', s: 'spot_right' };
       case 'sw_s_place': return { type: 'sensor', s: 'at_place', arg: b.getFieldValue('PLACE') };
       case 'sw_s_loaded': return { type: 'sensor', s: 'carrying' };
+      case 'sw_letter': return { type: 'curletter' };
+      case 'sw_text': return { type: 'text', v: String(b.getFieldValue('TEXT') || '').toUpperCase() };
+      case 'sw_shift': return { type: 'shift', a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
+      case 'sw_pos': return { type: 'pos', a: exprFrom(b.getInputTargetBlock('A')) };
+      case 'sw_isletter': return { type: 'isletter', a: exprFrom(b.getInputTargetBlock('A')) };
+      case 'sw_charat': return { type: 'charat', a: exprFrom(b.getInputTargetBlock('N')), b: exprFrom(b.getInputTargetBlock('T')) };
+      case 'sw_len': return { type: 'len', a: exprFrom(b.getInputTargetBlock('A')) };
+      case 'sw_outcontains': return { type: 'outcontains', a: exprFrom(b.getInputTargetBlock('A')) };
+      case 'sw_arith': return { type: 'arith', op: b.getFieldValue('OP'), a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
       case 'sw_s_energy': return { type: 'sensor', s: 'energy' };
       case 'sw_s_o2': return { type: 'sensor', s: 'o2' };
       case 'sw_compare': return { type: 'cmp', op: b.getFieldValue('OP'), a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
@@ -318,6 +377,11 @@
       case 'sw_until': return { type: 'until', cond: cond(), body: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if_else': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), else: chain(b.getInputTargetBlock('ELSE')), id };
+      case 'sw_foreach': return { type: 'foreach', body: chain(b.getInputTargetBlock('DO')), id };
+      case 'sw_for': return { type: 'for', name: varName(b), from: exprFrom(b.getInputTargetBlock('FROM')), to: exprFrom(b.getInputTargetBlock('TO')), body: chain(b.getInputTargetBlock('DO')), id };
+      case 'sw_write': return { type: 'write', value: exprFrom(b.getInputTargetBlock('VALUE')), id };
+      case 'sw_clear': return { type: 'clear', id };
+      case 'sw_stop': return { type: 'stop', id };
       case 'sw_set_var': return { type: 'set', name: varName(b), value: exprFrom(b.getInputTargetBlock('VALUE')), id };
       case 'sw_change_var': return { type: 'change', name: varName(b), value: exprFrom(b.getInputTargetBlock('VALUE')), id };
       default: return null;

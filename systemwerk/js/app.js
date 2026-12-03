@@ -95,7 +95,7 @@
 
   SW.initBlocks();
 
-  function programmable(lv) { return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station', 'car'].includes(a.kind)); }
+  function programmable(lv) { return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station', 'car', 'cipher'].includes(a.kind)); }
 
   function stateFor(agentDef) {
     const p = save.programs[level.id] || {};
@@ -160,8 +160,8 @@
     el.innerHTML = [0, 1, 2].map(i => '<span class="' + (i < n ? 'on' : '') + '">★</span>').join('');
   }
 
-  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' }, car: { c: '#34d399', t: 'Auto' } };
-  const KIND_SYMBOL = { drone: '🚁', arm: '🦾', machine: '⚙️', rover: '🚙', station: '🛰️', car: '🚗' };
+  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' }, car: { c: '#34d399', t: 'Auto' }, cipher: { c: '#c084fc', t: 'Chiffriermaschine' } };
+  const KIND_SYMBOL = { drone: '🚁', arm: '🦾', machine: '⚙️', rover: '🚙', station: '🛰️', car: '🚗', cipher: '🔐' };
   function buildTabs() {
     const box = $('deviceTabs');
     box.innerHTML = '';
@@ -341,6 +341,7 @@
       if (e.type === 'deliver') sfx.deliver();
       else if (e.type === 'processed' || e.type === 'mine') sfx.processed();
       else if (e.type === 'stormStart') beep(140, 0.6, 'sawtooth', 0.04, 70);
+      else if (e.type === 'write') beep(880, 0.04, 'square', 0.02);
     }
     if (world.status === 'won' && variant < SW.variantCount(level) - 1) onVariantPassed();
     else if (world.status === 'won') onWon();
