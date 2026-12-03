@@ -99,7 +99,7 @@ b, strong { font-weight: 600; }
 
 .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
 .stage { position: relative; flex: 1.4; min-height: 240px; overflow: hidden; }
-#stage { width: 100%; height: 100%; display: block; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .hud { position: absolute; top: 10px; left: 10px; display: flex; gap: 8px; }
 .hud-item { background: rgba(8,13,26,0.8); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; display: flex; flex-direction: column; line-height: 1.15; }
 .hud-item span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }

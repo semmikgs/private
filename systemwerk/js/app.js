@@ -349,10 +349,16 @@
     }
     if (stage && world) {
       const frac = running && world.status === 'running' ? Math.min(0.999, acc) : 0;
-      stage.draw(world.tick + frac, dt, { labels: world.status !== 'ready' });
-      syncHighlight();
+      // Ein Zeichenfehler darf die Bühne nie dauerhaft anhalten
+      try { stage.draw(world.tick + frac, dt, { labels: world.status !== 'ready' }); }
+      catch (e) { if (!loop.warned) { console.error('Zeichenfehler', e); loop.warned = true; } stage.resize(); }
+      try { syncHighlight(); } catch (e) { /* Block evtl. gerade gelöscht */ }
     }
-    requestAnimationFrame(loop);
+  }
+  // Bildschleife: nächsten Frame immer zuerst anmelden, damit sie nach einem Fehler weiterläuft
+  function frame(t) {
+    requestAnimationFrame(frame);
+    try { loop(t); } catch (e) { if (!frame.warned) { console.error(e); frame.warned = true; } }
   }
 
   function syncHighlight() {
@@ -370,6 +376,7 @@
   }
 
   function updateHud() {
+    if (!$('hudVariant') || !$('hudGoalLabel')) return; // alte, zwischengespeicherte Seite → nicht abstürzen
     const p = world.winProgress();
     $('hudGoalLabel').textContent = p.label;
     $('hudDelivered').textContent = p.text;
@@ -480,7 +487,7 @@
   });
 
   renderHome();
-  requestAnimationFrame(loop);
+  requestAnimationFrame(frame);
   // Schriften nachladen → Bühne neu messen
   if (document.fonts) document.fonts.ready.then(() => {
     stage && stage.resize();

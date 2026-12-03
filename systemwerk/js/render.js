@@ -49,6 +49,7 @@
 
     resize() {
       const r = this.cv.getBoundingClientRect();
+      this.measured = { w: Math.round(r.width), h: Math.round(r.height) };
       const dpr = Math.min(2, global.devicePixelRatio || 1);
       this.cv.width = Math.max(10, Math.round(r.width * dpr));
       this.cv.height = Math.max(10, Math.round(r.height * dpr));
@@ -56,7 +57,8 @@
       this.W = r.width; this.H = r.height;
       if (this.world) {
         const pad = 24;
-        this.cell = Math.floor(Math.min((this.W - pad * 2) / this.world.w, (this.H - pad * 2) / this.world.h, 120));
+        // nie 0 oder negativ (z. B. wenn die Bühne beim Messen noch unsichtbar war)
+        this.cell = Math.max(4, Math.floor(Math.min((this.W - pad * 2) / this.world.w, (this.H - pad * 2) / this.world.h, 120)));
         this.ox = Math.round((this.W - this.cell * this.world.w) / 2);
         this.oy = Math.round((this.H - this.cell * this.world.h) / 2);
       }
@@ -96,6 +98,10 @@
     /* ---------- Zeichnen ---------- */
     // t = Engine-Takt mit Bruchteil (für flüssige Bewegungen)
     draw(t, dt, opts) {
+      // Größe selbst prüfen: Hat sich die Bühne seit dem letzten Messen verändert, neu vermessen
+      const cw = this.cv.clientWidth, ch = this.cv.clientHeight;
+      if (!cw || !ch) return;                       // gerade unsichtbar → nichts zeichnen
+      if (!this.measured || this.measured.w !== cw || this.measured.h !== ch) this.resize();
       const ctx = this.ctx, w = this.world;
       this.time += dt;
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
