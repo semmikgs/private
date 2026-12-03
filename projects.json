@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-03T09:29:42+00:00",
+  "generated": "2026-12-03T11:40:35+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -80,7 +80,7 @@
     {
       "folder": "systemwerk",
       "title": "Systemwerk – Systeme programmieren",
-      "description": "Blockly-Lernspiel Informatik Kl. 9/10: Drohnen, Greifarme, Rover, Stationen und autonome Autos programmieren. Welt 1 Fertigungsstraße (Level 1–2), Welt 2 Mars-Station und Welt 3 Autonomes Fahren (je 8 Level).",
+      "description": "Blockly-Lernspiel Informatik Kl. 9/10: Drohnen, Rover, Stationen, autonome Autos und Chiffriermaschinen programmieren. Welt 1 Fertigungsstraße (Level 1–2), Welten 2–4 Mars-Station, Autonomes Fahren, Kryptografie (je 8 Level).",
       "icon": "🏭",
       "tags": [
         "Informatik",
@@ -90,7 +90,7 @@
       ],
       "hasIndex": true,
       "files": [],
-      "updated": "2026-12-03T10:29:26+01:00"
+      "updated": "2026-12-03T12:40:25+01:00"
     },
     {
       "folder": "trading-strategien",
