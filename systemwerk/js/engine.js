@@ -20,6 +20,7 @@
     arm: { turn: 3, grab: 2, drop: 2 },
     machine: { eject: 2 },
     rover: { forward: 6, turn: 3, grab: 3, drop: 3, mine: 6, chargeSetup: 10 },
+    car: { forward: 6, turn: 3, grab: 4, drop: 4 },
     station: { panels: 6, elec: 2 }
   };
   const BELT_TICKS = 6;        // Takte pro Bandfeld
@@ -28,7 +29,9 @@
   const EVAL_LIMIT = 20000;    // Rechenschritte ohne Aktion → Endlosschleife
 
   const OP_LABEL = { schneiden: 'geschnitten', pressen: 'gepresst', lackieren: 'lackiert' };
-  const KIND_LABEL = { roh: 'Rohling', eis: 'Eisprobe', gestein: 'Gesteinsprobe' };
+  const KIND_LABEL = { roh: 'Rohling', eis: 'Eisprobe', gestein: 'Gesteinsprobe', paket: 'Paket', gast: 'Fahrgast' };
+  // Felder, auf denen ein Auto fahren darf
+  const ROAD_TYPES = { road: 1, cross: 1, light: 1, junction: 1, goal: 1, parking: 1 };
 
   class SWError extends Error {
     constructor(msg, agentId, blockId) { super(msg); this.agentId = agentId; this.blockId = blockId; }
@@ -162,6 +165,98 @@
         }
       }
       for (const a of level.agents || []) this.addAgent(a);
+      this.initTraffic(level);
+    }
+
+    /* ---------- Welt 3: Verkehr (Ampeln, Fußgänger, andere Autos) ---------- */
+    initTraffic(level) {
+      this.orderIdx = 0;
+      this.npcs = (level.npcs || []).map((d, i) => {
+        const stops = {};
+        for (const [idx, t] of d.stops || []) stops[idx] = t;
+        return {
+          id: 'N' + (i + 1), path: d.path, i: 0, x: d.path[0][0], y: d.path[0][1], dir: dirBetween(d.path[0], d.path[1] || d.path[0]),
+          step: d.step || 6, timer: 0, start: d.start || 0, active: !(d.start > 0), gone: false, wait: stops[0] || 0, stops,
+          loop: !!d.loop, yieldTo: !!d.yieldTo, color: d.color || '#60a5fa', anim: null
+        };
+      });
+      this.peds = (level.peds || []).map((d, i) => ({
+        id: 'F' + (i + 1), path: d.path, i: d.startIndex || 0, x: d.path[d.startIndex || 0][0], y: d.path[d.startIndex || 0][1],
+        fwd: true, step: d.step || 8, timer: 0, pause: d.pause || 20, wait: d.offset || 0, anim: null
+      }));
+    }
+
+    lightRed(t) {
+      if (!t || t.type !== 'light') return false;
+      const g = t.green || 30, r = t.red || 30;
+      return ((this.tick + (t.offset || 0)) % (g + r)) >= g;
+    }
+
+    npcAt(x, y) { return this.npcs.find(n => n.active && n.x === x && n.y === y) || null; }
+    pedAt(x, y) { return this.peds.find(p => p.x === x && p.y === y) || null; }
+    carAt(x, y) { return this.agents.find(a => a.kind === 'car' && a.x === x && a.y === y) || null; }
+    trafficBlocked(x, y) { return !!(this.carAt(x, y) || this.npcAt(x, y) || this.pedAt(x, y)); }
+    crossBusy(t) {
+      if (!t || t.type !== 'cross') return false;
+      return this.peds.some(p => { const pt = this.tile(p.x, p.y); return pt.type === 'cross' && (pt.group || 1) === (t.group || 1); });
+    }
+
+    updateTraffic() {
+      for (const n of this.npcs) {
+        if (n.gone) continue;
+        if (!n.active) {
+          if (this.tick >= n.start && !this.trafficBlocked(n.x, n.y)) { n.active = true; n.wait = n.stops[0] || 0; }
+          continue;
+        }
+        if (n.wait > 0) { n.wait--; continue; }
+        if (++n.timer < n.step) continue;
+        let ni = n.i + 1;
+        if (ni >= n.path.length) {
+          if (!n.loop) { n.active = false; n.gone = true; continue; }
+          ni = 0;
+        }
+        const [tx, ty] = n.path[ni];
+        if (this.trafficBlocked(tx, ty)) { n.timer = n.step; continue; } // warten, bis frei
+        // Wartepflichtiges Auto (von links): lässt das Spielerauto an der Kreuzung zuerst fahren
+        if (n.yieldTo && this.tile(tx, ty).type === 'junction' &&
+            this.agents.some(a => a.kind === 'car' && Math.abs(a.x - tx) + Math.abs(a.y - ty) <= 1)) { n.timer = n.step; continue; }
+        n.anim = { from: { x: n.x, y: n.y, dir: n.dir }, start: this.tick, dur: n.step };
+        n.dir = dirBetween([n.x, n.y], [tx, ty]);
+        n.x = tx; n.y = ty; n.i = ni; n.timer = 0;
+        n.wait = n.stops[ni] || 0;
+      }
+      for (const p of this.peds) {
+        if (p.wait > 0) { p.wait--; continue; }
+        if (++p.timer < p.step) continue;
+        let ni = p.i + (p.fwd ? 1 : -1);
+        if (ni < 0 || ni >= p.path.length) { p.fwd = !p.fwd; p.wait = p.pause; p.timer = 0; continue; }
+        const [tx, ty] = p.path[ni];
+        if (this.carAt(tx, ty) || this.npcAt(tx, ty)) { p.timer = p.step; continue; }
+        p.anim = { from: { x: p.x, y: p.y }, start: this.tick, dur: p.step };
+        p.x = tx; p.y = ty; p.i = ni; p.timer = 0;
+      }
+    }
+
+    // Felder vor dem Auto bis zum nächsten Fahrzeug (max. 9)
+    distanceAhead(a) {
+      const d = DIRS[a.dir];
+      for (let k = 1; k <= 9; k++) {
+        const x = a.x + d.x * k, y = a.y + d.y * k;
+        if (this.npcAt(x, y)) return k - 1;
+        if (!this.isRoad(this.tile(x, y))) return 9;
+      }
+      return 9;
+    }
+
+    isRoad(t) { return !!(t && (ROAD_TYPES[t.type] || t.road)); }
+
+    carFromRight(a) {
+      const d = DIRS[a.dir], jx = a.x + d.x, jy = a.y + d.y;
+      if (this.tile(jx, jy).type !== 'junction') return false;
+      if (this.npcAt(jx, jy)) return true;
+      const r = DIRS[(a.dir + 1) % 4];
+      for (let k = 1; k <= 2; k++) if (this.npcAt(jx + r.x * k, jy + r.y * k)) return true;
+      return false;
     }
 
     makeTile(def) {
@@ -229,6 +324,23 @@
         case 'carrying': return !!a.carry;
         case 'carry_is': return !!a.carry && a.carry.kind === arg;
         case 'on_ice': { const t = this.tile(a.x, a.y); return t.type === 'ice' && t.amount > 0; }
+        case 'road': {
+          const off = arg === 'L' ? 3 : arg === 'R' ? 1 : 0, d = DIRS[(a.dir + off) % 4];
+          return this.isRoad(this.tile(a.x + d.x, a.y + d.y));
+        }
+        case 'at_goal': return this.tile(a.x, a.y).type === 'goal';
+        case 'light_red': { const d = DIRS[a.dir]; return this.lightRed(this.tile(a.x + d.x, a.y + d.y)); }
+        case 'ped_ahead': {
+          const d = DIRS[a.dir], x = a.x + d.x, y = a.y + d.y;
+          return !!this.pedAt(x, y) || this.crossBusy(this.tile(x, y));
+        }
+        case 'distance': return this.distanceAhead(a);
+        case 'car_right': return this.carFromRight(a);
+        case 'spot_right': {
+          const d = DIRS[(a.dir + 1) % 4], t = this.tile(a.x + d.x, a.y + d.y);
+          return t.type === 'parking';
+        }
+        case 'at_place': return (this.tile(a.x, a.y).name || '') === arg;
         case 'storm': return this.storm;
         case 'energy':
           if (a.kind === 'rover') return Math.round(a.energy);
@@ -249,6 +361,8 @@
         if (this.agents.some(o => o !== a && o.kind === 'rover' && o.x === x && o.y === y)) return 'einen anderen Rover';
       } else if (a.kind === 'drone') {
         if (this.agents.some(o => o !== a && o.kind === 'drone' && o.x === x && o.y === y)) return 'eine andere Drohne';
+      } else if (a.kind === 'car') {
+        if (!this.isRoad(t)) return 'den Straßenrand';
       }
       return null;
     }
@@ -300,6 +414,11 @@
         const ok = want.length === item.steps.length && want.every((s, i) => s === item.steps[i]);
         if (!ok) return bad('Falsches Teil abgegeben. Erwartet: ' + describeSteps(want) + ' – geliefert: ' + describeSteps(item.steps) + '.');
       }
+      if (this.level.order) {
+        const expected = this.level.order[this.orderIdx % this.level.order.length];
+        if (sink.name !== expected) return bad('Falscher Kunde: Das nächste Paket gehört zu „' + expected + '“, nicht zu „' + sink.name + '“.');
+        this.orderIdx++;
+      }
       sink.count++;
       this.delivered++;
       if (this.station && this.station.water != null && item.kind === 'eis') this.station.water = Math.min(100, this.station.water + (this.station.waterPerIce || 20));
@@ -318,6 +437,7 @@
       this.changed = false;
       this.updateStation();
       if (this.status !== 'running') return;
+      if (this.npcs.length || this.peds.length) this.updateTraffic();
       this.updateSources();
       this.updateMachines();
       this.updateBelts();
@@ -495,7 +615,7 @@
     }
 
     targetCell(a) {
-      if (a.kind === 'drone' || a.kind === 'rover' || a.kind === 'machine' || a.kind === 'station') return { x: a.x, y: a.y };
+      if (a.kind !== 'arm') return { x: a.x, y: a.y };
       const d = DIRS[a.dir];
       return { x: a.x + d.x, y: a.y + d.y };
     }
@@ -513,7 +633,7 @@
       const err = msg => this.fail(msg, a.id, n.id);
       const dur = DUR[a.kind] || {};
       const costs = this.level.rover || {};
-      const mobile = a.kind === 'drone' || a.kind === 'rover';
+      const mobile = a.kind === 'drone' || a.kind === 'rover' || a.kind === 'car';
       const handy = mobile || a.kind === 'arm';
       this.changed = true;
       switch (n.type) {
@@ -526,6 +646,18 @@
             const DATIV = { 'eine andere Drohne': 'einer anderen Drohne', 'einen anderen Rover': 'einem anderen Rover', 'einen Greifarm': 'einem Greifarm' };
             if (DATIV[why]) return err(a.label + ' ist mit ' + DATIV[why] + ' zusammengestoßen.');
             return err(a.label + ' ist gegen ' + why + (a.kind === 'rover' ? ' gefahren.' : ' geflogen.'));
+          }
+          if (a.kind === 'car') {
+            const t = this.tile(nx, ny);
+            if (this.npcAt(nx, ny)) return err('Unfall! ' + a.label + ' ist auf ein anderes Auto aufgefahren.');
+            if (this.pedAt(nx, ny) || this.crossBusy(t)) return err('Gefahr! ' + a.label + ' ist auf den Zebrastreifen gefahren, während ein Fußgänger darauf ist.');
+            if (this.lightRed(t)) return err(a.label + ' ist über eine rote Ampel gefahren.');
+            if (t.type === 'junction' && this.carFromRight(a)) return err('Vorfahrt missachtet: Von rechts kam ein Auto – rechts vor links!');
+            if (t.type === 'parking' && this.level.parkGap) {
+              const back = DIRS[(a.dir + 3) % 4];   // Fahrtrichtung vor dem Einbiegen (Auto hat rechts gedreht)
+              const prev = this.tile(nx - back.x, ny - back.y);
+              if (prev.type !== 'parking') return err('Die Lücke ist zu klein – das Auto passt nur in zwei freie Plätze nebeneinander.');
+            }
           }
           if (!this.useEnergy(a, costs.move, n)) return;
           a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: dur.forward };
@@ -655,7 +787,11 @@
         const it = a.carry; a.carry = null;
         this.place(c.x, c.y, it, { agentId: a.id, blockId: n.id });
       } else if (n.type === 'forward') {
-        if (this.tile(a.x, a.y).type === 'goal') this.reached = true;
+        const t = this.tile(a.x, a.y);
+        if (t.type === 'goal' || (t.type === 'parking' && this.win.type === 'reach')) this.reached = true;
+        if (a.kind === 'car' && this.level.safeDistance && !this.reached && this.distanceAhead(a) === 0) {
+          return this.fail('Sicherheitsabstand unterschritten: Zwischen ' + a.label + ' und dem Auto davor muss mindestens ein Feld frei sein.', a.id, n.id);
+        }
       } else if (n.type === 'charge') {
         a.energy = 100;
         this.emit('charged', { agent: a.id });
@@ -668,6 +804,11 @@
     result() {
       return { status: this.status, tick: this.tick, delivered: this.delivered, target: this.target, message: this.message, error: this.error, variant: this.variant };
     }
+  }
+
+  function dirBetween(a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    if (dx > 0) return 1; if (dx < 0) return 3; if (dy > 0) return 2; return 0;
   }
 
   function describeSteps(steps) {

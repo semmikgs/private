@@ -95,7 +95,7 @@
 
   SW.initBlocks();
 
-  function programmable(lv) { return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station'].includes(a.kind)); }
+  function programmable(lv) { return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station', 'car'].includes(a.kind)); }
 
   function stateFor(agentDef) {
     const p = save.programs[level.id] || {};
@@ -156,7 +156,7 @@
     el.innerHTML = [0, 1, 2].map(i => '<span class="' + (i < n ? 'on' : '') + '">★</span>').join('');
   }
 
-  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' } };
+  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' }, car: { c: '#34d399', t: 'Auto' } };
   function buildTabs() {
     const box = $('deviceTabs');
     box.innerHTML = '';

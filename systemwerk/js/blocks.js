@@ -35,7 +35,7 @@
       args0: [{ type: 'field_dropdown', name: 'DIR', options: [['rechts', 'R'], ['links', 'L']] }],
       colour: COL.move, tooltip: 'Dreht um 90°.'
     }, stmt),
-    Object.assign({ type: 'sw_grab', message0: '✊  nimm Teil', colour: COL.hand, tooltip: 'Nimmt ein Teil auf. Drohne/Rover: vom eigenen Feld. Greifarm: vom Feld, auf das er zeigt.' }, stmt),
+    Object.assign({ type: 'sw_grab', message0: '✊  nimm auf', colour: COL.hand, tooltip: 'Nimmt ein Teil auf. Drohne/Rover: vom eigenen Feld. Greifarm: vom Feld, auf das er zeigt.' }, stmt),
     Object.assign({ type: 'sw_drop', message0: '✋  lege ab', colour: COL.hand, tooltip: 'Legt das getragene Teil ab.' }, stmt),
     /* Rover */
     Object.assign({ type: 'sw_mine', message0: '⛏  baue Eis ab', colour: COL.rover, tooltip: 'Der Rover baut auf einem Eisfeld eine Eisprobe ab.' }, stmt),
@@ -97,6 +97,22 @@
       type: 'sw_s_carry', message0: 'Teil ist %1 ?', args0: [{ type: 'field_dropdown', name: 'KIND', options: [['Eis', 'eis'], ['Gestein', 'gestein']] }],
       output: 'Boolean', colour: COL.logic, tooltip: 'Prüft, was das Gerät gerade trägt.'
     },
+    {
+      type: 'sw_s_road', message0: 'Straße %1 ?', args0: [{ type: 'field_dropdown', name: 'SIDE', options: [['vorne', 'F'], ['links', 'L'], ['rechts', 'R']] }],
+      output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn auf dem Feld in dieser Richtung Straße ist.'
+    },
+    { type: 'sw_s_goal', message0: 'am Ziel?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn das Auto auf dem Zielfeld steht.' },
+    { type: 'sw_s_light', message0: '🚦 Ampel vorne rot?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn auf dem nächsten Feld eine rote Ampel ist.' },
+    { type: 'sw_s_ped', message0: '🚶 Fußgänger vorne?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn auf dem nächsten Feld oder dem Zebrastreifen davor ein Fußgänger ist.' },
+    { type: 'sw_s_dist', message0: '📏 Abstand', output: 'Number', colour: COL.logic, tooltip: 'Freie Felder bis zum nächsten Auto (höchstens 9).' },
+    { type: 'sw_s_right', message0: '🚗 Auto von rechts?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn an der Kreuzung vor dir ein Auto von rechts kommt.' },
+    { type: 'sw_s_spot', message0: '🅿 Parklücke rechts?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn der Parkplatz rechts neben dem Auto frei ist.' },
+    {
+      type: 'sw_s_place', message0: 'bin bei %1 ?',
+      args0: [{ type: 'field_dropdown', name: 'PLACE', options: [['Depot', 'Depot'], ['Kunde 1', 'Kunde 1'], ['Kunde 2', 'Kunde 2'], ['Haltestelle A', 'Haltestelle A'], ['Haltestelle B', 'Haltestelle B']] }],
+      output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn das Auto auf diesem Ort steht.'
+    },
+    { type: 'sw_s_loaded', message0: 'geladen?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn das Fahrzeug gerade etwas (Paket, Fahrgast) dabeihat.' },
     { type: 'sw_s_storm', message0: 'Sturm?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, solange ein Staubsturm tobt.' },
     { type: 'sw_s_energy', message0: '⚡ Energie', output: 'Number', colour: COL.logic, tooltip: 'Akku- bzw. Stationsenergie in Prozent (0–100).' },
     { type: 'sw_s_o2', message0: 'O₂ Sauerstoff', output: 'Number', colour: COL.logic, tooltip: 'Sauerstoffgehalt der Station in Prozent.' },
@@ -144,10 +160,12 @@
 
   // Geräte-gebundene Blöcke; alle übrigen (Steuerung, Logik, Variablen, Warten) passen zu jedem Gerät
   const DEVICE = {
-    sw_forward: ['drone', 'rover'],
-    sw_turn: ['drone', 'arm', 'rover'],
-    sw_grab: ['drone', 'arm', 'rover'],
-    sw_drop: ['drone', 'arm', 'rover'],
+    sw_forward: ['drone', 'rover', 'car'],
+    sw_turn: ['drone', 'arm', 'rover', 'car'],
+    sw_grab: ['drone', 'arm', 'rover', 'car'],
+    sw_drop: ['drone', 'arm', 'rover', 'car'],
+    sw_s_road: ['car'], sw_s_goal: ['car', 'rover'], sw_s_light: ['car'], sw_s_ped: ['car'], sw_s_dist: ['car'],
+    sw_s_right: ['car'], sw_s_spot: ['car'], sw_s_place: ['car'], sw_s_loaded: ['car', 'rover', 'drone'],
     sw_wait_item: ['drone', 'arm'],
     sw_mine: ['rover'], sw_charge: ['rover'],
     sw_panels: ['station'], sw_elec: ['station'],
@@ -168,7 +186,7 @@
     ['Maschine', ['sw_m_wait', 'sw_process', 'sw_eject']],
     ['Warten', ['sw_wait_item', 'sw_wait']],
     ['Steuerung', ['sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
-    ['Sensoren & Bedingungen', ['sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
+    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
     ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num']]
   ];
 
@@ -210,7 +228,8 @@
     const numShadow = n => ({ shadow: { type: 'sw_num', fields: { N: n } } });
     switch (t) {
       case 'sw_repeat_n': return { kind: 'block', type: t, inputs: { TIMES: numShadow(3) } };
-      case 'sw_compare': return { kind: 'block', type: t, inputs: { B: numShadow(30) } };
+      case 'sw_compare': return { kind: 'block', type: t, inputs: { B: numShadow(level.world === 'w3' ? 1 : 30) } };
+      case 'sw_wait': return { kind: 'block', type: t, fields: { N: level.world === 'w3' ? 1 : 5 } };
       case 'sw_set_var': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { VALUE: numShadow(1) } };
       case 'sw_change_var': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { VALUE: numShadow(1) } };
       case 'sw_var': return { kind: 'block', type: t, fields: { VAR: { name: v } } };
@@ -254,6 +273,15 @@
       case 'sw_s_ready': return { type: 'sensor', s: 'item_ready' };
       case 'sw_s_carry': return { type: 'sensor', s: 'carry_is', arg: b.getFieldValue('KIND') };
       case 'sw_s_storm': return { type: 'sensor', s: 'storm' };
+      case 'sw_s_road': return { type: 'sensor', s: 'road', arg: b.getFieldValue('SIDE') };
+      case 'sw_s_goal': return { type: 'sensor', s: 'at_goal' };
+      case 'sw_s_light': return { type: 'sensor', s: 'light_red' };
+      case 'sw_s_ped': return { type: 'sensor', s: 'ped_ahead' };
+      case 'sw_s_dist': return { type: 'sensor', s: 'distance' };
+      case 'sw_s_right': return { type: 'sensor', s: 'car_right' };
+      case 'sw_s_spot': return { type: 'sensor', s: 'spot_right' };
+      case 'sw_s_place': return { type: 'sensor', s: 'at_place', arg: b.getFieldValue('PLACE') };
+      case 'sw_s_loaded': return { type: 'sensor', s: 'carrying' };
       case 'sw_s_energy': return { type: 'sensor', s: 'energy' };
       case 'sw_s_o2': return { type: 'sensor', s: 'o2' };
       case 'sw_compare': return { type: 'cmp', op: b.getFieldValue('OP'), a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };

@@ -18,7 +18,7 @@
       core: true
     },
     { id: 'w2', title: 'Mars-Station', subtitle: 'Bedingungen · Sensoren · Variablen', color: '#fb923c', core: true, theme: 'mars' },
-    { id: 'w3', title: 'Autonomes Fahren', subtitle: 'verschachtelte Bedingungen · Zustände', color: '#34d399', core: true, planned: true },
+    { id: 'w3', title: 'Autonomes Fahren', subtitle: 'verschachtelte Bedingungen · und/oder · Zustände', color: '#34d399', core: true, theme: 'city' },
     { id: 'w4', title: 'Kryptografie', subtitle: 'Zeichenketten · Schleifen über Text', color: '#a78bfa', core: true, planned: true },
     { id: 'w5', title: 'Drohnenschwarm', subtitle: 'selbstorganisierende Systeme · KI light', color: '#f472b6', planned: true },
     { id: 'w6', title: 'Humanoider Roboter', subtitle: 'Unterprogramme · Parameter · Ereignisse', color: '#fbbf24', planned: true },
