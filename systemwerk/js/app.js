@@ -126,7 +126,11 @@
     $('lvConcept').textContent = level.concept + (level.extension ? ' · ⊕ Erweiterung' : '');
     $('lvGoal').textContent = level.goal;
     $('lvStory').textContent = level.story;
-    $('lvInfo').innerHTML = (level.info || []).map(t => '<p>' + t + '</p>').join('');
+    const devs = programmable(level);
+    const multiHint = devs.length > 1
+      ? ['<p class="multi-hint">🔀 Dieses Level hat <b>' + devs.length + ' Programme</b>: ' + devs.map(a => a.label || a.id).join(' und ') + '. Wechsle oben über die Tabs zwischen den Geräten – jedes hat eigene Blöcke.</p>']
+      : [];
+    $('lvInfo').innerHTML = multiHint.concat((level.info || []).map(t => '<p>' + t + '</p>')).join('');
     hintsShown = 0;
     $('hintList').innerHTML = '';
     $('btnHint').disabled = !(level.hints && level.hints.length);
@@ -157,19 +161,38 @@
   }
 
   const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' }, car: { c: '#34d399', t: 'Auto' } };
+  const KIND_SYMBOL = { drone: '🚁', arm: '🦾', machine: '⚙️', rover: '🚙', station: '🛰️', car: '🚗' };
   function buildTabs() {
     const box = $('deviceTabs');
     box.innerHTML = '';
+    const n = programmable(level).length;
+    box.classList.toggle('multi', n > 1);
+    if (n > 1) {
+      const hint = document.createElement('span');
+      hint.className = 'tabs-hint';
+      hint.textContent = n + ' Geräte · ' + n + ' Programme';
+      box.appendChild(hint);
+    }
     for (const a of programmable(level)) {
       const b = document.createElement('button');
       b.className = 'tab';
       b.dataset.agent = a.id;
       b.style.setProperty('--kc', KIND_ICON[a.kind].c);
-      b.innerHTML = '<span class="dot"></span><span></span>';
-      b.lastChild.textContent = a.label || (KIND_ICON[a.kind].t + ' ' + a.id);
+      b.innerHTML = '<span class="ico"></span><span class="name"></span><span class="empty">leer</span>';
+      b.querySelector('.ico').textContent = KIND_SYMBOL[a.kind] || '●';
+      b.querySelector('.name').textContent = a.label || (KIND_ICON[a.kind].t + ' ' + a.id);
+      b.title = 'Programm für ' + (a.label || a.id);
       b.onclick = () => selectAgent(a.id);
-      box.appendChild(b);
+      box.insertBefore(b, box.querySelector('.tabs-hint'));
     }
+  }
+  // Tabs markieren, deren Programm noch leer ist
+  function updateTabMarks() {
+    document.querySelectorAll('#deviceTabs .tab').forEach(t => {
+      const def = level.agents.find(a => a.id === t.dataset.agent);
+      const prog = def.id === currentAgent && ws ? SW.programFromWorkspace(ws) : SW.programFromState(stateFor(def));
+      t.classList.toggle('is-empty', prog.length === 0);
+    });
   }
 
   // zwei Frames warten, bis der Browser das Layout wirklich berechnet hat (wichtig für Safari/iPad)
@@ -255,6 +278,7 @@
     let n = 0;
     for (const a of programmable(level)) n += SW.countBlocks(a.id === currentAgent && ws ? SW.programFromWorkspace(ws) : SW.programFromState(stateFor(a)));
     $('hudBlocks').textContent = n + (level.par && level.par.blocks ? ' / ' + level.par.blocks : '');
+    updateTabMarks();
   }
 
   /* ---------- Simulation ---------- */

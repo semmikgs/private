@@ -94,7 +94,15 @@ b, strong { font-weight: 600; }
 .tabs { display: flex; gap: 4px; padding: 8px 8px 0; border-bottom: 1px solid var(--line); background: #0a1120; }
 .tab { padding: 8px 14px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; background: transparent; color: var(--muted); cursor: pointer; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .tab.active { background: var(--panel); color: var(--text); border-color: var(--line); margin-bottom: -1px; }
-.tab .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--kc, var(--cyan)); box-shadow: 0 0 8px var(--kc, var(--cyan)); }
+.tab .ico { font-size: 17px; line-height: 1; filter: drop-shadow(0 0 6px var(--kc, var(--cyan))); }
+.tab { border-top: 3px solid transparent; }
+.tab.active { border-top-color: var(--kc, var(--cyan)); }
+.tabs.multi .tab { padding: 9px 16px; font-size: 15px; }
+.tab .empty { display: none; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: #0b1220; background: var(--amber); border-radius: 99px; padding: 1px 6px; }
+.tabs.multi .tab.is-empty .empty { display: inline-block; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .45; } }
+.tabs-hint { margin-left: auto; align-self: center; font-size: 12px; color: var(--amber); padding-right: 8px; }
+.info p.multi-hint { border-left-color: var(--amber); background: rgba(251,191,36,0.07); padding: 6px 10px; border-radius: 0 6px 6px 0; }
 #blockly { flex: 1; min-height: 0; }
 
 .side { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
