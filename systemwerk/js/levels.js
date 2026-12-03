@@ -20,7 +20,7 @@
     { id: 'w2', title: 'Mars-Station', subtitle: 'Bedingungen · Sensoren · Variablen', color: '#fb923c', core: true, theme: 'mars' },
     { id: 'w3', title: 'Autonomes Fahren', subtitle: 'verschachtelte Bedingungen · und/oder · Zustände', color: '#34d399', core: true, theme: 'city' },
     { id: 'w4', title: 'Kryptografie', subtitle: 'Text · Verschlüsselung · Rest (mod)', color: '#a78bfa', core: true, theme: 'crypto' },
-    { id: 'w5', title: 'Drohnenschwarm', subtitle: 'selbstorganisierende Systeme · KI light', color: '#f472b6', planned: true },
+    { id: 'w5', title: 'Drohnenschwarm', subtitle: 'selbstorganisierende Systeme · KI light', color: '#f472b6', theme: 'swarm' },
     { id: 'w6', title: 'Humanoider Roboter', subtitle: 'Unterprogramme · Parameter · Ereignisse', color: '#fbbf24', planned: true },
     { id: 'w7', title: 'Raketenstart & Orbit', subtitle: 'Rechnen mit Variablen · Regelkreis', color: '#60a5fa', planned: true },
     { id: 'w8', title: 'Netzwerke', subtitle: 'Pakete · Routing-Regeln', color: '#2dd4bf', planned: true },

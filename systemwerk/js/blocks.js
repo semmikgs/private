@@ -42,6 +42,19 @@
     /* Rover */
     Object.assign({ type: 'sw_mine', message0: '⛏  baue Eis ab', colour: COL.rover, tooltip: 'Der Rover baut auf einem Eisfeld eine Eisprobe ab.' }, stmt),
     Object.assign({ type: 'sw_charge', message0: '🔋  lade Akku', colour: COL.rover, tooltip: 'Lädt den Akku an einer Ladestation auf 100 %.' }, stmt),
+    /* Schwarm (Welt 5) */
+    Object.assign({
+      type: 'sw_fly', message0: '🛸  fliege %1',
+      args0: [{ type: 'field_dropdown', name: 'MODE', options: [['zur Basis', 'home'], ['zufällig', 'random'], ['der Spur nach', 'trail'], ['zum nächsten Feuer', 'fire'], ['zum See', 'lake']] }],
+      colour: COL.move, tooltip: 'Die Drohne fliegt ein Feld – den Weg sucht sie selbst.'
+    }, stmt),
+    Object.assign({ type: 'sw_mark', message0: '✦  lege Spur', colour: COL.rover, tooltip: 'Hinterlässt auf diesem Feld eine Duftspur. Sie verblasst mit der Zeit.' }, stmt),
+    Object.assign({
+      type: 'sw_route', message0: '📦  liefere über Route %1', args0: [{ type: 'field_dropdown', name: 'ROUTE', options: [['A', 'A'], ['B', 'B']] }],
+      colour: COL.rover, tooltip: 'Fliegt mit einem Paket zum Kunden und zurück. Danach kennt die Drohne die Flugzeit.'
+    }, stmt),
+    Object.assign({ type: 'sw_extinguish', message0: '🧯  lösche', colour: COL.rover, tooltip: 'Löscht das Feuer unter der Drohne (braucht 1 Wasser).' }, stmt),
+    Object.assign({ type: 'sw_refill', message0: '💧  tanke Wasser', colour: COL.rover, tooltip: 'Füllt am See den Wassertank.' }, stmt),
     /* Station */
     Object.assign({
       type: 'sw_panels', message0: '☀  Solarpanels %1',
@@ -115,6 +128,21 @@
       output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn das Auto auf diesem Ort steht.'
     },
     { type: 'sw_s_loaded', message0: 'geladen?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn das Fahrzeug gerade etwas (Paket, Fahrgast) dabeihat.' },
+    { type: 'sw_s_drone', message0: '🛸 Drohne vorne?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn auf dem Feld vor dir eine andere Drohne ist.' },
+    { type: 'sw_s_path', message0: 'Weg vorne frei?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn vorne keine Wand ist (andere Drohnen zählen nicht).' },
+    {
+      type: 'sw_s_here', message0: 'bin bei %1 ?',
+      args0: [{ type: 'field_dropdown', name: 'PLACE', options: [['Lager', 'Lager'], ['Abgabe', 'Abgabe'], ['Basis', 'Basis'], ['Eisfeld', 'Eisfeld'], ['Ladestation', 'Ladestation'], ['See', 'See'], ['Feuer', 'Feuer']] }],
+      output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn die Drohne gerade über diesem Ort ist.'
+    },
+    { type: 'sw_s_trail', message0: '✦ Spur in der Nähe?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn hier oder daneben eine Duftspur liegt.' },
+    { type: 'sw_s_lasttime', message0: '⏱ letzte Flugzeit', output: 'Number', colour: COL.logic, tooltip: 'Wie viele Takte der letzte Lieferflug gedauert hat.' },
+    { type: 'sw_s_water', message0: '💧 Wasser', output: 'Number', colour: COL.logic, tooltip: 'Wie viel Löschwasser die Drohne noch hat.' },
+    { type: 'sw_s_fires', message0: '🔥 Brände', output: 'Number', colour: COL.logic, tooltip: 'Anzahl der Brandherde.' },
+    {
+      type: 'sw_random', message0: '🎲 Zufallszahl von %1 bis %2', args0: [{ type: 'input_value', name: 'A', check: 'Number' }, { type: 'input_value', name: 'B', check: 'Number' }],
+      inputsInline: true, output: 'Number', colour: COL.vars, tooltip: 'Eine zufällige ganze Zahl (reproduzierbar: gleiche Startbedingungen → gleiche Zufallsfolge).'
+    },
     { type: 'sw_s_storm', message0: 'Sturm?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, solange ein Staubsturm tobt.' },
     { type: 'sw_s_energy', message0: '⚡ Energie', output: 'Number', colour: COL.logic, tooltip: 'Akku- bzw. Stationsenergie in Prozent (0–100).' },
     { type: 'sw_s_o2', message0: 'O₂ Sauerstoff', output: 'Number', colour: COL.logic, tooltip: 'Sauerstoffgehalt der Station in Prozent.' },
@@ -207,7 +235,9 @@
     sw_s_road: ['car'], sw_s_goal: ['car', 'rover'], sw_s_light: ['car'], sw_s_ped: ['car'], sw_s_dist: ['car'],
     sw_s_right: ['car'], sw_s_spot: ['car'], sw_s_place: ['car'], sw_s_loaded: ['car', 'rover', 'drone'],
     sw_wait_item: ['drone', 'arm'],
-    sw_mine: ['rover'], sw_charge: ['rover'],
+    sw_mine: ['rover'], sw_charge: ['rover', 'drone'],
+    sw_fly: ['drone'], sw_mark: ['drone'], sw_route: ['drone'], sw_extinguish: ['drone'], sw_refill: ['drone'],
+    sw_s_drone: ['drone'], sw_s_path: ['drone'], sw_s_here: ['drone'], sw_s_trail: ['drone'], sw_s_lasttime: ['drone'], sw_s_water: ['drone'],
     sw_panels: ['station'], sw_elec: ['station'],
     sw_m_wait: ['machine'], sw_process: ['machine'], sw_eject: ['machine'],
     sw_s_front: ['drone', 'rover'],
@@ -215,22 +245,23 @@
     sw_s_carry: ['drone', 'arm', 'rover'],
     sw_s_storm: ['station', 'rover'],
     sw_foreach: ['cipher'], sw_write: ['cipher'], sw_clear: ['cipher'], sw_outcontains: ['cipher'], sw_letter: ['cipher'],
-    sw_s_energy: ['rover', 'station'],
+    sw_s_energy: ['rover', 'station', 'drone'],
     sw_s_o2: ['station']
   };
   // Reihenfolge und Gruppen in der Werkzeugleiste
   const GROUPS = [
     ['Bewegung', ['sw_forward', 'sw_turn']],
     ['Greifen', ['sw_grab', 'sw_drop']],
-    ['Rover', ['sw_mine', 'sw_charge']],
+    ['Schwarm', ['sw_fly', 'sw_mark', 'sw_route', 'sw_extinguish', 'sw_refill']],
+    ['Werkzeuge', ['sw_mine', 'sw_charge']],
     ['Station', ['sw_panels', 'sw_elec']],
     ['Maschine', ['sw_m_wait', 'sw_process', 'sw_eject']],
     ['Ausgabe', ['sw_write', 'sw_clear', 'sw_stop']],
     ['Warten', ['sw_wait_item', 'sw_wait']],
     ['Steuerung', ['sw_foreach', 'sw_for', 'sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
     ['Text', ['sw_letter', 'sw_text', 'sw_shift', 'sw_pos', 'sw_isletter', 'sw_charat', 'sw_len', 'sw_outcontains']],
-    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
-    ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num', 'sw_arith']]
+    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_drone', 'sw_s_path', 'sw_s_here', 'sw_s_trail', 'sw_s_lasttime', 'sw_s_water', 'sw_s_fires', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
+    ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num', 'sw_arith', 'sw_random']]
   ];
 
   let ready = false;
@@ -282,6 +313,7 @@
       case 'sw_isletter': return { kind: 'block', type: t, inputs: { A: { block: { type: 'sw_letter' } } } };
       case 'sw_charat': return { kind: 'block', type: t, inputs: { N: numShadow(1) } };
       case 'sw_arith': return { kind: 'block', type: t, inputs: { B: numShadow(1) } };
+      case 'sw_random': return { kind: 'block', type: t, inputs: { A: numShadow(1), B: numShadow(5) } };
       case 'sw_outcontains': return { kind: 'block', type: t, inputs: { A: { shadow: { type: 'sw_text', fields: { TEXT: 'MARS' } } } } };
       case 'sw_for': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { FROM: numShadow(1), TO: numShadow(25) } };
       default: return { kind: 'block', type: t };
@@ -333,6 +365,14 @@
       case 'sw_s_place': return { type: 'sensor', s: 'at_place', arg: b.getFieldValue('PLACE') };
       case 'sw_s_loaded': return { type: 'sensor', s: 'carrying' };
       case 'sw_letter': return { type: 'curletter' };
+      case 'sw_s_drone': return { type: 'sensor', s: 'drone_ahead' };
+      case 'sw_s_path': return { type: 'sensor', s: 'path_ahead' };
+      case 'sw_s_here': return { type: 'sensor', s: 'here', arg: b.getFieldValue('PLACE') };
+      case 'sw_s_trail': return { type: 'sensor', s: 'trail_near' };
+      case 'sw_s_lasttime': return { type: 'sensor', s: 'last_time' };
+      case 'sw_s_water': return { type: 'sensor', s: 'water' };
+      case 'sw_s_fires': return { type: 'sensor', s: 'fires' };
+      case 'sw_random': return { type: 'random', a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
       case 'sw_text': return { type: 'text', v: String(b.getFieldValue('TEXT') || '').toUpperCase() };
       case 'sw_shift': return { type: 'shift', a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
       case 'sw_pos': return { type: 'pos', a: exprFrom(b.getInputTargetBlock('A')) };
@@ -377,6 +417,11 @@
       case 'sw_until': return { type: 'until', cond: cond(), body: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if_else': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), else: chain(b.getInputTargetBlock('ELSE')), id };
+      case 'sw_fly': return { type: 'fly', mode: b.getFieldValue('MODE'), id };
+      case 'sw_mark': return { type: 'mark', id };
+      case 'sw_route': return { type: 'route', route: b.getFieldValue('ROUTE'), id };
+      case 'sw_extinguish': return { type: 'extinguish', id };
+      case 'sw_refill': return { type: 'refill', id };
       case 'sw_foreach': return { type: 'foreach', body: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_for': return { type: 'for', name: varName(b), from: exprFrom(b.getInputTargetBlock('FROM')), to: exprFrom(b.getInputTargetBlock('TO')), body: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_write': return { type: 'write', value: exprFrom(b.getInputTargetBlock('VALUE')), id };

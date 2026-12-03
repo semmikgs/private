@@ -95,7 +95,15 @@
 
   SW.initBlocks();
 
-  function programmable(lv) { return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station', 'car', 'cipher'].includes(a.kind)); }
+  function programmable(lv) {
+    // Schwarm: ein gemeinsames Programm für alle Drohnen
+    if (lv.swarm) {
+      const n = lv.agents.filter(a => a.kind === 'drone').length;
+      return [{ id: 'SWARM', kind: 'drone', label: 'Schwarm · ' + n + ' Drohnen', swarm: true }];
+    }
+    return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station', 'car', 'cipher'].includes(a.kind));
+  }
+  const deviceDef = id => programmable(level).find(a => a.id === id);
 
   function stateFor(agentDef) {
     const p = save.programs[level.id] || {};
@@ -127,7 +135,9 @@
     $('lvGoal').textContent = level.goal;
     $('lvStory').textContent = level.story;
     const devs = programmable(level);
-    const multiHint = devs.length > 1
+    const multiHint = level.swarm
+      ? ['<p class="multi-hint">🛸 <b>Ein Programm für alle:</b> Dein Programm läuft gleichzeitig auf allen ' + level.agents.filter(a => a.kind === 'drone').length + ' Drohnen. Jede hat ihr eigenes Gedächtnis.</p>']
+      : devs.length > 1
       ? ['<p class="multi-hint">🔀 Dieses Level hat <b>' + devs.length + ' Programme</b>: ' + devs.map(a => a.label || a.id).join(' und ') + '. Wechsle oben über die Tabs zwischen den Geräten – jedes hat eigene Blöcke.</p>']
       : [];
     $('lvInfo').innerHTML = multiHint.concat((level.info || []).map(t => '<p>' + t + '</p>')).join('');
@@ -161,7 +171,7 @@
   }
 
   const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' }, car: { c: '#34d399', t: 'Auto' }, cipher: { c: '#c084fc', t: 'Chiffriermaschine' } };
-  const KIND_SYMBOL = { drone: '🚁', arm: '🦾', machine: '⚙️', rover: '🚙', station: '🛰️', car: '🚗', cipher: '🔐' };
+  const KIND_SYMBOL = { swarm: '🛸', drone: '🚁', arm: '🦾', machine: '⚙️', rover: '🚙', station: '🛰️', car: '🚗', cipher: '🔐' };
   function buildTabs() {
     const box = $('deviceTabs');
     box.innerHTML = '';
@@ -179,7 +189,7 @@
       b.dataset.agent = a.id;
       b.style.setProperty('--kc', KIND_ICON[a.kind].c);
       b.innerHTML = '<span class="ico"></span><span class="name"></span><span class="empty">leer</span>';
-      b.querySelector('.ico').textContent = KIND_SYMBOL[a.kind] || '●';
+      b.querySelector('.ico').textContent = (a.swarm ? KIND_SYMBOL.swarm : KIND_SYMBOL[a.kind]) || '●';
       b.querySelector('.name').textContent = a.label || (KIND_ICON[a.kind].t + ' ' + a.id);
       b.title = 'Programm für ' + (a.label || a.id);
       b.onclick = () => selectAgent(a.id);
@@ -189,7 +199,7 @@
   // Tabs markieren, deren Programm noch leer ist
   function updateTabMarks() {
     document.querySelectorAll('#deviceTabs .tab').forEach(t => {
-      const def = level.agents.find(a => a.id === t.dataset.agent);
+      const def = deviceDef(t.dataset.agent);
       const prog = def.id === currentAgent && ws ? SW.programFromWorkspace(ws) : SW.programFromState(stateFor(def));
       t.classList.toggle('is-empty', prog.length === 0);
     });
@@ -245,7 +255,7 @@
     if (!force && id === currentAgent) return;
     if (!force) storeCurrent();
     currentAgent = id;
-    const def = level.agents.find(a => a.id === id);
+    const def = deviceDef(id);
     document.querySelectorAll('#deviceTabs .tab').forEach(t => t.classList.toggle('active', t.dataset.agent === id));
     loading = true;
     ws.updateToolbox(SW.toolboxFor(def.kind, level));
@@ -388,9 +398,10 @@
 
   function syncHighlight() {
     if (!ws || !world) return;
-    const a = world.agent(currentAgent);
+    const a = level.swarm ? world.agents.find(x => x.kind === 'drone' && !x.done) : world.agent(currentAgent);
     let id = null;
-    if (world.status === 'failed' && world.error && world.error.agentId === currentAgent) id = world.error.blockId;
+    const mine = world.error && (world.error.agentId === currentAgent || (level.swarm && world.error.agentId));
+    if (world.status === 'failed' && mine) id = world.error.blockId;
     else if (a && !a.done && world.status === 'running') id = a.blockId;
     if (id !== lastHighlight) { highlight(id); }
   }
@@ -422,7 +433,7 @@
     sfx.fail();
     const n = SW.variantCount(level);
     setStatus('err', '⚠ ' + (n > 1 ? 'Testkarte ' + (variant + 1) + ': ' : '') + world.message);
-    if (world.error && world.error.agentId && world.error.agentId !== currentAgent && level.agents.some(a => a.id === world.error.agentId)) {
+    if (!level.swarm && world.error && world.error.agentId && world.error.agentId !== currentAgent && deviceDef(world.error.agentId)) {
       const errAgent = world.error.agentId;
       selectAgent(errAgent);
     }

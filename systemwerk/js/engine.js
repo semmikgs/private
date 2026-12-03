@@ -41,13 +41,25 @@
   const clampInt = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(Number(v) || 0)));
 
   /* ---------- Ausdrücke ---------- */
+  // Variablen, deren Name mit „schwarm“ beginnt, teilen sich alle Drohnen (Schwarmwissen)
+  const isShared = name => /^schwarm/i.test(name);
+  const varStore = (ctx, name) => (isShared(name) && ctx.world.shared) ? ctx.world.shared : ctx.vars;
+
   function evalExpr(e, ctx, id) {
     if (!e) throw new SWError('Hier fehlt ein Wert oder eine Bedingung – setze einen passenden Block in die Lücke.', ctx.agentId, id);
     switch (e.type) {
       case 'num': return Number(e.v) || 0;
-      case 'var':
-        if (!(e.name in ctx.vars)) throw new SWError('Die Variable „' + e.name + '“ hat noch keinen Wert. Setze sie zuerst mit „setze … auf“.', ctx.agentId, id);
-        return ctx.vars[e.name];
+      case 'var': {
+        const st = varStore(ctx, e.name);
+        if (!(e.name in st)) throw new SWError('Die Variable „' + e.name + '“ hat noch keinen Wert. Setze sie zuerst mit „setze … auf“.', ctx.agentId, id);
+        return st[e.name];
+      }
+      case 'random': {
+        const a = evalExpr(e.a, ctx, id), b = evalExpr(e.b, ctx, id);
+        if (typeof a !== 'number' || typeof b !== 'number') throw new SWError('Zufallszahl braucht zwei Zahlen.', ctx.agentId, id);
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        return lo + Math.floor(ctx.world.rand(ctx.agent) * (Math.round(hi) - Math.round(lo) + 1));
+      }
       case 'sensor': return ctx.world.sensor(ctx.agent, e.s, e.arg);
       case 'cmp': {
         const a = evalExpr(e.a, ctx, id), b = evalExpr(e.b, ctx, id);
@@ -145,7 +157,7 @@
         else if (n.else) yield* runList(n.else, ctx);
         return;
       }
-      case 'set': ctx.vars[n.name] = evalExpr(n.value, ctx, n.id); return;
+      case 'set': varStore(ctx, n.name)[n.name] = evalExpr(n.value, ctx, n.id); return;
       case 'foreach': {
         const cw = ctx.world.cipher;
         if (!cw) throw new SWError('Hier gibt es keine Nachricht zum Durchlaufen.', ctx.agentId, n.id);
@@ -179,8 +191,9 @@
         return;
       }
       case 'change': {
-        if (!(n.name in ctx.vars)) throw new SWError('Die Variable „' + n.name + '“ hat noch keinen Wert. Setze sie zuerst mit „setze … auf“.', ctx.agentId, n.id);
-        ctx.vars[n.name] += evalExpr(n.value, ctx, n.id);
+        const st = varStore(ctx, n.name);
+        if (!(n.name in st)) throw new SWError('Die Variable „' + n.name + '“ hat noch keinen Wert. Setze sie zuerst mit „setze … auf“.', ctx.agentId, n.id);
+        st[n.name] += evalExpr(n.value, ctx, n.id);
         return;
       }
       default:
@@ -232,8 +245,118 @@
       }
       for (const a of level.agents || []) this.addAgent(a);
       this.initTraffic(level);
+      this.initSwarm(level);
       if (level.message != null) {
         this.cipher = { input: level.message, expected: String(level.expected), output: '', cursor: -1, live: level.liveCheck !== false, lastShift: null, written: [] };
+      }
+    }
+
+    /* ---------- Welt 5: Schwarm ---------- */
+    initSwarm(level) {
+      this.swarm = !!level.swarm;
+      this.shared = Object.assign({}, level.sharedVars || {});   // Schwarmwissen mit Startwerten
+      this.markers = new Map();
+      this.fires = new Set((level.fires || []).map(([x, y]) => key(x, y)));
+      this.firesStart = this.fires.size;
+      this.routes = level.routes || null;
+      this.seed = level.seed || 7;
+      this.agents.forEach((a, i) => {
+        a.rng = mulberry32(this.seed * 1000 + i * 7919 + 1);
+        if (a.kind === 'drone' && level.droneEnergy) { a.energy = level.droneEnergy.start == null ? 100 : level.droneEnergy.start; a.useEnergy = true; }
+        if (a.kind === 'drone' && level.water) { a.water = 0; }
+        a.lastTime = 0;
+        const def = (level.agents || [])[i];
+        if (def && def.delay) a.busy = def.delay;   // gestaffelter Start
+      });
+      this.distCache = {};
+    }
+    rand(a) { return (a && a.rng ? a.rng : (this._rng = this._rng || mulberry32(this.seed)))(); }
+
+    // Entfernungskarte (Breitensuche) zu allen Feldern, die test(t, x, y) erfüllen
+    distMap(name, test) {
+      if (name && this.distCache[name]) return this.distCache[name];
+      const dist = new Map(), q = [];
+      for (const [k, t] of this.tiles) { const [x, y] = k.split(',').map(Number); if (test(t, x, y)) { dist.set(k, 0); q.push([x, y]); } }
+      while (q.length) {
+        const [x, y] = q.shift(), d0 = dist.get(key(x, y));
+        for (const d of DIRS) {
+          const nx = x + d.x, ny = y + d.y, k = key(nx, ny);
+          if (dist.has(k) || this.tile(nx, ny).type === 'wall') continue;
+          dist.set(k, d0 + 1); q.push([nx, ny]);
+        }
+      }
+      if (name) this.distCache[name] = dist;
+      return dist;
+    }
+    homeDist() { return this.distMap('home', t => t.base || t.type === 'sink'); }
+
+    // nächster Schritt in Richtung kleinerer Entfernung (null = schon da / unerreichbar)
+    stepToward(a, dist) {
+      const here = dist.get(key(a.x, a.y));
+      if (here === 0 || here == null) return null;
+      for (let i = 0; i < 4; i++) {
+        const di = (a.dir + i) % 4, d = DIRS[di], nx = a.x + d.x, ny = a.y + d.y;
+        const v = dist.get(key(nx, ny));
+        if (v != null && v < here && !this.canEnter(a, nx, ny)) return di;
+      }
+      return null;
+    }
+
+    stepRandom(a) {
+      const opts = [];
+      for (let di = 0; di < 4; di++) {
+        const d = DIRS[di];
+        if (!this.canEnter(a, a.x + d.x, a.y + d.y)) opts.push(di);
+      }
+      if (!opts.length) return null;
+      const fwd = opts.filter(di => di !== (a.dir + 2) % 4);
+      const pool = fwd.length ? fwd : opts;
+      return pool[Math.floor(this.rand(a) * pool.length)];
+    }
+
+    stepTrail(a) {
+      const home = this.homeDist();
+      let best = null, bestScore = -1;
+      for (let di = 0; di < 4; di++) {
+        const d = DIRS[di], nx = a.x + d.x, ny = a.y + d.y;
+        if (this.canEnter(a, nx, ny)) continue;
+        const m = this.markers.get(key(nx, ny)) || 0;
+        if (m < 0.5) continue;
+        const score = m + (home.get(key(nx, ny)) || 0) * 3;   // stärkere Spur, weiter weg von der Basis
+        if (score > bestScore) { bestScore = score; best = di; }
+      }
+      return best;
+    }
+
+    trailNear(a) {
+      for (const d of [{ x: 0, y: 0 }].concat(DIRS)) if ((this.markers.get(key(a.x + d.x, a.y + d.y)) || 0) >= 0.5) return true;
+      return false;
+    }
+
+    routeTime(name) {
+      const r = this.routes && this.routes[name];
+      if (!r) return null;
+      let tm = r.time;
+      for (const [from, t] of r.schedule || []) if (this.tick >= from) tm = t;
+      return tm;
+    }
+
+    nearestFireDist() {
+      const fires = this.fires;
+      return this.distMap(null, (t, x, y) => fires.has(key(x, y)));
+    }
+
+    updateSwarm() {
+      if (this.markers.size) {
+        for (const [k, v] of this.markers) { const nv = v * 0.996; if (nv < 0.3) this.markers.delete(k); else this.markers.set(k, nv); }
+      }
+      const f = this.level.fireSpread;
+      if (f && this.fires.size && this.tick % f.every === 0) {
+        const list = Array.from(this.fires).sort();
+        const src = list[Math.floor(this.rand(null) * list.length)].split(',').map(Number);
+        const d = DIRS[Math.floor(this.rand(null) * 4)], nx = src[0] + d.x, ny = src[1] + d.y, t = this.tile(nx, ny);
+        if (t.type === 'floor' || t.type === 'forest') { this.fires.add(key(nx, ny)); this.emit('fireSpread', { x: nx, y: ny }); }
+        if (this.fires.size > f.limit) this.fail('Der Waldbrand ist außer Kontrolle geraten (' + this.fires.size + ' Brandherde).');
       }
     }
 
@@ -359,6 +482,7 @@
     agent(id) { return this.agents.find(a => a.id === id); }
 
     setProgram(agentId, program) {
+      if (agentId === 'SWARM') { for (const a of this.agents) if (a.kind === 'drone') a.program = program || []; return; }
       const a = this.agent(agentId);
       if (a) a.program = program || [];
     }
@@ -411,8 +535,27 @@
         }
         case 'at_place': return (this.tile(a.x, a.y).name || '') === arg;
         case 'storm': return this.storm;
+        case 'drone_ahead': { const d = DIRS[a.dir]; return this.agents.some(o => o !== a && o.kind === 'drone' && o.x === a.x + d.x && o.y === a.y + d.y); }
+        case 'path_ahead': { const d = DIRS[a.dir], t = this.tile(a.x + d.x, a.y + d.y); return t.type !== 'wall' && !t.arm; }
+        case 'here': {
+          const t = this.tile(a.x, a.y);
+          switch (arg) {
+            case 'Basis': return !!t.base || t.type === 'sink';
+            case 'Lager': return t.type === 'source';
+            case 'Abgabe': return t.type === 'sink';
+            case 'Eisfeld': return t.type === 'source' && t.kind === 'eis';
+            case 'Ladestation': return !!t.charger;
+            case 'See': return t.type === 'lake';
+            case 'Feuer': return this.fires.has(key(a.x, a.y));
+            default: return (t.name || '') === arg;
+          }
+        }
+        case 'trail_near': return this.trailNear(a);
+        case 'last_time': return a.lastTime || 0;
+        case 'water': return a.water || 0;
+        case 'fires': return this.fires.size;
         case 'energy':
-          if (a.kind === 'rover') return Math.round(a.energy);
+          if (a.kind === 'rover' || a.kind === 'drone') return Math.round(a.energy || 0);
           return this.station ? Math.round(this.station.energy) : 0;
         case 'o2': return this.station ? Math.round(this.station.o2) : 0;
         default: throw new SWError('Unbekannter Sensor.', a.id);
@@ -429,7 +572,7 @@
         if (t.type === 'station' || t.type === 'panel') return 'die Station';
         if (this.agents.some(o => o !== a && o.kind === 'rover' && o.x === x && o.y === y)) return 'einen anderen Rover';
       } else if (a.kind === 'drone') {
-        if (this.agents.some(o => o !== a && o.kind === 'drone' && o.x === x && o.y === y)) return 'eine andere Drohne';
+        if (!this.level.noCollision && this.agents.some(o => o !== a && o.kind === 'drone' && o.x === x && o.y === y)) return 'eine andere Drohne';
       } else if (a.kind === 'car') {
         if (!this.isRoad(t)) return 'den Straßenrand';
       }
@@ -507,6 +650,7 @@
       this.updateStation();
       if (this.status !== 'running') return;
       if (this.npcs.length || this.peds.length) this.updateTraffic();
+      if (this.swarm) { this.updateSwarm(); if (this.status !== 'running') return; }
       this.updateSources();
       this.updateMachines();
       this.updateBelts();
@@ -517,7 +661,7 @@
       if (this.status !== 'running') return;
       if (this.checkWin()) {
         this.status = 'won';
-        this.message = this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
+        this.message = this.win.type === 'fires' ? 'Alle Brände gelöscht!' : this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
         this.emit('won', {});
         return;
       }
@@ -544,6 +688,7 @@
         case 'reach': return !!this.reached;
         case 'survive': return this.tick >= this.win.ticks;
         case 'output': return false;   // wird geprüft, wenn alle Programme fertig sind
+        case 'fires': return this.fires.size === 0;
         default: return this.delivered >= this.target;
       }
     }
@@ -552,6 +697,7 @@
       switch (this.win.type) {
         case 'reach': return { label: 'Ziel', text: this.status === 'won' ? 'erreicht' : 'offen' };
         case 'survive': return { label: 'Zeit', text: Math.min(this.tick, this.win.ticks) + ' / ' + this.win.ticks };
+        case 'fires': return { label: 'Brände', text: String(this.fires.size) };
         case 'output': return { label: 'Zeichen', text: this.cipher.output.length + ' / ' + this.cipher.expected.length };
         default: return { label: 'Lieferungen', text: this.delivered + ' / ' + this.target };
       }
@@ -672,6 +818,7 @@
         a.busy--;
         this.changed = true;
         if (a.busy > 0) return;
+        if (a.retry) { a.retry = false; this.beginAction(a, a.action); return; }   // z. B. Ladestation war belegt
         this.finishAction(a);
         if (this.status !== 'running') return;
       }
@@ -788,7 +935,66 @@
           this.emit('mine', { x: a.x, y: a.y });
           return;
         }
+        case 'fly': {
+          if (a.kind !== 'drone') return err('Nur Drohnen können so fliegen.');
+          let di = null;
+          if (n.mode === 'home') di = this.stepToward(a, this.homeDist());
+          else if (n.mode === 'lake') di = this.stepToward(a, this.distMap('lake', t => t.type === 'lake'));
+          else if (n.mode === 'fire') di = this.fires.size ? this.stepToward(a, this.nearestFireDist()) : null;
+          else if (n.mode === 'trail') { di = this.stepTrail(a); if (di == null) di = this.stepRandom(a); }
+          else di = this.stepRandom(a);
+          if (di == null) { a.busy = 1; return; }   // schon am Ziel oder kein freier Weg → kurz schweben
+          const d = DIRS[di];
+          a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: dur.forward };
+          a.dir = di; a.x += d.x; a.y += d.y;
+          a.busy = dur.forward;
+          return;
+        }
+        case 'mark': {
+          const k = key(a.x, a.y);
+          this.markers.set(k, Math.min(40, (this.markers.get(k) || 0) + 10));
+          a.busy = 1;
+          return;
+        }
+        case 'route': {
+          if (a.kind !== 'drone') return err('Nur Drohnen fliegen Routen.');
+          const r = this.routes && this.routes[n.route];
+          if (!r) return err('Route ' + n.route + ' gibt es hier nicht.');
+          const tm = this.routeTime(n.route);
+          if (a.useEnergy && this.level.droneEnergy.route) {
+            if (a.energy < this.level.droneEnergy.route) return err('Der Akku von ' + a.label + ' ist leer – sie stürzt ab!');
+            a.energy -= this.level.droneEnergy.route;
+          }
+          a.anim = { start: this.tick, dur: tm, route: n.route };
+          a.busy = tm;
+          return;
+        }
+        case 'extinguish': {
+          if (!this.fires.has(key(a.x, a.y))) return err(a.label + ' ist nicht über einem Feuer.');
+          if (!(a.water > 0)) return err(a.label + ' hat kein Wasser mehr – erst am See tanken.');
+          a.water--; this.fires.delete(key(a.x, a.y));
+          this.emit('extinguish', { x: a.x, y: a.y });
+          a.busy = 6;
+          return;
+        }
+        case 'refill': {
+          if (this.tile(a.x, a.y).type !== 'lake') return err(a.label + ' ist nicht über dem See.');
+          a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: 10, refill: true };
+          a.water = this.level.water || 3;
+          a.busy = 10;
+          return;
+        }
         case 'charge': {
+          if (a.kind === 'drone') {
+            const t = this.tile(a.x, a.y);
+            if (!t.charger) return err(a.label + ' ist nicht an der Ladestation.');
+            if (this.agents.some(o => o !== a && o.charging)) { a.busy = 1; a.retry = true; a.queued = true; return; }  // warten, bis frei
+            const need = 4 + Math.ceil((100 - a.energy) / 4);
+            a.queued = false; a.charging = true;
+            a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: need, charge: a.energy };
+            a.busy = need;
+            return;
+          }
           if (a.kind !== 'rover') return err('Nur ein Rover hat einen Akku zum Laden.');
           const t = this.tile(a.x, a.y);
           if (!t.charger) return err(a.label + ' steht nicht an einer Ladestation.');
@@ -902,7 +1108,12 @@
         if (a.kind === 'car' && this.level.safeDistance && !this.reached && this.distanceAhead(a) === 0) {
           return this.fail('Sicherheitsabstand unterschritten: Zwischen ' + a.label + ' und dem Auto davor muss mindestens ein Feld frei sein.', a.id, n.id);
         }
+      } else if (n.type === 'route') {
+        a.lastTime = a.anim ? a.anim.dur : a.lastTime;
+        this.delivered++;
+        this.emit('deliver', { count: this.delivered, agent: a.id, route: n.route });
       } else if (n.type === 'charge') {
+        a.charging = false;
         a.energy = 100;
         this.emit('charged', { agent: a.id });
       } else if (n.type === 'panels' && this.station.panels === 'moving') {
@@ -917,6 +1128,15 @@
   }
 
   const ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  // kleiner, reproduzierbarer Zufallsgenerator (gleicher Startwert → gleiche Folge)
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
   const show = ch => ch === ' ' ? '␣' : ch;
 
   function dirBetween(a, b) {

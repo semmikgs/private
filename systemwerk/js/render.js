@@ -39,6 +39,11 @@
     bg: '#07040e', floor: '#120a1f', floorLine: 'rgba(192,132,252,0.06)', floorDot: 'rgba(192,132,252,0.1)',
     wall: '#0d0718', wallEdge: 'rgba(192,132,252,0.4)', wallHatch: 'rgba(192,132,252,0.06)', glow: '#c084fc', backdrop: 'rgba(192,132,252,0.08)'
   };
+  PAL.swarm = {
+    bg: '#06040a', floor: '#0e1412', floorLine: 'rgba(244,114,182,0.05)', floorDot: 'rgba(244,114,182,0.08)',
+    wall: '#0b0910', wallEdge: 'rgba(244,114,182,0.4)', wallHatch: 'rgba(244,114,182,0.05)', glow: '#f472b6', backdrop: 'rgba(244,114,182,0.07)'
+  };
+  const ROUTE_COL = { A: '#22d3ee', B: '#fbbf24' };
   const ROADS = { road: 1, cross: 1, light: 1, junction: 1, goal: 1, parking: 1, parked: 1 };
   // deterministische Pseudo-Zufallszahl je Feld (für Gestein, Krater …)
   const hash = (x, y, k) => { let h = (x * 374761393 + y * 668265263 + (k || 0) * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -123,6 +128,9 @@
 
       // Kacheln
       for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) this.drawTile(x, y, w.tile(x, y), t);
+      if (w.markers && w.markers.size) this.drawMarkers(w);
+      if (w.routes) this.drawRoutes(w);
+      if (w.fires && w.fires.size) this.drawFires(w);
       // Teile
       for (const [k, item] of w.items) {
         const [x, y] = k.split(',').map(Number);
@@ -154,7 +162,7 @@
         ctx.beginPath(); ctx.arc(this.ox + (x + 0.5) * s, this.oy + (y + 0.5) * s, s * 0.46, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
       }
       // Befehlsanzeigen über den Geräten
-      if (opts && opts.labels) for (const a of w.agents) this.drawCommandTag(a, t);
+      if (opts && opts.labels && !(w.swarm && w.agents.length > 4)) for (const a of w.agents) if (!(a.anim && a.anim.route)) this.drawCommandTag(a, t);
 
       this.drawParticles(dt);
       if (false) for (const p of this.particles) {
@@ -167,6 +175,7 @@
       this.particles = this.particles.filter(p => p.life > 0);
 
       if (w.storm) this.drawStorm();
+      if (w.swarm) this.drawMemory(w);
       if (w.station) this.drawGauges(w.station);
 
       // Fehler-Markierung
@@ -380,6 +389,10 @@
       else if (t.type === 'goal') this.drawGoal(px, py, s);
       else if (t.type === 'station') this.drawStation(px, py, s);
       else if (t.type === 'panel') this.drawPanel(px, py, s);
+      else if (t.type === 'forest') this.drawTree(px, py, s, x, y);
+      else if (t.type === 'lake') this.drawLake(px, py, s, x, y);
+      else if (t.type === 'customer') this.drawCustomer(px, py, s, t);
+      if (t.base && t.type === 'floor') { this.drawDome(px, py, s, t.charger); this.tileLabel(px, py, s, (t.name || 'BASIS').toUpperCase(), '#f472b6'); }
     }
 
     nearOpen(x, y) {
@@ -551,7 +564,7 @@
     }
 
     animState(a, t) {
-      if (!a.anim) return { x: a.x, y: a.y, dir: a.dir, p: 1 };
+      if (!a.anim || !a.anim.from) return { x: a.x, y: a.y, dir: a.dir, p: 1, anim: a.anim };
       const p = Math.max(0, Math.min(1, (t - a.anim.start) / a.anim.dur));
       const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
       const f = a.anim.from;
@@ -562,7 +575,26 @@
 
     drawDrone(a, t) {
       const ctx = this.ctx, s = this.cell;
-      const st = this.animState(a, t);
+      let st = this.animState(a, t);
+      let flyCarry = null;
+      if (a.anim && a.anim.route && this.world.routes) {
+        // Lieferflug entlang der Route: hin (mit Paket) und zurück
+        const path = this.world.routes[a.anim.route].path;
+        const p = Math.max(0, Math.min(1, (t - a.anim.start) / a.anim.dur));
+        const f = (p < 0.5 ? p * 2 : (1 - p) * 2) * (path.length - 1);
+        const i = Math.min(path.length - 2, Math.floor(f)), k = f - i;
+        const [x0, y0] = path[i], [x1, y1] = path[i + 1];
+        const dx = (x1 - x0) * (p < 0.5 ? 1 : -1), dy = (y1 - y0) * (p < 0.5 ? 1 : -1);
+        st = { x: x0 + (x1 - x0) * k, y: y0 + (y1 - y0) * k, dir: dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 2 : 0, p };
+        if (p < 0.5 && p > 0) flyCarry = { kind: 'roh', steps: [] };
+      } else if (this.world.swarm && (!a.anim || st.p >= 1)) {
+        // mehrere Drohnen auf einem Feld leicht versetzt zeigen
+        const same = this.world.agents.filter(o => o.kind === 'drone' && o.x === a.x && o.y === a.y && !(o.anim && o.anim.route && t < o.anim.start + o.anim.dur));
+        if (same.length > 1) {
+          const i = same.indexOf(a), ang = i / same.length * Math.PI * 2;
+          st = Object.assign({}, st, { x: st.x + Math.cos(ang) * 0.22, y: st.y + Math.sin(ang) * 0.22 });
+        }
+      }
       const cx = this.ox + (st.x + 0.5) * s, cy = this.oy + (st.y + 0.5) * s;
       const r = s * 0.36;
       ctx.save();
@@ -599,8 +631,17 @@
       ctx.beginPath(); ctx.moveTo(0, -r * 0.78); ctx.lineTo(r * 0.2, -r * 0.48); ctx.lineTo(-r * 0.2, -r * 0.48); ctx.closePath(); ctx.fill();
       ctx.rotate(-st.dir * Math.PI / 2);
       // getragenes Teil im Greifer (beim Aufnehmen/Ablegen kleiner = weiter unten)
-      if (a.carry) this.drawItem(0, 0, a.carry, s * (0.26 - lift * 0.08));
+      if (a.carry || flyCarry) this.drawItem(0, 0, a.carry || flyCarry, s * (0.26 - lift * 0.08));
+      if (a.water > 0) { ctx.fillStyle = '#38bdf8'; for (let i = 0; i < a.water; i++) { ctx.beginPath(); ctx.arc(-s * 0.1 + i * s * 0.2, s * 0.28, s * 0.05, 0, Math.PI * 2); ctx.fill(); } }
       ctx.restore();
+      if (a.useEnergy && a.kind === 'drone') {
+        let e = a.energy;
+        if (a.anim && a.anim.charge != null) e = Math.min(100, a.anim.charge + Math.max(0, t - a.anim.start - 4) * 4);
+        const bw = s * 0.5, bx = cx - bw / 2, by = cy - s * 0.46;
+        ctx.fillStyle = 'rgba(8,13,26,0.85)'; ctx.fillRect(bx - 1, by - 1, bw + 2, 5);
+        ctx.fillStyle = e < 30 ? C.red : e < 60 ? C.amber : C.green;
+        ctx.fillRect(bx, by, bw * Math.max(0, e) / 100, 3);
+      }
       if (this.manyMobile()) {
         ctx.fillStyle = C.cyan;
         ctx.font = '700 ' + Math.max(8, Math.round(s * 0.11)) + 'px Orbitron, sans-serif';
@@ -1075,6 +1116,119 @@
       ctx.restore();
     }
 
+    /* ---------- Welt 5: Schwarm ---------- */
+    drawTree(px, py, s, x, y) {
+      const ctx = this.ctx;
+      ctx.fillStyle = '#0f1f17'; ctx.fillRect(px, py, s, s);
+      for (let i = 0; i < 3; i++) {
+        const cx = px + s * (0.25 + hash(x, y, i) * 0.5), cy = py + s * (0.25 + hash(x, y, i + 3) * 0.5), r = s * (0.14 + hash(x, y, i + 6) * 0.1);
+        ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.beginPath(); ctx.arc(cx + 2, cy + 3, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = i % 2 ? '#166534' : '#15803d'; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(134,239,172,0.18)'; ctx.beginPath(); ctx.arc(cx - r * 0.3, cy - r * 0.3, r * 0.4, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    drawLake(px, py, s, x, y) {
+      const ctx = this.ctx;
+      ctx.fillStyle = '#0c2a4a'; ctx.fillRect(px, py, s, s);
+      ctx.strokeStyle = 'rgba(125,211,252,' + (0.15 + 0.1 * Math.sin(this.time * 2 + x + y)) + ')'; ctx.lineWidth = 1.5;
+      for (let i = 0; i < 3; i++) { const yy = py + s * (0.25 + i * 0.25); ctx.beginPath(); ctx.moveTo(px + s * 0.15, yy); ctx.quadraticCurveTo(px + s * 0.5, yy - 4 + Math.sin(this.time * 3 + i) * 2, px + s * 0.85, yy); ctx.stroke(); }
+      this.tileLabel(px, py, s, 'SEE', '#7dd3fc');
+    }
+    drawCustomer(px, py, s, t) {
+      const ctx = this.ctx, cx = px + s / 2, cy = py + s / 2;
+      ctx.fillStyle = '#1f1530';
+      ctx.beginPath(); ctx.moveTo(cx - s * 0.3, cy); ctx.lineTo(cx, cy - s * 0.3); ctx.lineTo(cx + s * 0.3, cy); ctx.lineTo(cx + s * 0.3, cy + s * 0.28); ctx.lineTo(cx - s * 0.3, cy + s * 0.28); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2; ctx.shadowColor = '#f472b6'; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+      ctx.fillStyle = 'rgba(253,224,71,0.6)'; ctx.fillRect(cx - s * 0.06, cy + s * 0.06, s * 0.12, s * 0.14);
+      this.tileLabel(px, py, s, (t.name || 'KUNDE').toUpperCase(), '#f472b6');
+    }
+    drawMarkers(w) {
+      const ctx = this.ctx, s = this.cell;
+      for (const [k, m] of w.markers) {
+        const [x, y] = k.split(',').map(Number);
+        const cx = this.ox + (x + 0.5) * s, cy = this.oy + (y + 0.5) * s;
+        const a = Math.min(0.7, m / 40 + 0.1);
+        const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, s * 0.7);
+        g.addColorStop(0, 'rgba(244,114,182,' + a + ')'); g.addColorStop(1, 'rgba(244,114,182,0)');
+        ctx.fillStyle = g; ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
+      }
+    }
+    drawRoutes(w) {
+      const ctx = this.ctx, s = this.cell;
+      for (const name in w.routes) {
+        const r = w.routes[name], col = ROUTE_COL[name] || '#e2e8f0';
+        ctx.save();
+        ctx.strokeStyle = col; ctx.globalAlpha = 0.45; ctx.lineWidth = Math.max(2, s * 0.06); ctx.setLineDash([s * 0.15, s * 0.12]);
+        ctx.lineDashOffset = -this.time * 12;
+        ctx.beginPath();
+        r.path.forEach(([x, y], i) => { const px = this.ox + (x + 0.5) * s, py = this.oy + (y + 0.5) * s; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+        ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+        const [mx, my] = r.path[Math.floor(r.path.length / 2)];
+        const bx = this.ox + (mx + 0.5) * s, by = this.oy + (my + 0.5) * s;
+        ctx.fillStyle = 'rgba(8,13,26,0.9)'; ctx.strokeStyle = col; ctx.lineWidth = 1.5;
+        roundRect(ctx, bx - 52, by - 13, 104, 26, 13); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = col; ctx.font = '700 13px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('ROUTE ' + name, bx, by + 1);
+        ctx.restore();
+      }
+    }
+    drawFires(w) {
+      const ctx = this.ctx, s = this.cell;
+      for (const k of w.fires) {
+        const [x, y] = k.split(',').map(Number);
+        const cx = this.ox + (x + 0.5) * s, cy = this.oy + (y + 0.5) * s;
+        const g = ctx.createRadialGradient(cx, cy, 2, cx, cy, s * 0.8);
+        g.addColorStop(0, 'rgba(251,146,60,0.55)'); g.addColorStop(1, 'rgba(239,68,68,0)');
+        ctx.fillStyle = g; ctx.fillRect(cx - s, cy - s, s * 2, s * 2);
+        for (let i = 0; i < 3; i++) {
+          const fl = 0.75 + 0.25 * Math.sin(this.time * 9 + i * 2 + x);
+          const ox = (i - 1) * s * 0.16, h = s * 0.38 * fl;
+          ctx.fillStyle = i === 1 ? '#fde047' : '#f97316';
+          ctx.beginPath(); ctx.moveTo(cx + ox - s * 0.09, cy + s * 0.2); ctx.quadraticCurveTo(cx + ox - s * 0.1, cy - h * 0.3, cx + ox, cy + s * 0.2 - h); ctx.quadraticCurveTo(cx + ox + s * 0.1, cy - h * 0.3, cx + ox + s * 0.09, cy + s * 0.2); ctx.closePath(); ctx.fill();
+        }
+      }
+    }
+    // Gedächtnis-Anzeige: Variablen jeder Drohne (und Schwarmwissen)
+    drawMemory(w) {
+      const ds = w.agents.filter(a => a.kind === 'drone');
+      const names = [];
+      for (const a of ds) if (a.ctx) for (const n in a.ctx.vars) if (!n.startsWith('__') && !names.includes(n)) names.push(n);
+      const shared = Object.keys(w.shared || {});
+      if (!names.length && !shared.length) return;
+      const ctx = this.ctx, colW = 62, rowH = 18;
+      const cols = names.length, rows = (names.length ? ds.length : 0) + (shared.length ? 1 : 0);
+      const width = 64 + Math.max(cols, shared.length) * colW, height = 48 + rows * rowH;
+      const x0 = this.W - width - 10, y0 = 10;
+      ctx.save();
+      ctx.fillStyle = 'rgba(10,6,16,0.88)'; ctx.strokeStyle = 'rgba(244,114,182,0.45)'; ctx.lineWidth = 1;
+      roundRect(ctx, x0, y0, width, height, 8); ctx.fill(); ctx.stroke();
+      ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = '#f472b6'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('GEDÄCHTNIS', x0 + 10, y0 + 13);
+      const hdr = names.length ? names : shared;
+      ctx.font = '600 11px "Exo 2", sans-serif'; ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'right';
+      hdr.forEach((n, j) => ctx.fillText(n, x0 + 64 + (j + 1) * colW - 6, y0 + 31));
+      let r = 0;
+      const val = v => v == null ? '–' : typeof v === 'number' ? String(Math.round(v * 10) / 10) : String(v);
+      if (names.length) for (const a of ds) {
+        const yy = y0 + 48 + r * rowH; r++;
+        ctx.font = '700 11px Orbitron, sans-serif'; ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'left';
+        ctx.fillText(a.id, x0 + 10, yy);
+        ctx.font = '500 12px "JetBrains Mono", monospace'; ctx.textAlign = 'right';
+        names.forEach((n, j) => { const v = a.ctx ? a.ctx.vars[n] : null; ctx.fillStyle = v == null ? '#475569' : '#fbbf24'; ctx.fillText(val(v), x0 + 64 + (j + 1) * colW - 6, yy); });
+      }
+      if (shared.length) {
+        const yy = y0 + 48 + r * rowH;
+        ctx.font = '700 10px Orbitron, sans-serif'; ctx.fillStyle = '#f472b6'; ctx.textAlign = 'left';
+        ctx.fillText('SCHWARM', x0 + 6, yy);
+        ctx.font = '500 12px "JetBrains Mono", monospace'; ctx.textAlign = 'right'; ctx.fillStyle = '#f9a8d4';
+        shared.forEach((n, j) => {
+          const col = names.length ? names.indexOf(n) : j;
+          ctx.fillText(val(w.shared[n]), x0 + 64 + ((col >= 0 ? col : j) + 1) * colW - 6, yy);
+        });
+      }
+      ctx.restore();
+    }
+
     drawCommandTag(a, t) {
       if (!a.action || a.done) return;
       const label = SW.commandLabel(a.action, a);
@@ -1109,6 +1263,11 @@
       case 'panels': return n.state === 'in' ? 'Panels einfahren' : 'Panels ausfahren';
       case 'elec': return 'Elektrolyse ' + (n.on ? 'an' : 'aus');
       case 'tick': return 'prüft …';
+      case 'fly': return { home: '→ Basis', random: 'sucht …', trail: 'folgt Spur', fire: '→ Feuer', lake: '→ See' }[n.mode] || 'fliegt';
+      case 'mark': return 'Spur';
+      case 'route': return 'Route ' + n.route;
+      case 'extinguish': return 'löscht';
+      case 'refill': return 'tankt';
       case 'grab': return a && a.kind === 'car' ? 'lädt ein' : 'nimm auf';
       default: return '';
     }
