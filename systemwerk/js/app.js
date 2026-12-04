@@ -6,7 +6,7 @@
 
   /* ---------- Speicherstand (nur dieses Gerät) ---------- */
   const STORE_KEY = 'systemwerk.v1';
-  let save = { stars: {}, programs: {}, unlockAll: false, sound: true };
+  let save = { stars: {}, programs: {}, builds: {}, unlockAll: false, sound: true };
   try { Object.assign(save, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) { /* ohne Speicher weiter */ }
   function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) { /* ignorieren */ } }
   if (/[?&]lehrer/.test(location.search)) save.unlockAll = true;
@@ -84,7 +84,8 @@
   }
 
   /* ---------- Spielzustand ---------- */
-  let level = null, world = null, stage = null, ws = null;
+  let level = null, baseLevel = null, world = null, stage = null, ws = null;
+  const tool = { kind: 'belt', dir: 1 };
   let currentAgent = null;
   let running = false, acc = 0, lastT = 0, stepTarget = null;
   let hintsShown = 0;
@@ -107,7 +108,27 @@
 
   function stateFor(agentDef) {
     const p = save.programs[level.id] || {};
-    return p[agentDef.id] || SW.emptyState(agentDef.label || agentDef.id);
+    if (p[agentDef.id]) return p[agentDef.id];
+    if (level.starter && level.starter[agentDef.id]) return specToState(level.starter[agentDef.id], agentDef.label || agentDef.id);
+    return SW.emptyState(agentDef.label || agentDef.id);
+  }
+  // vorgegebenes Startprogramm (Kurzform {t, f, s}) → Blockly-Zustand
+  function specToState(list, label) {
+    const chain = arr => {
+      let first = null, prev = null;
+      for (const d of arr) {
+        const b = { type: d.t };
+        if (d.f) b.fields = Object.assign({}, d.f);
+        if (d.s) { b.inputs = {}; for (const k in d.s) { const sub = chain(d.s[k]); if (sub) b.inputs[k] = { block: sub }; } }
+        if (!first) first = b; else prev.next = { block: b };
+        prev = b;
+      }
+      return first;
+    };
+    const start = { type: 'sw_start', x: 30, y: 30, fields: { LABEL: label } };
+    const body = chain(list);
+    if (body) start.next = { block: body };
+    return { blocks: { languageVersion: 0, blocks: [start] } };
   }
 
   function storeCurrent() {
@@ -125,8 +146,11 @@
   }
 
   function openLevel(id) {
-    level = SW.LEVELS.find(l => l.id === id);
-    if (!level) return;
+    baseLevel = SW.LEVELS.find(l => l.id === id);
+    if (!baseLevel) return;
+    level = baseLevel.build ? SW.buildLevel(baseLevel, save.builds[id] || []) : baseLevel;
+    tool.kind = 'belt'; tool.dir = 1;
+    renderBuildbar();
     show('game');
     const wIdx = SW.WORLDS.findIndex(w => w.id === level.world);
     $('lvWorld').textContent = 'WELT ' + (wIdx + 1) + ' · LEVEL ' + level.nr;
@@ -150,8 +174,9 @@
     if (!ws) createWorkspace();
     // Erst nach dem Layout laden: Blockly braucht die echte Größe des sichtbaren Editors
     Blockly.svgResize(ws);
-    selectAgent(programmable(level)[0].id, true);
-    const list = levelsOf(level.world), i = list.indexOf(level);
+    const first = programmable(level)[0];
+    if (first) selectAgent(first.id, true); else clearEditor();
+    const list = levelsOf(level.world), i = list.findIndex(l => l.id === level.id);
     $('btnPrev').disabled = i <= 0;
     $('btnNext').disabled = i >= list.length - 1 || !isUnlocked(list[i + 1]);
     resetWorld();
@@ -177,6 +202,12 @@
     box.innerHTML = '';
     const n = programmable(level).length;
     box.classList.toggle('multi', n > 1);
+    if (n === 0) {
+      const hint = document.createElement('span');
+      hint.className = 'tabs-hint';
+      hint.textContent = 'Noch kein programmierbares Gerät – baue zuerst deine Anlage.';
+      box.appendChild(hint);
+    }
     if (n > 1) {
       const hint = document.createElement('span');
       hint.className = 'tabs-hint';
@@ -204,6 +235,81 @@
       t.classList.toggle('is-empty', prog.length === 0);
     });
   }
+
+  /* ---------- Bau-Modus (Fabrikplaner) ---------- */
+  const TOOLS = [
+    { kind: 'belt', label: 'Band', icon: '➜' },
+    { kind: 'machine', label: 'Universalmaschine', icon: '⚙️' },
+    { kind: 'arm', label: 'Greifarm', icon: '🦾' },
+    { kind: 'erase', label: 'Entfernen', icon: '✖' }
+  ];
+  const DIR_ARROW = ['↑', '→', '↓', '←'];
+  function buildItems() { return save.builds[baseLevel.id] || (save.builds[baseLevel.id] = []); }
+  function renderBuildbar() {
+    const bar = $('buildbar');
+    if (!baseLevel || !baseLevel.build) { bar.style.display = 'none'; return; }
+    bar.style.display = '';
+    const used = SW.buildCount(buildItems()), budget = baseLevel.build.budget;
+    bar.innerHTML = '<span class="bb-title">BAU-MODUS</span>';
+    for (const t of TOOLS) {
+      const b = document.createElement('button');
+      b.className = 'btn small' + (tool.kind === t.kind ? ' active' : '');
+      const left = budget[t.kind] != null ? ' ' + (budget[t.kind] - used[t.kind]) : '';
+      b.textContent = t.icon + ' ' + t.label + left;
+      b.title = budget[t.kind] != null ? 'noch ' + (budget[t.kind] - used[t.kind]) + ' von ' + budget[t.kind] : t.label;
+      b.onclick = () => { tool.kind = t.kind; renderBuildbar(); };
+      bar.appendChild(b);
+    }
+    const rot = document.createElement('button');
+    rot.className = 'btn small';
+    rot.textContent = '⟳ Richtung ' + DIR_ARROW[tool.dir];
+    rot.onclick = () => { tool.dir = (tool.dir + 1) % 4; renderBuildbar(); };
+    bar.appendChild(rot);
+    const clr = document.createElement('button');
+    clr.className = 'btn small ghost';
+    clr.textContent = 'Halle leeren';
+    clr.onclick = () => { if (confirm('Alle Bauteile entfernen?')) { save.builds[baseLevel.id] = []; afterBuildChange(); } };
+    bar.appendChild(clr);
+  }
+  function nextId(prefix, items) { let i = 1; while (items.some(it => it.id === prefix + i)) i++; return prefix + i; }
+  function applyTool(x, y) {
+    const area = baseLevel.build.area;
+    if (x < area[0] || x > area[2] || y < area[1] || y > area[3]) return;
+    const items = buildItems();
+    const at = items.findIndex(it => it.x === x && it.y === y);
+    if (tool.kind === 'erase') { if (at >= 0) items.splice(at, 1); return afterBuildChange(); }
+    if (at >= 0 && items[at].kind === tool.kind) { items[at].dir = (items[at].dir + 1) % 4; return afterBuildChange(); }  // erneut klicken = drehen
+    const budget = baseLevel.build.budget, used = SW.buildCount(items.filter((_, i) => i !== at));
+    if (used[tool.kind] >= budget[tool.kind]) { setStatus('info', 'Budget aufgebraucht: keine weiteren Bauteile dieser Art.'); return; }
+    const it = { kind: tool.kind, x, y, dir: tool.dir };
+    if (tool.kind === 'arm') it.id = nextId('A', items);
+    if (tool.kind === 'machine') it.id = nextId('M', items);
+    if (at >= 0) items.splice(at, 1, it); else items.push(it);
+    afterBuildChange();
+  }
+  function afterBuildChange() {
+    persist();
+    storeCurrent();
+    level = SW.buildLevel(baseLevel, buildItems());
+    buildTabs();
+    const devs = programmable(level);
+    if (devs.some(d => d.id === currentAgent)) selectAgent(currentAgent, true);
+    else if (devs[0]) selectAgent(devs[0].id, true);
+    else clearEditor();
+    resetWorld();
+    renderBuildbar();
+  }
+  $('stage').addEventListener('click', e => {
+    if (!baseLevel || !baseLevel.build || !stage) return;
+    if (world.status !== 'ready') resetWorld();
+    const c = stage.cellAt(e.clientX, e.clientY);
+    if (c) applyTool(c.x, c.y);
+  });
+  $('stage').addEventListener('mousemove', e => {
+    if (!baseLevel || !baseLevel.build || !stage) return;
+    stage.hover = stage.cellAt(e.clientX, e.clientY);
+  });
+  $('stage').addEventListener('mouseleave', () => { if (stage) stage.hover = null; });
 
   // zwei Frames warten, bis der Browser das Layout wirklich berechnet hat (wichtig für Safari/iPad)
   function afterLayout(fn) { requestAnimationFrame(() => requestAnimationFrame(fn)); }
@@ -251,8 +357,19 @@
   }
 
   let loading = false;
+  // Kein programmierbares Gerät (z. B. leere Fabrikhalle): Editor leeren
+  function clearEditor() {
+    currentAgent = null;
+    loading = true;
+    ws.updateToolbox({ kind: 'flyoutToolbox', contents: [{ kind: 'label', text: 'Platziere zuerst eine Maschine oder einen Greifarm.' }] });
+    ws.clear();
+    loading = false;
+    updateBlockCount();
+  }
+
   function selectAgent(id, force) {
     if (!force && id === currentAgent) return;
+    if (!deviceDef(id)) return;
     if (!force) storeCurrent();
     currentAgent = id;
     const def = deviceDef(id);
@@ -385,7 +502,8 @@
     if (stage && world) {
       const frac = running && world.status === 'running' ? Math.min(0.999, acc) : 0;
       // Ein Zeichenfehler darf die Bühne nie dauerhaft anhalten
-      try { stage.draw(world.tick + frac, dt, { labels: world.status !== 'ready' }); }
+      const build = baseLevel && baseLevel.build && world.status === 'ready' ? { area: baseLevel.build.area, tool } : null;
+      try { stage.draw(world.tick + frac, dt, { labels: world.status !== 'ready', build }); }
       catch (e) { if (!loop.warned) { console.error('Zeichenfehler', e); loop.warned = true; } stage.resize(); }
       try { syncHighlight(); } catch (e) { /* Block evtl. gerade gelöscht */ }
     }
@@ -484,7 +602,7 @@
       li.firstChild.textContent = label; li.lastChild.textContent = val;
       $('resList').appendChild(li);
     }
-    const list = levelsOf(level.world), i = list.indexOf(level);
+    const list = levelsOf(level.world), i = list.findIndex(l => l.id === level.id);
     const next = list[i + 1];
     $('resNext').style.display = next ? '' : 'none';
     $('btnNext').disabled = !next;
@@ -504,7 +622,7 @@
     if (hintsShown >= level.hints.length) $('btnHint').disabled = true;
   };
   const moveLevel = d => {
-    const list = levelsOf(level.world), i = list.indexOf(level) + d;
+    const list = levelsOf(level.world), i = list.findIndex(l => l.id === level.id) + d;
     if (list[i] && isUnlocked(list[i])) { storeCurrent(); openLevel(list[i].id); }
   };
   $('btnPrev').onclick = () => moveLevel(-1);

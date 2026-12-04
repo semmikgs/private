@@ -176,6 +176,7 @@
 
       if (w.storm) this.drawStorm();
       if (w.swarm) this.drawMemory(w);
+      if (opts && opts.build) this.drawBuild(opts.build);
       if (w.station) this.drawGauges(w.station);
 
       // Fehler-Markierung
@@ -322,6 +323,36 @@
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, this.W, this.H);
+    }
+
+    // Bildschirmposition → Feld (für den Bau-Modus)
+    cellAt(cx, cy) {
+      if (!this.world) return null;
+      const r = this.cv.getBoundingClientRect();
+      const x = Math.floor((cx - r.left - this.ox) / this.cell), y = Math.floor((cy - r.top - this.oy) / this.cell);
+      if (x < 0 || y < 0 || x >= this.world.w || y >= this.world.h) return null;
+      return { x, y };
+    }
+
+    drawBuild(b) {
+      const ctx = this.ctx, s = this.cell, [x0, y0, x1, y1] = b.area;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251,191,36,0.6)'; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.lineDashOffset = -this.time * 10;
+      ctx.strokeRect(this.ox + x0 * s + 2, this.oy + y0 * s + 2, (x1 - x0 + 1) * s - 4, (y1 - y0 + 1) * s - 4);
+      ctx.setLineDash([]);
+      const h = this.hover;
+      if (h && h.x >= x0 && h.x <= x1 && h.y >= y0 && h.y <= y1) {
+        const px = this.ox + h.x * s, py = this.oy + h.y * s;
+        ctx.fillStyle = b.tool.kind === 'erase' ? 'rgba(248,113,113,0.25)' : 'rgba(251,191,36,0.18)';
+        ctx.fillRect(px, py, s, s);
+        if (b.tool.kind !== 'erase') {
+          ctx.translate(px + s / 2, py + s / 2); ctx.rotate(b.tool.dir * Math.PI / 2);
+          ctx.fillStyle = 'rgba(251,191,36,0.9)';
+          ctx.beginPath(); ctx.moveTo(0, -s * 0.3); ctx.lineTo(s * 0.14, -s * 0.1); ctx.lineTo(-s * 0.14, -s * 0.1); ctx.closePath(); ctx.fill();
+        }
+      }
+      ctx.restore();
     }
 
     manyMobile() { return this.world.agents.filter(a => a.kind === 'drone' || a.kind === 'rover').length > 1; }

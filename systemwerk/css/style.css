@@ -175,3 +175,8 @@ b, strong { font-weight: 600; }
 .sw-flyout-label .blocklyFlyoutLabelText { fill: #64748b !important; font-family: Orbitron, sans-serif !important; font-size: 10px !important; letter-spacing: .12em; }
 .blocklyFlyoutButton { fill: rgba(34,211,238,0.12) !important; }
 .blocklyFlyoutButton .blocklyText { fill: #67e8f9 !important; }
+
+/* Bau-Modus */
+.buildbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-color: rgba(251,191,36,0.4); }
+.buildbar .bb-title { font-family: Orbitron, sans-serif; font-size: 11px; letter-spacing: .14em; color: var(--amber); margin-right: 6px; }
+.buildbar .btn.active { border-color: var(--amber); background: rgba(251,191,36,0.15); box-shadow: 0 0 10px rgba(251,191,36,0.3); }

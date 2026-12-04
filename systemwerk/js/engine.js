@@ -1190,6 +1190,38 @@
     return s;
   }
 
+  /* ---------- Bau-Modus (Welt 1, Level 8): Platzierungen in ein Level einbauen ---------- */
+  const BUILD_COST_KEYS = { belt: 'belt', arm: 'arm', machine: 'machine' };
+  function buildLevel(base, items) {
+    const lv = Object.assign({}, base);
+    const rows = base.map.map(r => r.split(''));
+    lv.legend = Object.assign({}, base.legend);
+    lv.agents = (base.agents || []).slice();
+    let code = 0;
+    for (const it of items || []) {
+      if (it.kind === 'belt') rows[it.y][it.x] = '^>v<'[it.dir];
+      else if (it.kind === 'machine') {
+        const ch = String.fromCharCode(48 + code++);   // '0', '1', …
+        rows[it.y][it.x] = ch;
+        lv.legend[ch] = { type: 'machine', out: it.dir, time: 8 };
+        lv.agents.push({ id: it.id, kind: 'machine', x: it.x, y: it.y, label: 'Maschine ' + it.id });
+      } else if (it.kind === 'arm') {
+        rows[it.y][it.x] = '.';
+        lv.agents.push({ id: it.id, kind: 'arm', x: it.x, y: it.y, dir: it.dir, label: 'Greifarm ' + it.id });
+      }
+    }
+    lv.map = rows.map(r => r.join(''));
+    lv.builtFrom = base;
+    return lv;
+  }
+  function buildCount(items) {
+    const n = { belt: 0, arm: 0, machine: 0 };
+    for (const it of items || []) if (BUILD_COST_KEYS[it.kind]) n[it.kind]++;
+    return n;
+  }
+
+  SW.buildLevel = buildLevel;
+  SW.buildCount = buildCount;
   SW.World = World;
   SW.SWError = SWError;
   SW.DIRS = DIRS;
