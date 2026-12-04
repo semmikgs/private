@@ -19,6 +19,7 @@
     robot: '#b45309',    // Roboter
     func: '#be185d',     // eigene Blöcke
     event: '#ca8a04',    // Ereignisse
+    rocket: '#dc2626',   // Rakete
     start: '#1e293b'
   };
   SW.BLOCK_COLORS = COL;
@@ -58,6 +59,17 @@
     }, stmt),
     Object.assign({ type: 'sw_extinguish', message0: '🧯  lösche', colour: COL.rover, tooltip: 'Löscht das Feuer unter der Drohne (braucht 1 Wasser).' }, stmt),
     Object.assign({ type: 'sw_refill', message0: '💧  tanke Wasser', colour: COL.rover, tooltip: 'Füllt am See den Wassertank.' }, stmt),
+    /* Rakete (Welt 7) */
+    Object.assign({ type: 'sw_throttle', message0: '🔥  setze Schub auf %1 %', args0: [{ type: 'input_value', name: 'VALUE', check: 'Number' }], inputsInline: true, colour: COL.rocket, tooltip: 'Triebwerksleistung 0 bis 100 %.' }, stmt),
+    Object.assign({ type: 'sw_pitch', message0: '↗  neige auf %1 °', args0: [{ type: 'input_value', name: 'VALUE', check: 'Number' }], inputsInline: true, colour: COL.rocket, tooltip: '0° = senkrecht nach oben, 90° = waagerecht.' }, stmt),
+    Object.assign({ type: 'sw_stage', message0: '✂  trenne Stufe', colour: COL.rocket, tooltip: 'Wirft die aktuelle Stufe ab. Danach ist das Triebwerk aus.' }, stmt),
+    Object.assign({ type: 'sw_show', message0: '🔢  zeige %1', args0: [{ type: 'input_value', name: 'VALUE' }], inputsInline: true, colour: COL.out, tooltip: 'Zeigt einen Wert auf der großen Anzeige.' }, stmt),
+    { type: 'sw_s_alt', message0: '📏 Höhe', output: 'Number', colour: COL.logic, tooltip: 'Höhe über dem Boden in Metern.' },
+    { type: 'sw_s_vy', message0: '⬆ Steiggeschwindigkeit', output: 'Number', colour: COL.logic, tooltip: 'm/s nach oben (negativ = sinkt).' },
+    { type: 'sw_s_vx', message0: '➡ Bahngeschwindigkeit', output: 'Number', colour: COL.logic, tooltip: 'Geschwindigkeit zur Seite in m/s.' },
+    { type: 'sw_s_vorbit', message0: '🛰 Orbitgeschwindigkeit', output: 'Number', colour: COL.logic, tooltip: 'So schnell muss die Rakete in dieser Höhe seitlich fliegen, um im Orbit zu bleiben.' },
+    { type: 'sw_s_fuel', message0: '⛽ Treibstoff', output: 'Number', colour: COL.logic, tooltip: 'Füllstand der aktuellen Stufe in %.' },
+    { type: 'sw_s_gforce', message0: '🧑‍🚀 Beschleunigung', output: 'Number', colour: COL.logic, tooltip: 'Beschleunigung durch das Triebwerk in g.' },
     /* Roboter (Welt 6) */
     Object.assign({
       type: 'sw_joint', message0: '🦾  setze %1 auf %2 °',
@@ -233,13 +245,13 @@
       type: 'sw_arith', message0: '%1 %2 %3',
       args0: [
         { type: 'input_value', name: 'A', check: 'Number' },
-        { type: 'field_dropdown', name: 'OP', options: [['+', 'PLUS'], ['−', 'MINUS'], ['×', 'MUL'], ['mod', 'MOD']] },
+        { type: 'field_dropdown', name: 'OP', options: [['+', 'PLUS'], ['−', 'MINUS'], ['×', 'MUL'], ['÷', 'DIV'], ['mod', 'MOD'], ['min', 'MIN'], ['max', 'MAX']] },
         { type: 'input_value', name: 'B', check: 'Number' }
       ],
       inputsInline: true, output: 'Number', colour: COL.vars, tooltip: 'Rechnen. mod = Rest beim Teilen (7 mod 3 = 1).'
     },
     /* Variablen & Zahlen */
-    { type: 'sw_num', message0: '%1', args0: [{ type: 'field_number', name: 'N', value: 0, precision: 1 }], output: 'Number', colour: COL.vars, tooltip: 'Eine Zahl.' },
+    { type: 'sw_num', message0: '%1', args0: [{ type: 'field_number', name: 'N', value: 0 }], output: 'Number', colour: COL.vars, tooltip: 'Eine Zahl.' },
     { type: 'sw_var', message0: '%1', args0: [{ type: 'field_variable', name: 'VAR', variable: 'weg' }], output: null, colour: COL.vars, tooltip: 'Der aktuelle Wert der Variable.' },
     Object.assign({
       type: 'sw_set_var', message0: '📦  setze %1 auf %2',
@@ -272,6 +284,8 @@
     sw_wait_item: ['drone', 'arm'],
     sw_mine: ['rover'], sw_charge: ['rover', 'drone'],
     sw_fly: ['drone'], sw_mark: ['drone'], sw_route: ['drone'], sw_extinguish: ['drone'], sw_refill: ['drone'],
+    sw_throttle: ['rocket'], sw_pitch: ['rocket'], sw_stage: ['rocket'], sw_show: ['rocket'],
+    sw_s_alt: ['rocket'], sw_s_vy: ['rocket'], sw_s_vx: ['rocket'], sw_s_vorbit: ['rocket'], sw_s_fuel: ['rocket'], sw_s_gforce: ['rocket'],
     sw_joint: ['robot'], sw_leg: ['robot'], sw_lean: ['robot'],
     sw_s_obst: ['robot'], sw_s_step: ['robot'], sw_s_rise: ['robot'], sw_s_rgoal: ['robot'], sw_s_tilt: ['robot'], sw_s_box: ['robot'],
     sw_s_drone: ['drone'], sw_s_path: ['drone'], sw_s_here: ['drone'], sw_s_trail: ['drone'], sw_s_lasttime: ['drone'], sw_s_water: ['drone'],
@@ -289,6 +303,7 @@
   const GROUPS = [
     ['Bewegung', ['sw_forward', 'sw_turn']],
     ['Greifen', ['sw_grab', 'sw_drop']],
+    ['Rakete', ['sw_throttle', 'sw_pitch', 'sw_stage', 'sw_show']],
     ['Roboter', ['sw_joint', 'sw_leg', 'sw_lean']],
     ['Eigene Blöcke', ['sw_def', 'sw_call', 'sw_param']],
     ['Ereignisse', ['sw_event']],
@@ -300,7 +315,7 @@
     ['Warten', ['sw_wait_item', 'sw_wait']],
     ['Steuerung', ['sw_foreach', 'sw_for', 'sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
     ['Text', ['sw_letter', 'sw_text', 'sw_shift', 'sw_pos', 'sw_isletter', 'sw_charat', 'sw_len', 'sw_outcontains']],
-    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_obst', 'sw_s_step', 'sw_s_rise', 'sw_s_rgoal', 'sw_s_tilt', 'sw_s_box', 'sw_s_drone', 'sw_s_path', 'sw_s_here', 'sw_s_trail', 'sw_s_lasttime', 'sw_s_water', 'sw_s_fires', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
+    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_alt', 'sw_s_vy', 'sw_s_vx', 'sw_s_vorbit', 'sw_s_fuel', 'sw_s_gforce', 'sw_s_obst', 'sw_s_step', 'sw_s_rise', 'sw_s_rgoal', 'sw_s_tilt', 'sw_s_box', 'sw_s_drone', 'sw_s_path', 'sw_s_here', 'sw_s_trail', 'sw_s_lasttime', 'sw_s_water', 'sw_s_fires', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
     ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num', 'sw_arith', 'sw_random']]
   ];
 
@@ -398,6 +413,8 @@
       case 'sw_charat': return { kind: 'block', type: t, inputs: { N: numShadow(1) } };
       case 'sw_arith': return { kind: 'block', type: t, inputs: { B: numShadow(1) } };
       case 'sw_joint': return { kind: 'block', type: t, inputs: { ANGLE: numShadow(90) } };
+      case 'sw_throttle': return { kind: 'block', type: t, inputs: { VALUE: numShadow(100) } };
+      case 'sw_pitch': return { kind: 'block', type: t, inputs: { VALUE: numShadow(45) } };
       case 'sw_leg': return { kind: 'block', type: t, inputs: { H: numShadow(0) } };
       case 'sw_lean': return { kind: 'block', type: t, inputs: { W: numShadow(3) } };
       case 'sw_random': return { kind: 'block', type: t, inputs: { A: numShadow(1), B: numShadow(5) } };
@@ -453,6 +470,12 @@
       case 'sw_s_loaded': return { type: 'sensor', s: 'carrying' };
       case 'sw_letter': return { type: 'curletter' };
       case 'sw_param': return { type: 'param' };
+      case 'sw_s_alt': return { type: 'sensor', s: 'alt' };
+      case 'sw_s_vy': return { type: 'sensor', s: 'vy' };
+      case 'sw_s_vx': return { type: 'sensor', s: 'vx' };
+      case 'sw_s_vorbit': return { type: 'sensor', s: 'vorbit' };
+      case 'sw_s_fuel': return { type: 'sensor', s: 'fuel' };
+      case 'sw_s_gforce': return { type: 'sensor', s: 'gforce' };
       case 'sw_s_obst': return { type: 'sensor', s: 'obstacle_ahead' };
       case 'sw_s_step': return { type: 'sensor', s: 'step_ahead' };
       case 'sw_s_rise': return { type: 'sensor', s: 'rise_ahead' };
@@ -511,6 +534,10 @@
       case 'sw_until': return { type: 'until', cond: cond(), body: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if_else': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), else: chain(b.getInputTargetBlock('ELSE')), id };
+      case 'sw_throttle': return { type: 'throttle', args: { value: exprFrom(b.getInputTargetBlock('VALUE')) }, id };
+      case 'sw_pitch': return { type: 'pitch', args: { value: exprFrom(b.getInputTargetBlock('VALUE')) }, id };
+      case 'sw_stage': return { type: 'stage', id };
+      case 'sw_show': return { type: 'show', args: { value: exprFrom(b.getInputTargetBlock('VALUE')) }, id };
       case 'sw_joint': return { type: 'joint', joint: b.getFieldValue('JOINT'), args: { angle: exprFrom(b.getInputTargetBlock('ANGLE')) }, id };
       case 'sw_leg': {
         const h = exprFrom(b.getInputTargetBlock('H'));

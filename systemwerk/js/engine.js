@@ -82,6 +82,9 @@
           if (b === 0) throw new SWError('Rest bei Division durch 0 ist nicht möglich.', ctx.agentId, id);
           return ((a % b) + b) % b;
         }
+        if (e.op === 'DIV') { if (b === 0) throw new SWError('Durch 0 kann man nicht teilen.', ctx.agentId, id); return a / b; }
+        if (e.op === 'MIN') return Math.min(a, b);
+        if (e.op === 'MAX') return Math.max(a, b);
         return e.op === 'MINUS' ? a - b : e.op === 'MUL' ? a * b : a + b;
       }
       /* Text (Welt 4) */
@@ -282,6 +285,7 @@
       for (const a of level.agents || []) this.addAgent(a);
       this.initTraffic(level);
       this.initSwarm(level);
+      if (level.rocket) this.initRocket(level.rocket);
       if (level.robot) {
         const r = level.robot;
         this.robot = {
@@ -294,6 +298,69 @@
       }
       if (level.message != null) {
         this.cipher = { input: level.message, expected: String(level.expected), output: '', cursor: -1, live: level.liveCheck !== false, lastShift: null, written: [] };
+      }
+    }
+
+    /* ---------- Welt 7: Rakete ---------- */
+    initRocket(cfg) {
+      const st = cfg.start || {};
+      this.rocket = {
+        h: st.h || 0, x: 0, vx: st.vx || 0, vy: st.vy || 0,
+        stages: cfg.stages.map(s => Object.assign({}, s, { fuel0: s.fuel })), si: 0,
+        throttle: 0, pitch: 0, shows: [], liftoff: (st.h || 0) > 0, apex: null, maxG: 0, g: 0, landed: false,
+        trail: [], R: cfg.R || 6371000, g0: 9.81, dt: cfg.dt || 0.5
+      };
+    }
+    rocketMass() { const r = this.rocket; let m = 0; for (let i = r.si; i < r.stages.length; i++) m += r.stages[i].dry + r.stages[i].fuel; return m; }
+    vCirc(h) { const r = this.rocket; return Math.sqrt(r.g0 * r.R * r.R / (r.R + h)); }
+    updateRocket() {
+      const r = this.rocket, lv = this.level, dt = r.dt;
+      const st = r.stages[r.si];
+      const mass = this.rocketMass();
+      const F = st && st.fuel > 0 && r.throttle > 0 ? st.thrust * r.throttle / 100 : 0;
+      if (F > 0) st.fuel = Math.max(0, st.fuel - F / (st.isp * 9.81) * dt);
+      const g = r.g0 * Math.pow(r.R / (r.R + r.h), 2), cent = r.vx * r.vx / (r.R + r.h);
+      const pr = r.pitch * Math.PI / 180;
+      const ax = F / mass * Math.sin(pr), ay = F / mass * Math.cos(pr) - g + cent;
+      r.g = F / mass / 9.81;
+      if (r.liftoff || ay > 0) {
+        r.vx += ax * dt; r.vy += ay * dt;
+        r.h += r.vy * dt; r.x += r.vx * dt;
+      }
+      if (r.h > 5 && !r.liftoff) { r.liftoff = true; this.emit('liftoff', {}); }
+      r.maxG = Math.max(r.maxG, r.g);
+      if (this.tick % 4 === 0) { r.trail.push([r.x, r.h]); if (r.trail.length > 600) r.trail.shift(); }
+      if (lv.gLimit && r.g > lv.gLimit) return this.fail('Zu hohe Beschleunigung: ' + r.g.toFixed(1) + ' g – erlaubt sind höchstens ' + lv.gLimit + ' g. Die Crew wird ohnmächtig!', this.rocketAgentId());
+      // Gipfelhöhe
+      if (r.liftoff && r.apex == null && r.vy <= 0 && r.h > 50) { r.apex = r.h; this.emit('apex', { h: r.h }); }
+      // Boden
+      if (r.h <= 0 && r.liftoff) {
+        r.h = 0;
+        if (Math.abs(r.vy) <= (lv.landSpeed || 3) && this.win.type === 'landing') {
+          if (lv.minApex && (r.apex == null || r.apex < lv.minApex)) return this.fail('Gelandet – aber der Booster war nicht hoch genug (mindestens ' + (lv.minApex / 1000) + ' km).', this.rocketAgentId());
+          r.landed = true; r.vy = 0; r.vx = 0; return;
+        }
+        return this.fail('Aufschlag mit ' + Math.abs(r.vy).toFixed(1) + ' m/s – die Rakete ist zerschellt.' + (this.win.type === 'landing' ? ' Für eine sanfte Landung höchstens ' + (lv.landSpeed || 3) + ' m/s.' : ''), this.rocketAgentId());
+      }
+      if (r.h < 0) r.h = 0;
+    }
+    rocketAgentId() { const a = this.agents.find(x => x.kind === 'rocket'); return a && a.id; }
+    rocketWin() {
+      const r = this.rocket, w = this.win;
+      switch (w.type) {
+        case 'countdown': return r.h >= 200;
+        case 'apex':
+          if (r.apex == null) return false;
+          if (r.apex < w.min || r.apex > w.max) { this.fail('Gipfelhöhe ' + (r.apex / 1000).toFixed(1) + ' km – Ziel: ' + (w.max < 1e8 ? (w.min / 1000) + ' bis ' + (w.max / 1000) + ' km.' : 'mindestens ' + (w.min / 1000) + ' km.'), this.rocketAgentId()); return false; }
+          return true;
+        case 'landing': return r.landed;
+        case 'orbit': {
+          if (r.h >= w.h && r.vx >= this.vCirc(r.h) * 0.98 && Math.abs(r.vy) <= (w.vy || 200)) return true;
+          const fuelLeft = r.stages.slice(r.si).some(s => s.fuel > 0);
+          if (r.liftoff && r.vy < 0 && r.h < w.h && (!fuelLeft || r.throttle === 0) && r.apex != null) this.fail('Die Rakete fällt zurück: Für eine Umlaufbahn braucht sie ' + (w.h / 1000) + ' km Höhe und genug Bahngeschwindigkeit.', this.rocketAgentId());
+          return false;
+        }
+        default: return false;
       }
     }
 
@@ -602,6 +669,13 @@
         }
         case 'at_place': return (this.tile(a.x, a.y).name || '') === arg;
         case 'storm': return this.storm;
+        case 'alt': return Math.round(this.rocket.h);
+        case 'vy': return Math.round(this.rocket.vy * 10) / 10;
+        case 'vx': return Math.round(this.rocket.vx);
+        case 'fuel': { const s = this.rocket.stages[this.rocket.si]; return s ? Math.round(s.fuel / s.fuel0 * 100) : 0; }
+        case 'gforce': return Math.round(this.rocket.g * 100) / 100;
+        case 'throttle': return this.rocket.throttle;
+        case 'vorbit': return Math.round(this.vCirc(this.rocket.h));
         case 'obstacle_ahead': { const f = this.frontFoot(a) + 1; return (this.robot.obstacles[f] || 0) > 0; }
         case 'rise_ahead': { const f = this.frontFoot(a); return Math.max(0, (this.robot.ground[f + 1] || 0) - (this.robot.ground[f] || 0), this.robot.obstacles[f + 1] || 0); }
         case 'step_ahead': { const f = this.frontFoot(a); return (this.robot.ground[f + 1] || 0) > (this.robot.ground[f] || 0); }
@@ -725,6 +799,7 @@
       if (this.npcs.length || this.peds.length) this.updateTraffic();
       if (this.swarm) { this.updateSwarm(); if (this.status !== 'running') return; }
       if (this.robot) { this.updateRobot(); if (this.status !== 'running') return; }
+      if (this.rocket) { this.updateRocket(); if (this.status !== 'running') return; }
       this.updateSources();
       this.updateMachines();
       this.updateBelts();
@@ -735,12 +810,13 @@
       if (this.status !== 'running') return;
       if (this.checkWin()) {
         this.status = 'won';
-        this.message = this.win.type === 'poses' ? 'Bewegungsablauf korrekt!' : this.win.type === 'walk' ? 'Ziel erreicht!' : this.win.type === 'fires' ? 'Alle Brände gelöscht!' : this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
+        this.message = this.win.type === 'orbit' ? 'Umlaufbahn erreicht!' : this.win.type === 'landing' ? 'Sanft gelandet!' : this.win.type === 'apex' ? 'Zielhöhe erreicht!' : this.win.type === 'countdown' ? 'Start geglückt!' : this.win.type === 'poses' ? 'Bewegungsablauf korrekt!' : this.win.type === 'walk' ? 'Ziel erreicht!' : this.win.type === 'fires' ? 'Alle Brände gelöscht!' : this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
         this.emit('won', {});
         return;
       }
       if (this.tick >= this.maxTicks) { this.fail('Die Zeit ist abgelaufen – der Auftrag wurde nicht rechtzeitig erfüllt.'); return; }
       if (this.win.type === 'survive') return; // Station läuft weiter, auch wenn Programme enden
+      if (this.rocket && !this.rocket.landed && (this.rocket.liftoff || this.rocket.throttle > 0)) return;  // Rakete fliegt weiter
       const allDone = this.agents.every(a => a.done);
       if (this.win.type === 'output' && allDone) {
         const c = this.cipher;
@@ -764,6 +840,7 @@
         case 'output': return false;   // wird geprüft, wenn alle Programme fertig sind
         case 'fires': return this.fires.size === 0;
         case 'poses': return this.robot.poseIdx >= this.robot.poses.length;
+        case 'countdown': case 'apex': case 'landing': case 'orbit': return this.rocketWin();
         case 'walk': return this.robot.reached;
         default: return this.delivered >= this.target;
       }
@@ -774,6 +851,10 @@
         case 'reach': return { label: 'Ziel', text: this.status === 'won' ? 'erreicht' : 'offen' };
         case 'survive': return { label: 'Zeit', text: Math.min(this.tick, this.win.ticks) + ' / ' + this.win.ticks };
         case 'fires': return { label: 'Brände', text: String(this.fires.size) };
+        case 'countdown': return { label: 'Countdown', text: this.rocket.shows.length + ' / ' + (this.level.countdown || []).length };
+        case 'apex': return { label: 'Gipfel', text: this.rocket.apex == null ? '–' : (this.rocket.apex / 1000).toFixed(1) + ' km' };
+        case 'landing': return { label: 'Landung', text: this.rocket.landed ? 'gelandet' : Math.round(this.rocket.h) + ' m' };
+        case 'orbit': return { label: 'Orbit', text: Math.round(this.rocket.vx) + ' / ' + Math.round(this.vCirc(Math.max(this.rocket.h, this.win.h))) + ' m/s' };
         case 'poses': return { label: 'Posen', text: this.robot.poseIdx + ' / ' + this.robot.poses.length };
         case 'walk': return { label: 'Ziel', text: this.robot.reached ? 'erreicht' : 'offen' };
         case 'output': return { label: 'Zeichen', text: this.cipher.output.length + ' / ' + this.cipher.expected.length };
@@ -1031,6 +1112,44 @@
           a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: dur.mine, mine: true };
           a.busy = dur.mine;
           this.emit('mine', { x: a.x, y: a.y });
+          return;
+        }
+        case 'throttle': {
+          if (a.kind !== 'rocket') return err('Nur die Rakete hat ein Triebwerk.');
+          const v = Math.max(0, Math.min(100, Math.round(n.value)));
+          if (typeof n.value !== 'number' || isNaN(n.value)) return err('Der Schub muss eine Zahl sein (0 bis 100).');
+          const cd = this.level.countdown;
+          if (cd && v > 0 && !this.rocket.liftoff) {
+            const sh = this.rocket.shows;
+            if (sh.length < cd.length || cd.some((c, i) => String(c) !== String(sh[i]))) {
+              return err('Fehlstart! Der Countdown war ' + (sh.length ? '„' + sh.join(', ') + '“' : 'leer') + ' – erwartet: ' + cd.join(', ') + '.');
+            }
+          }
+          this.rocket.throttle = v;
+          a.busy = 1;
+          return;
+        }
+        case 'pitch': {
+          if (a.kind !== 'rocket') return err('Nur die Rakete kann sich neigen.');
+          if (typeof n.value !== 'number' || isNaN(n.value)) return err('Der Neigungswinkel muss eine Zahl sein.');
+          this.rocket.pitch = Math.max(0, Math.min(90, n.value));
+          a.busy = 1;
+          return;
+        }
+        case 'stage': {
+          if (a.kind !== 'rocket') return err('Nur die Rakete hat Stufen.');
+          const r = this.rocket;
+          if (r.si >= r.stages.length - 1) return err('Es gibt keine weitere Stufe zum Abtrennen.');
+          r.si++; r.throttle = 0;
+          this.emit('stage', { si: r.si });
+          a.busy = 2;
+          return;
+        }
+        case 'show': {
+          if (!this.rocket) return err('Hier gibt es keine Anzeige.');
+          this.rocket.shows.push(n.value);
+          this.emit('show', { value: n.value });
+          a.busy = 1;
           return;
         }
         case 'joint': {

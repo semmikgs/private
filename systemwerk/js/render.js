@@ -129,6 +129,7 @@
       if (!w) return;
       if (w.cipher) { this.drawCipher(w, t, dt); this.drawParticles(dt); return; }
       if (w.robot) { this.drawRobotScene(w, t); this.drawParticles(dt); this.drawFailFlash(dt); return; }
+      if (w.rocket) { this.drawRocketScene(w, t); this.drawFailFlash(dt); return; }
       const s = this.cell;
 
       // Kacheln
@@ -201,6 +202,97 @@
           ctx.fillRect(0, 0, this.W, this.H);
         }
       }
+    }
+
+    /* ---------- Welt 7: Rakete ---------- */
+    drawRocketScene(w, t) {
+      const ctx = this.ctx, r = w.rocket, lv = w.level, W = this.W, H = this.H;
+      const vw = Math.max(200, W - 230), vh = H;               // Flugansicht links, Anzeigen rechts
+      // Himmel: blau am Boden, schwarz im All
+      const space = Math.min(1, r.h / 60000);
+      const sky = ctx.createLinearGradient(0, 0, 0, vh);
+      sky.addColorStop(0, 'rgb(' + Math.round(10 + 20 * (1 - space)) + ',' + Math.round(15 + 60 * (1 - space)) + ',' + Math.round(40 + 120 * (1 - space)) + ')');
+      sky.addColorStop(1, 'rgb(' + Math.round(20 + 40 * (1 - space)) + ',' + Math.round(30 + 90 * (1 - space)) + ',' + Math.round(60 + 140 * (1 - space)) + ')');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, vw, vh);
+      if (space > 0.2) { ctx.fillStyle = 'rgba(255,255,255,' + (space * 0.8) + ')'; for (let i = 0; i < 60; i++) ctx.fillRect(hash(i, 1, 3) * vw, hash(i, 2, 4) * vh * 0.8, 1.5, 1.5); }
+      // Maßstab
+      const pad = 40;
+      const goalH = lv.win.type === 'apex' ? (lv.win.max < 1e8 ? lv.win.max : lv.win.min) : lv.win.type === 'orbit' ? lv.win.h : (lv.rocket.start && lv.rocket.start.h) || 2000;
+      const maxH = Math.max(goalH * 1.25, r.h * 1.15, ...r.trail.map(p => p[1] * 1.1), 1000);
+      const maxX = Math.max(1, ...r.trail.map(p => p[0]), r.x) * 1.15;
+      const useX = maxX > maxH * 0.05;
+      const padT = 80, sy = (vh - pad - padT) / maxH, sx = useX ? (vw - pad * 2) / Math.max(maxX, maxH * 0.6) : 0;
+      const px = x => useX ? pad + x * sx : vw / 2, py = h => vh - pad - h * sy;
+      // Boden
+      ctx.fillStyle = '#14532d'; ctx.fillRect(0, py(0), vw, vh - py(0));
+      ctx.strokeStyle = '#4ade80'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, py(0)); ctx.lineTo(vw, py(0)); ctx.stroke();
+      // Zielmarken
+      ctx.save(); ctx.setLineDash([6, 6]); ctx.lineWidth = 1.5;
+      if (lv.win.type === 'apex') {
+        ctx.fillStyle = 'rgba(52,211,153,0.12)'; ctx.fillRect(0, py(Math.min(lv.win.max, maxH)), vw, py(lv.win.min) - py(Math.min(lv.win.max, maxH)));
+        ctx.strokeStyle = '#34d399'; ctx.beginPath(); ctx.moveTo(0, py(lv.win.min)); ctx.lineTo(vw, py(lv.win.min)); ctx.stroke();
+      }
+      if (lv.win.type === 'orbit') { ctx.strokeStyle = '#a78bfa'; ctx.beginPath(); ctx.moveTo(0, py(lv.win.h)); ctx.lineTo(vw, py(lv.win.h)); ctx.stroke(); }
+      if (lv.minApex) { ctx.strokeStyle = '#fbbf24'; ctx.beginPath(); ctx.moveTo(0, py(lv.minApex)); ctx.lineTo(vw, py(lv.minApex)); ctx.stroke(); }
+      ctx.restore();
+      ctx.font = '600 11px Orbitron, sans-serif'; ctx.fillStyle = 'rgba(226,232,240,0.7)'; ctx.textAlign = 'left';
+      for (let k = 0; k <= 4; k++) { const hh = maxH * k / 4; if (k) ctx.fillText((hh >= 1000 ? (hh / 1000).toFixed(hh < 10000 ? 1 : 0) + ' km' : Math.round(hh) + ' m'), 6, py(hh) - 4); }
+      // Rampe
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(px(0) - 14, py(0) - 4, 28, 4);
+      // Flugbahn
+      if (r.trail.length > 1) {
+        ctx.strokeStyle = 'rgba(251,191,36,0.7)'; ctx.lineWidth = 2; ctx.beginPath();
+        r.trail.forEach(([x, h], i) => { if (i) ctx.lineTo(px(x), py(h)); else ctx.moveTo(px(x), py(h)); });
+        ctx.lineTo(px(r.x), py(r.h)); ctx.stroke();
+      }
+      // Rakete
+      const rx = px(r.x), ry = py(r.h);
+      ctx.save(); ctx.translate(rx, ry); ctx.rotate(r.pitch * Math.PI / 180);
+      const st = r.stages[r.si], firing = st && st.fuel > 0 && r.throttle > 0;
+      if (firing) {
+        const fl = 12 + r.throttle * 0.35 * (0.8 + 0.2 * Math.sin(this.time * 40));
+        const g = ctx.createLinearGradient(0, 0, 0, fl); g.addColorStop(0, '#fde68a'); g.addColorStop(1, 'rgba(239,68,68,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(-6, 2); ctx.lineTo(0, fl); ctx.lineTo(6, 2); ctx.closePath(); ctx.fill();
+      }
+      const stagesLeft = r.stages.length - r.si;
+      const bodyH = 26 + stagesLeft * 10;
+      ctx.fillStyle = '#e5e7eb'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-6, -bodyH); ctx.lineTo(0, -bodyH - 12); ctx.lineTo(6, -bodyH); ctx.lineTo(6, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+      for (let k = 1; k < stagesLeft; k++) { ctx.strokeStyle = '#64748b'; ctx.beginPath(); ctx.moveTo(-6, -k * 12); ctx.lineTo(6, -k * 12); ctx.stroke(); }
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(-11, 5); ctx.lineTo(-6, -8); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(6, 0); ctx.lineTo(11, 5); ctx.lineTo(6, -8); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      // Countdown-Anzeige
+      if (lv.countdown && !r.liftoff) {
+        const last = r.shows.length ? r.shows[r.shows.length - 1] : '–';
+        ctx.font = '800 72px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(251,191,36,0.9)'; ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 20;
+        ctx.fillText(String(last), vw / 2, vh * 0.35); ctx.shadowBlur = 0;
+      }
+      // Anzeigen rechts
+      const x0 = vw + 10, gw = W - vw - 20;
+      ctx.fillStyle = '#0b0f19'; ctx.fillRect(vw, 0, W - vw, H);
+      const row = (label, val, y, col) => {
+        ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(label, x0, y);
+        ctx.font = '500 17px "JetBrains Mono", monospace'; ctx.fillStyle = col || '#e2e8f0'; ctx.textAlign = 'right'; ctx.fillText(val, x0 + gw, y + 18);
+      };
+      let y = 70;
+      row('HÖHE', r.h >= 10000 ? (r.h / 1000).toFixed(1) + ' km' : Math.round(r.h) + ' m', y); y += 42;
+      row('STEIGEN', r.vy.toFixed(0) + ' m/s', y, r.vy < -10 ? '#f87171' : '#e2e8f0'); y += 42;
+      if (lv.win.type === 'orbit' || lv.rocket.R) { row('BAHN / ORBIT', Math.round(r.vx) + ' / ' + Math.round(w.vCirc(r.h)), y, '#a78bfa'); y += 42; }
+      row('BESCHLEUNIGUNG', r.g.toFixed(2) + ' g', y, lv.gLimit && r.g > lv.gLimit * 0.9 ? '#fbbf24' : '#e2e8f0'); y += 42;
+      row('SCHUB · NEIGUNG', r.throttle + ' % · ' + Math.round(r.pitch) + '°', y); y += 46;
+      ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = '#94a3b8'; ctx.textAlign = 'left'; ctx.fillText('TREIBSTOFF', x0, y); y += 8;
+      r.stages.forEach((s2, i) => {
+        const dropped = i < r.si, cur = i === r.si;
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(x0, y, gw, 10);
+        ctx.fillStyle = dropped ? '#475569' : cur ? '#f97316' : '#fdba74';
+        ctx.fillRect(x0, y, gw * s2.fuel / s2.fuel0, 10);
+        ctx.font = '500 10px "JetBrains Mono", monospace'; ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'right';
+        ctx.fillText('Stufe ' + (i + 1) + (dropped ? ' (ab)' : ''), x0 + gw, y + 22);
+        y += 30;
+      });
+      if (r.apex != null) row('GIPFELHÖHE', (r.apex / 1000).toFixed(1) + ' km', y + 4, '#34d399');
     }
 
     drawFailFlash(dt) {
@@ -1473,6 +1565,10 @@
       case 'panels': return n.state === 'in' ? 'Panels einfahren' : 'Panels ausfahren';
       case 'elec': return 'Elektrolyse ' + (n.on ? 'an' : 'aus');
       case 'tick': return 'prüft …';
+      case 'throttle': return 'Schub ' + n.value + ' %';
+      case 'pitch': return 'Neigung ' + Math.round(n.value) + '°';
+      case 'stage': return 'Stufentrennung';
+      case 'show': return 'zeige ' + n.value;
       case 'joint': return (n.joint === 'schulter' ? 'Schulter ' : 'Ellbogen ') + n.angle + '°';
       case 'leg': return 'Bein ' + (n.side === 'L' ? 'links' : 'rechts') + (n.h ? ' ↑' + n.h : '');
       case 'lean': return 'neigt';
