@@ -21,6 +21,7 @@
     event: '#ca8a04',    // Ereignisse
     rocket: '#dc2626',   // Rakete
     net: '#0d9488',      // Netzwerk
+    chain: '#c026d3',    // Blockchain
     start: '#1e293b'
   };
   SW.BLOCK_COLORS = COL;
@@ -60,6 +61,15 @@
     }, stmt),
     Object.assign({ type: 'sw_extinguish', message0: '🧯  lösche', colour: COL.rover, tooltip: 'Löscht das Feuer unter der Drohne (braucht 1 Wasser).' }, stmt),
     Object.assign({ type: 'sw_refill', message0: '💧  tanke Wasser', colour: COL.rover, tooltip: 'Füllt am See den Wassertank.' }, stmt),
+    /* Blockchain (Welt 9) */
+    { type: 'sw_tx_count', message0: '📒 Anzahl Transaktionen', output: 'Number', colour: COL.chain, tooltip: 'Wie viele Einträge das Kassenbuch hat.' },
+    { type: 'sw_tx_get', message0: '💸 Transaktion Nr. %1 · %2', args0: [{ type: 'input_value', name: 'I', check: 'Number' }, { type: 'field_dropdown', name: 'F', options: [['Betrag', 'amount'], ['Absender', 'from'], ['Empfänger', 'to']] }], inputsInline: true, output: null, colour: COL.chain, tooltip: 'Liest einen Wert aus dem Kassenbuch.' },
+    { type: 'sw_bl_count', message0: '🧱 Anzahl Blöcke', output: 'Number', colour: COL.chain, tooltip: 'Wie viele Blöcke die Kette hat.' },
+    { type: 'sw_bl_get', message0: '🧱 Block Nr. %1 · %2', args0: [{ type: 'input_value', name: 'I', check: 'Number' }, { type: 'field_dropdown', name: 'F', options: [['Daten', 'data'], ['Vorgänger', 'prev'], ['gespeicherter Hash', 'hash'], ['berechneter Hash', 'calc'], ['Nonce', 'nonce']] }], inputsInline: true, output: null, colour: COL.chain, tooltip: 'Liest einen Wert aus einem Block.' },
+    { type: 'sw_ch_count', message0: '⛓ Anzahl Ketten', output: 'Number', colour: COL.chain, tooltip: 'Wie viele Versionen der Kette es gibt.' },
+    { type: 'sw_ch_get', message0: '⛓ Kette Nr. %1 · %2', args0: [{ type: 'input_value', name: 'I', check: 'Number' }, { type: 'field_dropdown', name: 'F', options: [['Länge', 'len'], ['gültig', 'valid']] }], inputsInline: true, output: null, colour: COL.chain, tooltip: 'Länge oder Gültigkeit einer Kette.' },
+    { type: 'sw_hash', message0: '#️⃣ Hash von %1', args0: [{ type: 'input_value', name: 'A' }], inputsInline: true, output: 'Number', colour: COL.chain, tooltip: 'Prüfzahl 0–999 eines Textes. Kleine Änderung → ganz anderer Hash.' },
+    { type: 'sw_join', message0: 'verbinde %1 %2', args0: [{ type: 'input_value', name: 'A' }, { type: 'input_value', name: 'B' }], inputsInline: true, output: null, colour: COL.text, tooltip: 'Hängt zwei Werte aneinander: „ABC“ und 7 → „ABC7“.' },
     /* Netzwerk (Welt 8) */
     Object.assign({ type: 'sw_recv', message0: '📥  warte auf Paket', colour: COL.net, tooltip: 'Wartet, bis ein Paket ankommt, und nimmt es an.' }, stmt),
     Object.assign({ type: 'sw_send', message0: '📤  sende an Port %1', args0: [{ type: 'input_value', name: 'PORT', check: 'Number' }], inputsInline: true, colour: COL.net, tooltip: 'Schickt das aktuelle Paket über die Leitung an diesem Port.' }, stmt),
@@ -296,6 +306,7 @@
     sw_wait_item: ['drone', 'arm'],
     sw_mine: ['rover'], sw_charge: ['rover', 'drone'],
     sw_fly: ['drone'], sw_mark: ['drone'], sw_route: ['drone'], sw_extinguish: ['drone'], sw_refill: ['drone'],
+    sw_tx_count: ['ledger'], sw_tx_get: ['ledger'], sw_bl_count: ['ledger'], sw_bl_get: ['ledger'], sw_ch_count: ['ledger'], sw_ch_get: ['ledger'], sw_hash: ['ledger'], sw_join: ['ledger', 'cipher'],
     sw_recv: ['router'], sw_send: ['router'], sw_pdrop: ['router'], sw_s_pdest: ['router'], sw_s_psrc: ['router'], sw_s_ptype: ['router'],
     sw_s_pttl: ['router'], sw_s_pnet: ['router'], sw_s_pqueue: ['router'], sw_s_portup: ['router'],
     sw_throttle: ['rocket'], sw_pitch: ['rocket'], sw_stage: ['rocket'], sw_show: ['rocket'],
@@ -309,7 +320,7 @@
     sw_s_ready: ['drone', 'arm'],
     sw_s_carry: ['drone', 'arm', 'rover'],
     sw_s_storm: ['station', 'rover'],
-    sw_foreach: ['cipher'], sw_write: ['cipher'], sw_clear: ['cipher'], sw_outcontains: ['cipher'], sw_letter: ['cipher'],
+    sw_foreach: ['cipher'], sw_write: ['cipher', 'ledger'], sw_clear: ['cipher', 'ledger'], sw_outcontains: ['cipher'], sw_letter: ['cipher'],
     sw_s_energy: ['rover', 'station', 'drone'],
     sw_s_o2: ['station']
   };
@@ -318,6 +329,7 @@
     ['Bewegung', ['sw_forward', 'sw_turn']],
     ['Greifen', ['sw_grab', 'sw_drop']],
     ['Netzwerk', ['sw_recv', 'sw_send', 'sw_pdrop']],
+    ['Blockchain', ['sw_tx_count', 'sw_tx_get', 'sw_bl_count', 'sw_bl_get', 'sw_ch_count', 'sw_ch_get', 'sw_hash']],
     ['Rakete', ['sw_throttle', 'sw_pitch', 'sw_stage', 'sw_show']],
     ['Roboter', ['sw_joint', 'sw_leg', 'sw_lean']],
     ['Eigene Blöcke', ['sw_def', 'sw_call', 'sw_param']],
@@ -329,7 +341,7 @@
     ['Ausgabe', ['sw_write', 'sw_clear', 'sw_stop']],
     ['Warten', ['sw_wait_item', 'sw_wait']],
     ['Steuerung', ['sw_foreach', 'sw_for', 'sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
-    ['Text', ['sw_letter', 'sw_text', 'sw_shift', 'sw_pos', 'sw_isletter', 'sw_charat', 'sw_len', 'sw_outcontains']],
+    ['Text', ['sw_letter', 'sw_text', 'sw_shift', 'sw_pos', 'sw_isletter', 'sw_charat', 'sw_len', 'sw_join', 'sw_outcontains']],
     ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_pdest', 'sw_s_psrc', 'sw_s_ptype', 'sw_s_pttl', 'sw_s_pnet', 'sw_s_pqueue', 'sw_s_portup', 'sw_s_alt', 'sw_s_vy', 'sw_s_vx', 'sw_s_vorbit', 'sw_s_fuel', 'sw_s_gforce', 'sw_s_obst', 'sw_s_step', 'sw_s_rise', 'sw_s_rgoal', 'sw_s_tilt', 'sw_s_box', 'sw_s_drone', 'sw_s_path', 'sw_s_here', 'sw_s_trail', 'sw_s_lasttime', 'sw_s_water', 'sw_s_fires', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
     ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num', 'sw_arith', 'sw_random']]
   ];
@@ -431,6 +443,7 @@
       case 'sw_joint': return { kind: 'block', type: t, inputs: { ANGLE: numShadow(90) } };
       case 'sw_throttle': return { kind: 'block', type: t, inputs: { VALUE: numShadow(100) } };
       case 'sw_send': return { kind: 'block', type: t, inputs: { PORT: numShadow(2) } };
+      case 'sw_tx_get': case 'sw_bl_get': case 'sw_ch_get': return { kind: 'block', type: t, inputs: { I: { shadow: { type: 'sw_num', fields: { N: 1 } } } } };
       case 'sw_pitch': return { kind: 'block', type: t, inputs: { VALUE: numShadow(45) } };
       case 'sw_leg': return { kind: 'block', type: t, inputs: { H: numShadow(0) } };
       case 'sw_lean': return { kind: 'block', type: t, inputs: { W: numShadow(3) } };
@@ -489,6 +502,14 @@
       case 'sw_param': return { type: 'param' };
       case 'sw_s_alt': return { type: 'sensor', s: 'alt' };
       case 'sw_s_pdest': return { type: 'sensor', s: 'p_dest' };
+      case 'sw_tx_count': return { type: 'lcount', src: 'tx' };
+      case 'sw_bl_count': return { type: 'lcount', src: 'block' };
+      case 'sw_ch_count': return { type: 'lcount', src: 'chain' };
+      case 'sw_tx_get': return { type: 'lget', src: 'tx', field: b.getFieldValue('F'), i: exprFrom(b.getInputTargetBlock('I')) };
+      case 'sw_bl_get': return { type: 'lget', src: 'block', field: b.getFieldValue('F'), i: exprFrom(b.getInputTargetBlock('I')) };
+      case 'sw_ch_get': return { type: 'lget', src: 'chain', field: b.getFieldValue('F'), i: exprFrom(b.getInputTargetBlock('I')) };
+      case 'sw_hash': return { type: 'hash', a: exprFrom(b.getInputTargetBlock('A')) };
+      case 'sw_join': return { type: 'join', a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
       case 'sw_s_psrc': return { type: 'sensor', s: 'p_src' };
       case 'sw_s_ptype': return { type: 'sensor', s: 'p_type' };
       case 'sw_s_pttl': return { type: 'sensor', s: 'p_ttl' };

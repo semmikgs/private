@@ -118,10 +118,45 @@
         return t[Math.round(n) - 1];
       }
       case 'len': return String(evalExpr(e.a, ctx, id)).length;
+      case 'hash': { const tx = evalExpr(e.a, ctx, id), h = hash(tx); if (ctx.world.ledger) ctx.world.ledger.lastHash = { text: String(tx), h }; return h; }
+      case 'join': return String(evalExpr(e.a, ctx, id)) + String(evalExpr(e.b, ctx, id));
+      case 'lcount': return ledgerList(ctx, e.src, id).length;
+      case 'lget': {
+        const list = ledgerList(ctx, e.src, id);
+        const i = evalExpr(e.i, ctx, id);
+        if (typeof i !== 'number' || Math.round(i) !== i || i < 1 || i > list.length) throw new SWError(LEDGER_NAMES[e.src] + ' Nr. ' + i + ' gibt es nicht (erlaubt: 1 bis ' + list.length + ').', ctx.agentId, id);
+        const item = list[i - 1];
+        ctx.world.ledger.cursor = { src: e.src, i, tick: ctx.world.tick };
+        if (e.field === 'calc') return blockHash(item);
+        return item[e.field] == null ? '' : item[e.field];
+      }
       case 'outcontains': return ctx.world.cipher ? ctx.world.cipher.output.includes(String(evalExpr(e.a, ctx, id))) : false;
       default: throw new SWError('Unbekannter Wert-Block.', ctx.agentId, id);
     }
   }
+
+  /* ---------- Welt 9: Blockchain ---------- */
+  // Lern-Hash: dreistellige Prüfzahl (0–999). Kleine Änderung → ganz anderer Wert.
+  function hash(text) {
+    let h = 7;
+    for (const ch of String(text)) h = (h * 31 + ch.charCodeAt(0) * 17 + 11) % 1000;
+    return h;
+  }
+  SW.hash = hash;
+  const LEDGER_FIELDS = {
+    tx: { from: 'Absender', to: 'Empfänger', amount: 'Betrag' },
+    block: { data: 'Daten', prev: 'Vorgänger', nonce: 'Nonce', hash: 'gespeicherter Hash', calc: 'berechneter Hash' },
+    chain: { len: 'Länge', valid: 'gültig' }
+  };
+  const LEDGER_NAMES = { tx: 'Transaktion', block: 'Block', chain: 'Kette' };
+  function ledgerList(ctx, src, id) {
+    const lg = ctx.world.ledger;
+    const list = lg && (src === 'tx' ? lg.tx : src === 'block' ? lg.blocks : lg.chains);
+    if (!list) throw new SWError('Hier gibt es keine Liste „' + LEDGER_NAMES[src] + '“.', ctx.agentId, id);
+    return list;
+  }
+  function blockHash(b) { return hash(String(b.prev) + b.data + (b.nonce == null ? '' : String(b.nonce))); }
+  SW.blockHash = blockHash;
 
   /* ---------- Programm-Ausführung (Generatoren) ---------- */
   function guard(ctx, id) {
@@ -297,6 +332,7 @@
         const ra = this.agents.find(a => a.kind === 'robot');
         if (ra) { ra.feet = { L: r.start || 1, R: r.start || 1 }; ra.joints = { schulter: 0, ellbogen: 0 }; ra.tilt = 0; ra.carry = null; }
       }
+      if (level.ledger) this.ledger = JSON.parse(JSON.stringify(level.ledger));
       if (level.message != null) {
         this.cipher = { input: level.message, expected: String(level.expected), output: '', cursor: -1, live: level.liveCheck !== false, lastShift: null, written: [] };
       }
@@ -928,6 +964,7 @@
         const c = this.cipher;
         if (c.output === c.expected) { this.status = 'won'; this.message = 'Ausgabe korrekt!'; this.emit('won', {}); }
         else if (!c.output.length) this.fail('Das Programm ist fertig, aber die Ausgabe ist leer.');
+        else if (this.ledger) this.fail('Die Ausgabe „' + c.output + '“ ist leider falsch. Prüfe dein Programm mit „Schritt“.');
         else this.fail('Die Ausgabe stimmt nicht. Erwartet: „' + c.expected + '“ – erhalten: „' + c.output + '“.');
         return;
       }
@@ -965,7 +1002,8 @@
         case 'orbit': return { label: 'Orbit', text: Math.round(this.rocket.vx) + ' / ' + Math.round(this.vCirc(Math.max(this.rocket.h, this.win.h))) + ' m/s' };
         case 'poses': return { label: 'Posen', text: this.robot.poseIdx + ' / ' + this.robot.poses.length };
         case 'walk': return { label: 'Ziel', text: this.robot.reached ? 'erreicht' : 'offen' };
-        case 'output': return { label: 'Zeichen', text: this.cipher.output.length + ' / ' + this.cipher.expected.length };
+        case 'output': if (this.ledger) return { label: 'Ausgabe', text: this.cipher.output || '–' };
+          return { label: 'Zeichen', text: this.cipher.output.length + ' / ' + this.cipher.expected.length };
         default: return { label: 'Lieferungen', text: this.delivered + ' / ' + this.target };
       }
     }

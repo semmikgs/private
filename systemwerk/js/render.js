@@ -35,6 +35,10 @@
       wall: '#0a1016', wallEdge: 'rgba(52,211,153,0.35)', wallHatch: 'rgba(52,211,153,0.05)', glow: '#34d399', backdrop: 'rgba(52,211,153,0.07)', city: true
     }
   };
+  PAL.chain = {
+    bg: '#0b0310', floor: '#1a0820', floorLine: 'rgba(232,121,249,0.06)', floorDot: 'rgba(232,121,249,0.1)',
+    wall: '#12051a', wallEdge: 'rgba(232,121,249,0.4)', wallHatch: 'rgba(232,121,249,0.06)', glow: '#e879f9', backdrop: 'rgba(232,121,249,0.08)'
+  };
   PAL.net = {
     bg: '#03100f', floor: '#06201d', floorLine: 'rgba(45,212,191,0.06)', floorDot: 'rgba(45,212,191,0.1)',
     wall: '#041714', wallEdge: 'rgba(45,212,191,0.4)', wallHatch: 'rgba(45,212,191,0.06)', glow: '#2dd4bf', backdrop: 'rgba(45,212,191,0.08)'
@@ -135,6 +139,7 @@
       ctx.fillRect(0, 0, this.W, this.H);
       this.drawBackdrop();
       if (!w) return;
+      if (w.ledger) { this.drawLedgerScene(w, t); this.drawFailFlash(dt); return; }
       if (w.cipher) { this.drawCipher(w, t, dt); this.drawParticles(dt); return; }
       if (w.robot) { this.drawRobotScene(w, t); this.drawParticles(dt); this.drawFailFlash(dt); return; }
       if (w.rocket) { this.drawRocketScene(w, t); this.drawFailFlash(dt); return; }
@@ -578,6 +583,105 @@
     }
 
     /* ---------- Welt 4: Funkzentrale ---------- */
+    /* ---------- Welt 9: Blockchain ---------- */
+    drawLedgerScene(w, t) {
+      const ctx = this.ctx, lg = w.ledger, c = w.cipher, W = this.W, H = this.H;
+      const agent = w.agents[0];
+      const vars = agent && agent.ctx ? agent.ctx.vars : {};
+      const pad = 18, top = 84, vw = 160;
+      const cur = lg.cursor && w.tick - lg.cursor.tick <= 3 ? lg.cursor : null;
+      const areaW = W - pad * 3 - vw;
+      const mono = (sz, wt) => (wt || 500) + ' ' + sz + 'px "JetBrains Mono", monospace';
+      const label = (txt, x, y, col) => { ctx.font = '600 11px Orbitron, sans-serif'; ctx.fillStyle = col || '#e879f9'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(txt, x, y); };
+      const box = (x, y, bw, bh, hi, bad) => {
+        ctx.fillStyle = hi ? 'rgba(232,121,249,0.22)' : 'rgba(232,121,249,0.06)'; ctx.strokeStyle = bad ? '#f87171' : hi ? '#f5d0fe' : 'rgba(232,121,249,0.35)'; ctx.lineWidth = hi ? 2 : 1;
+        if (hi) { ctx.shadowColor = '#e879f9'; ctx.shadowBlur = 14; }
+        roundRect(ctx, x, y, bw, bh, 7); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+      };
+      const outTop = H - 122;
+      const avail = outTop - top - 20;
+      if (lg.tx) {
+        label('KASSENBUCH', pad, top - 8);
+        const rh = Math.min(30, avail / lg.tx.length);
+        lg.tx.forEach((tr, i) => {
+          const y = top + i * rh, hi = cur && cur.src === 'tx' && cur.i === i + 1;
+          box(pad, y, areaW, rh - 4, hi);
+          ctx.textBaseline = 'middle'; ctx.font = mono(Math.min(14, rh * 0.5)); const my = y + (rh - 4) / 2;
+          ctx.fillStyle = '#a78bfa'; ctx.textAlign = 'left'; ctx.fillText('Nr. ' + (i + 1), pad + 10, my);
+          ctx.fillStyle = '#f5f3ff'; ctx.fillText(tr.from + '  →  ' + tr.to, pad + 80, my);
+          ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'right'; ctx.fillText(tr.amount + ' ₵', pad + areaW - 12, my);
+        });
+      }
+      if (lg.blocks) {
+        label('BLOCKCHAIN', pad, top - 8);
+        const n = lg.blocks.length, perRow = Math.min(n, Math.max(1, Math.floor((areaW + 16) / 150)));
+        const bw = Math.min(170, (areaW - (perRow - 1) * 18) / perRow), bh = Math.min(118, avail / Math.ceil(n / perRow) - 14);
+        const pos = i => ({ x: pad + (i % perRow) * (bw + 18), y: top + Math.floor(i / perRow) * (bh + 14) });
+        lg.blocks.forEach((b, i) => {
+          const p = pos(i), hi = cur && cur.src === 'block' && cur.i === i + 1;
+          if (i > 0) { const q = pos(i - 1); ctx.strokeStyle = 'rgba(232,121,249,0.6)'; ctx.lineWidth = 2; ctx.beginPath();
+            if (q.y === p.y) { ctx.moveTo(q.x + bw, p.y + bh / 2); ctx.lineTo(p.x, p.y + bh / 2); } else { ctx.moveTo(q.x + bw / 2, q.y + bh); ctx.lineTo(p.x + bw / 2, p.y); }
+            ctx.stroke(); }
+          box(p.x, p.y, bw, bh, hi);
+          const fs = Math.max(9, Math.min(12, bh / 9));
+          ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
+          ctx.font = '700 ' + (fs + 1) + 'px Orbitron, sans-serif'; ctx.fillStyle = '#f0abfc'; ctx.fillText('BLOCK ' + (i + 1), p.x + 8, p.y + fs + 6);
+          ctx.font = mono(fs, 600); ctx.fillStyle = '#f5f3ff';
+          let dt = String(b.data); while (ctx.measureText(dt).width > bw - 16 && dt.length > 3) dt = dt.slice(0, -2) + '…';
+          ctx.fillText(dt, p.x + 8, p.y + 2 * fs + 12);
+          const rows = [['Vorg.', b.prev], ['Nonce', b.nonce], ['Hash', b.hash]].filter(r => r[1] !== '' && r[1] != null);
+          rows.forEach(([k, val], j) => {
+            const y = p.y + 2 * fs + 14 + (j + 1) * (fs + 7);
+            ctx.font = mono(fs - 1); ctx.fillStyle = '#a78bfa'; ctx.textAlign = 'left'; ctx.fillText(k, p.x + 8, y);
+            ctx.font = mono(fs, 600); ctx.fillStyle = k === 'Hash' ? '#fbbf24' : '#f5f3ff'; ctx.textAlign = 'right';
+            let txt = String(val); while (ctx.measureText(txt).width > bw - 60 && txt.length > 3) txt = txt.slice(0, -2) + '…';
+            ctx.fillText(txt, p.x + bw - 8, y);
+          });
+        });
+      }
+      if (lg.chains) {
+        label('KETTEN DER KNOTEN', pad, top - 8);
+        const rh = Math.min(40, avail / lg.chains.length), maxLen = Math.max(...lg.chains.map(ch => ch.len));
+        lg.chains.forEach((ch, i) => {
+          const y = top + i * rh, hi = cur && cur.src === 'chain' && cur.i === i + 1;
+          ctx.font = mono(13); ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = hi ? '#fbbf24' : '#a78bfa';
+          ctx.fillText('Nr. ' + (i + 1), pad, y + rh / 2 - 2);
+          const cw = Math.min(30, (areaW - 140) / maxLen);
+          for (let k = 0; k < ch.len; k++) {
+            ctx.fillStyle = ch.valid ? (hi ? 'rgba(232,121,249,0.6)' : 'rgba(232,121,249,0.3)') : 'rgba(248,113,113,0.3)';
+            ctx.strokeStyle = ch.valid ? '#e879f9' : '#f87171'; roundRect(ctx, pad + 60 + k * cw, y + 4, cw - 5, rh - 14, 3); ctx.fill(); ctx.stroke();
+          }
+          ctx.fillStyle = ch.valid ? '#6ee7b7' : '#fca5a5'; ctx.textAlign = 'left';
+          ctx.fillText(ch.valid ? '✓ gültig' : '✗ ungültig', pad + 70 + maxLen * cw, y + rh / 2 - 2);
+        });
+      }
+      if (lg.lastHash) {
+        const lh = lg.lastHash;
+        ctx.font = mono(15, 600); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#a78bfa'; ctx.fillText('Hash(„' + lh.text + '“) =', pad, outTop - 34);
+        ctx.fillStyle = lh.h < 100 ? '#6ee7b7' : '#fbbf24'; ctx.fillText(String(lh.h), pad + ctx.measureText('Hash(„' + lh.text + '“) = ').width, outTop - 34);
+      }
+      // Ausgabe
+      label('AUSGABE', pad, outTop - 8, '#34d399');
+      box(pad, outTop, areaW, 44, false);
+      ctx.font = mono(22, 700); ctx.fillStyle = '#6ee7b7'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(c.output || (w.status === 'ready' ? '' : '…'), pad + 14, outTop + 23);
+      // Variablen
+      const names = Object.keys(vars).filter(n => !n.startsWith('__'));
+      const vx = W - vw - pad, vy = top;
+      ctx.fillStyle = 'rgba(18,5,26,0.85)'; ctx.strokeStyle = 'rgba(232,121,249,0.4)'; ctx.lineWidth = 1;
+      roundRect(ctx, vx, vy, vw, 26 + Math.max(1, names.length) * 22, 8); ctx.fill(); ctx.stroke();
+      ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = '#f0abfc'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      ctx.fillText('VARIABLEN', vx + 10, vy + 16);
+      names.forEach((nm, i) => {
+        const yy = vy + 38 + i * 22;
+        ctx.font = '600 13px "Exo 2", sans-serif'; ctx.fillStyle = '#e2e8f0'; ctx.textAlign = 'left'; ctx.fillText(nm, vx + 10, yy);
+        const val = vars[nm];
+        ctx.font = '500 14px "JetBrains Mono", monospace'; ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'right';
+        ctx.fillText(typeof val === 'string' ? '„' + val + '“' : typeof val === 'boolean' ? (val ? 'wahr' : 'falsch') : String(Math.round(val * 100) / 100), vx + vw - 10, yy);
+      });
+    }
+
     drawCipher(w, t) {
       const ctx = this.ctx, c = w.cipher, W = this.W, H = this.H;
       const agent = w.agents[0];
