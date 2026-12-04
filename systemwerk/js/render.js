@@ -43,6 +43,10 @@
     bg: '#06040a', floor: '#0e1412', floorLine: 'rgba(244,114,182,0.05)', floorDot: 'rgba(244,114,182,0.08)',
     wall: '#0b0910', wallEdge: 'rgba(244,114,182,0.4)', wallHatch: 'rgba(244,114,182,0.05)', glow: '#f472b6', backdrop: 'rgba(244,114,182,0.07)'
   };
+  PAL.robot = {
+    bg: '#0a0703', floor: '#15100a', floorLine: 'rgba(251,191,36,0.05)', floorDot: 'rgba(251,191,36,0.08)',
+    wall: '#0f0b06', wallEdge: 'rgba(251,191,36,0.4)', wallHatch: 'rgba(251,191,36,0.05)', glow: '#fbbf24', backdrop: 'rgba(251,191,36,0.07)'
+  };
   const ROUTE_COL = { A: '#22d3ee', B: '#fbbf24' };
   const ROADS = { road: 1, cross: 1, light: 1, junction: 1, goal: 1, parking: 1, parked: 1 };
   // deterministische Pseudo-Zufallszahl je Feld (für Gestein, Krater …)
@@ -124,6 +128,7 @@
       this.drawBackdrop();
       if (!w) return;
       if (w.cipher) { this.drawCipher(w, t, dt); this.drawParticles(dt); return; }
+      if (w.robot) { this.drawRobotScene(w, t); this.drawParticles(dt); this.drawFailFlash(dt); return; }
       const s = this.cell;
 
       // Kacheln
@@ -196,6 +201,180 @@
           ctx.fillRect(0, 0, this.W, this.H);
         }
       }
+    }
+
+    drawFailFlash(dt) {
+      if (!this.flash) return;
+      this.flash.t += dt;
+      if (this.flash.t < 0.5) { this.ctx.fillStyle = 'rgba(248,113,113,' + (0.18 * (1 - this.flash.t * 2)) + ')'; this.ctx.fillRect(0, 0, this.W, this.H); }
+    }
+
+    /* ---------- Welt 6: Roboter (Seitenansicht) ---------- */
+    drawRobotScene(w, t) {
+      const ctx = this.ctx, r = w.robot, a = w.agents.find(x => x.kind === 'robot');
+      const n = r.ground.length, W = this.W, H = this.H;
+      const cw = Math.min(80, (W - 40) / n), unit = cw * 0.45;
+      const x0 = (W - cw * n) / 2, base = H - 70;
+      const gx = x => x0 + (x + 0.5) * cw;
+      const gy = h => base - h * unit;
+      const heightAt = x => { const i = Math.max(0, Math.min(n - 1, Math.floor(x + 0.5))); return r.ground[i] || 0; };
+      // Boden
+      ctx.save();
+      for (let i = 0; i < n; i++) {
+        const h = r.ground[i] || 0, px = x0 + i * cw;
+        ctx.fillStyle = '#1c140b'; ctx.fillRect(px, gy(h), cw, H - gy(h));
+        ctx.strokeStyle = 'rgba(251,191,36,0.55)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(px, gy(h)); ctx.lineTo(px + cw, gy(h)); ctx.stroke();
+        const hp = i > 0 ? (r.ground[i - 1] || 0) : h;
+        if (hp !== h) { ctx.beginPath(); ctx.moveTo(px, gy(hp)); ctx.lineTo(px, gy(h)); ctx.stroke(); }
+        ctx.fillStyle = 'rgba(251,191,36,0.25)'; ctx.font = '500 10px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        ctx.fillText(String(i), px + cw / 2, gy(h) + 6);
+      }
+      // Hindernisse
+      for (const k in r.obstacles) {
+        const i = +k, oh = r.obstacles[k], px = x0 + i * cw + cw * 0.18, top = gy((r.ground[i] || 0) + oh);
+        ctx.fillStyle = '#7c2d12'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.5;
+        ctx.fillRect(px, top, cw * 0.64, oh * unit); ctx.strokeRect(px, top, cw * 0.64, oh * unit);
+        ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px + cw * 0.64, top + oh * unit); ctx.moveTo(px + cw * 0.64, top); ctx.lineTo(px, top + oh * unit); ctx.stroke();
+      }
+      const lvlY = (i, lvl) => gy(r.ground[i] || 0) - (lvl === 'unten' ? 0.3 : lvl === 'mitte' ? 2.2 : 3.6) * unit;
+      // Regale
+      for (const sh of r.shelves) {
+        const px = gx(sh.x), y = lvlY(sh.x, sh.level);
+        ctx.strokeStyle = '#a16207'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(px - cw * 0.45, y + 4); ctx.lineTo(px + cw * 0.45, y + 4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(px + cw * 0.45, y + 4); ctx.lineTo(px + cw * 0.45, gy(r.ground[sh.x] || 0)); ctx.stroke();
+        for (let k = 0; k < sh.filled; k++) this.drawCrate(px - cw * 0.2 + k * cw * 0.25, y - cw * 0.12, cw * 0.28);
+        ctx.fillStyle = '#fbbf24'; ctx.font = '600 10px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+        ctx.fillText('REGAL', px, y - cw * 0.3);
+      }
+      // Kisten (auf Tisch oder Boden)
+      for (const b of r.boxes) {
+        if (b.taken) continue;
+        const px = gx(b.x), y = lvlY(b.x, b.level);
+        if (b.level !== 'unten') {
+          ctx.strokeStyle = '#78716c'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(px - cw * 0.35, y + 4); ctx.lineTo(px + cw * 0.35, y + 4); ctx.moveTo(px - cw * 0.3, y + 4); ctx.lineTo(px - cw * 0.3, gy(r.ground[b.x] || 0)); ctx.moveTo(px + cw * 0.3, y + 4); ctx.lineTo(px + cw * 0.3, gy(r.ground[b.x] || 0)); ctx.stroke();
+        }
+        this.drawCrate(px, y - cw * 0.14, cw * 0.3);
+      }
+      // Ziel
+      if (r.goal != null) {
+        const px = gx(r.goal), y = gy(r.ground[r.goal] || 0);
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y - unit * 4.5); ctx.stroke();
+        const wv = Math.sin(this.time * 4) * 3;
+        ctx.fillStyle = '#34d399'; ctx.beginPath(); ctx.moveTo(px, y - unit * 4.5); ctx.lineTo(px + cw * 0.6, y - unit * 4.1 + wv); ctx.lineTo(px, y - unit * 3.6); ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+      if (a && a.feet) this.drawRobot(a, t, { gx, gy, heightAt, cw, unit });
+      if (r.poses) this.drawPoses(r);
+      if (r.gusts.length && a) this.drawTiltGauge(a, w);
+    }
+
+    drawCrate(cx, cy, sz) {
+      const ctx = this.ctx;
+      ctx.fillStyle = '#a16207'; ctx.strokeStyle = '#fde68a'; ctx.lineWidth = 1.5;
+      ctx.fillRect(cx - sz / 2, cy - sz / 2, sz, sz); ctx.strokeRect(cx - sz / 2, cy - sz / 2, sz, sz);
+      ctx.beginPath(); ctx.moveTo(cx - sz / 2, cy); ctx.lineTo(cx + sz / 2, cy); ctx.stroke();
+    }
+
+    drawRobot(a, t, g) {
+      const ctx = this.ctx, { gx, gy, heightAt, cw, unit } = g;
+      const an = a.anim, p = an ? Math.max(0, Math.min(1, (t - an.start) / an.dur)) : 1;
+      const foot = side => {
+        let x = a.feet[side], lift = 0;
+        if (an && an.leg === side && p < 1) { x = an.from + (an.to - an.from) * p; lift = Math.sin(p * Math.PI) * (an.h + 0.6) * unit; }
+        else if (a.pendingLeg && a.pendingLeg.side === side) x = a.pendingLeg.to;
+        return { x: gx(x), y: gy(heightAt(x)) - lift, gx: x };
+      };
+      const L = foot('L'), R = foot('R');
+      const legLen = unit * 2.4, torso = unit * 2.4;
+      const hipX = (L.x + R.x) / 2, hipY = Math.min(gy(heightAt(L.gx)), gy(heightAt(R.gx))) - legLen;
+      const joint = j => (an && an.joint === j && p < 1) ? an.jFrom + (an.jTo - an.jFrom) * p : a.joints[j];
+      const sh = joint('schulter'), el = joint('ellbogen');
+      ctx.save();
+      // Beine
+      const drawLeg = (f, col) => {
+        const kx = (hipX + f.x) / 2 + cw * 0.12, ky = (hipY + f.y) / 2;
+        ctx.strokeStyle = col; ctx.lineWidth = Math.max(4, cw * 0.1); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(hipX, hipY); ctx.lineTo(kx, ky); ctx.lineTo(f.x, f.y - 3); ctx.stroke();
+        ctx.fillStyle = col; ctx.fillRect(f.x - cw * 0.12, f.y - 6, cw * 0.3, 6);
+        ctx.fillStyle = '#fbbf24'; ctx.beginPath(); ctx.arc(kx, ky, 3, 0, Math.PI * 2); ctx.fill();
+      };
+      drawLeg(R, '#78716c'); drawLeg(L, '#d6d3d1');
+      // Oberkörper mit Neigung
+      ctx.translate(hipX, hipY);
+      ctx.rotate((a.tilt || 0) * Math.PI / 180);
+      ctx.fillStyle = '#e7e5e4'; ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2;
+      ctx.shadowColor = '#fbbf24'; ctx.shadowBlur = 10;
+      roundRect(ctx, -cw * 0.2, -torso, cw * 0.4, torso, 6); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-cw * 0.12, -torso * 0.75, cw * 0.24, torso * 0.3);
+      ctx.fillStyle = '#34d399'; ctx.fillRect(-cw * 0.08, -torso * 0.68, cw * 0.16 * (0.5 + 0.5 * Math.sin(this.time * 3)), 3);
+      // Kopf
+      ctx.fillStyle = '#e7e5e4'; roundRect(ctx, -cw * 0.17, -torso - cw * 0.36, cw * 0.34, cw * 0.3, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#0f172a'; ctx.fillRect(-cw * 0.02, -torso - cw * 0.28, cw * 0.18, cw * 0.1);
+      ctx.fillStyle = '#22d3ee'; ctx.fillRect(cw * 0.06, -torso - cw * 0.26, cw * 0.06, cw * 0.06);
+      // Arm: Schulter 0° = unten, 90° = vorne, 180° = oben
+      const upper = unit * 1.3, fore = unit * 1.2;
+      const a1 = (sh - 90) * Math.PI / 180;  // 0 rad = vorne (+x)
+      const sx = 0, sy = -torso * 0.9;
+      const ex = sx + Math.cos(-a1) * upper * Math.cos(0) , ey = sy - Math.sin(a1) * upper;
+      const ex2 = sx + Math.cos(a1) * upper;
+      const a2 = a1 + el * Math.PI / 180;
+      const hx = ex2 + Math.cos(a2) * fore, hy = ey - Math.sin(a2) * fore;
+      void ex;
+      ctx.strokeStyle = '#d6d3d1'; ctx.lineWidth = Math.max(4, cw * 0.09); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex2, ey); ctx.lineTo(hx, hy); ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.arc(sx, sy, 4, 0, Math.PI * 2); ctx.arc(ex2, ey, 3, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx, hy, 4, 0, Math.PI * 2); ctx.fill();
+      if (a.carry) this.drawCrate(hx + cw * 0.1, hy, cw * 0.3);
+      // Winkelanzeige
+      ctx.rotate(-(a.tilt || 0) * Math.PI / 180);
+      ctx.font = '500 11px "JetBrains Mono", monospace'; ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('S ' + Math.round(sh) + '°  E ' + Math.round(el) + '°', -cw * 0.6, -torso - cw * 0.6);
+      if (a.action && !a.done && this.world.status !== 'ready') {
+        const lab = SW.commandLabel(a.action, a);
+        if (lab) { ctx.fillStyle = '#e2e8f0'; ctx.font = '600 12px "Exo 2", sans-serif'; ctx.fillText('▶ ' + lab, -cw * 0.6, -torso - cw * 0.6 - 16); }
+      }
+      ctx.restore();
+    }
+
+    drawPoses(r) {
+      const ctx = this.ctx, list = r.poses, x0 = this.W - 210, y0 = 10, rowH = 18;
+      const show = list.slice(0, 12);
+      ctx.save();
+      ctx.fillStyle = 'rgba(15,10,4,0.88)'; ctx.strokeStyle = 'rgba(251,191,36,0.45)'; ctx.lineWidth = 1;
+      roundRect(ctx, x0, y0, 200, 26 + show.length * rowH, 8); ctx.fill(); ctx.stroke();
+      ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText('POSEN', x0 + 10, y0 + 13);
+      show.forEach((p, i) => {
+        const done = i < r.poseIdx, cur = i === r.poseIdx;
+        ctx.font = '500 12px "JetBrains Mono", monospace';
+        ctx.fillStyle = done ? '#34d399' : cur ? '#fde68a' : '#78716c';
+        const txt = Object.keys(p).map(k => (k === 'schulter' ? 'Schulter ' : 'Ellbogen ') + p[k] + '°').join(' · ');
+        ctx.fillText((done ? '✓ ' : cur ? '▶ ' : '  ') + txt, x0 + 10, y0 + 30 + i * rowH);
+      });
+      ctx.restore();
+    }
+
+    drawTiltGauge(a, w) {
+      const ctx = this.ctx, cx = this.W - 80, cy = 80, R = 55, tl = a.tilt || 0;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(251,191,36,0.3)'; ctx.lineWidth = 8;
+      ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+      ctx.strokeStyle = 'rgba(248,113,113,0.7)';
+      ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI * 1.1, Math.PI * 1.18); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R, Math.PI * 1.82, Math.PI * 1.9); ctx.stroke();
+      const ang = -Math.PI / 2 + Math.max(-1, Math.min(1, tl / 25)) * Math.PI * 0.4;
+      ctx.strokeStyle = Math.abs(tl) > 15 ? '#f87171' : '#fde68a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R); ctx.stroke();
+      ctx.font = '600 10px Orbitron, sans-serif'; ctx.fillStyle = '#fbbf24'; ctx.textAlign = 'center';
+      ctx.fillText('NEIGUNG ' + tl.toFixed(1) + '°', cx, cy + 18);
+      const gust = w.robot.gusts.some(([f, to]) => w.tick >= f && w.tick < to);
+      if (gust) { ctx.fillStyle = '#fb923c'; ctx.fillText('💨 BÖE', cx, cy + 34); }
+      ctx.restore();
     }
 
     drawParticles(dt) {
@@ -1294,6 +1473,9 @@
       case 'panels': return n.state === 'in' ? 'Panels einfahren' : 'Panels ausfahren';
       case 'elec': return 'Elektrolyse ' + (n.on ? 'an' : 'aus');
       case 'tick': return 'prüft …';
+      case 'joint': return (n.joint === 'schulter' ? 'Schulter ' : 'Ellbogen ') + n.angle + '°';
+      case 'leg': return 'Bein ' + (n.side === 'L' ? 'links' : 'rechts') + (n.h ? ' ↑' + n.h : '');
+      case 'lean': return 'neigt';
       case 'fly': return { home: '→ Basis', random: 'sucht …', trail: 'folgt Spur', fire: '→ Feuer', lake: '→ See' }[n.mode] || 'fliegt';
       case 'mark': return 'Spur';
       case 'route': return 'Route ' + n.route;

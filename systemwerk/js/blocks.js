@@ -16,6 +16,9 @@
     station: '#0369a1',  // Station
     text: '#a21caf',     // Text & Nachricht
     out: '#7e22ce',      // Ausgabe
+    robot: '#b45309',    // Roboter
+    func: '#be185d',     // eigene Blöcke
+    event: '#ca8a04',    // Ereignisse
     start: '#1e293b'
   };
   SW.BLOCK_COLORS = COL;
@@ -55,6 +58,38 @@
     }, stmt),
     Object.assign({ type: 'sw_extinguish', message0: '🧯  lösche', colour: COL.rover, tooltip: 'Löscht das Feuer unter der Drohne (braucht 1 Wasser).' }, stmt),
     Object.assign({ type: 'sw_refill', message0: '💧  tanke Wasser', colour: COL.rover, tooltip: 'Füllt am See den Wassertank.' }, stmt),
+    /* Roboter (Welt 6) */
+    Object.assign({
+      type: 'sw_joint', message0: '🦾  setze %1 auf %2 °',
+      args0: [{ type: 'field_dropdown', name: 'JOINT', options: [['Schulter', 'schulter'], ['Ellbogen', 'ellbogen']] }, { type: 'input_value', name: 'ANGLE', check: 'Number' }],
+      inputsInline: true, colour: COL.robot, tooltip: 'Bewegt ein Gelenk auf einen Winkel. Schulter: 0° unten, 90° vorne, 180° oben. Ellbogen: 0° gestreckt.'
+    }, stmt),
+    Object.assign({
+      type: 'sw_leg', message0: '🦿  Bein %1 vor · Fuß heben %2',
+      args0: [{ type: 'field_dropdown', name: 'SIDE', options: [['links', 'L'], ['rechts', 'R']] }, { type: 'input_value', name: 'H', check: 'Number' }],
+      inputsInline: true, colour: COL.robot, tooltip: 'Setzt ein Bein ein Feld nach vorne. Fuß heben 0–3: so hoch kann der Fuß über Stufen und Hindernisse.'
+    }, stmt),
+    Object.assign({
+      type: 'sw_lean', message0: '↔  neige Oberkörper um %1 °', args0: [{ type: 'input_value', name: 'W', check: 'Number' }],
+      inputsInline: true, colour: COL.robot, tooltip: 'Gegensteuern: verringert die Neigung um diesen Wert.'
+    }, stmt),
+    {
+      type: 'sw_def', message0: '🧩  definiere %1', args0: [{ type: 'field_input', name: 'NAME', text: 'Schritt' }],
+      message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
+      colour: COL.func, tooltip: 'Ein eigener Block: Gib ihm einen Namen und lege Befehle hinein. Aufrufen mit „führe … aus“.'
+    },
+    { type: 'sw_param', message0: 'Wert', output: null, colour: COL.func, tooltip: 'Der Wert, der beim Aufruf übergeben wurde.' },
+    {
+      type: 'sw_event', message0: '⚡  wenn %1', args0: [{ type: 'field_dropdown', name: 'COND', options: [['Hindernis vorne', 'obstacle_ahead'], ['Stufe vorne', 'step_ahead']] }],
+      message1: '%1', args1: [{ type: 'input_statement', name: 'DO' }],
+      colour: COL.event, tooltip: 'Wird automatisch ausgeführt, sobald die Bedingung eintritt – zwischen den Befehlen des Hauptprogramms.'
+    },
+    { type: 'sw_s_obst', message0: '🚧 Hindernis vorne?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn vor dem vorderen Fuß ein Hindernis steht.' },
+    { type: 'sw_s_step', message0: 'Stufe vorne?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn es vorne eine Stufe hinaufgeht.' },
+    { type: 'sw_s_rise', message0: '📏 Höhe vorne', output: 'Number', colour: COL.logic, tooltip: 'So hoch muss der Fuß für den nächsten Schritt gehoben werden.' },
+    { type: 'sw_s_rgoal', message0: 'am Ziel?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn beide Füße an der Zielflagge sind.' },
+    { type: 'sw_s_tilt', message0: '📐 Neigung', output: 'Number', colour: COL.logic, tooltip: 'Wie schief der Roboter steht (Grad).' },
+    { type: 'sw_s_box', message0: '📦 Kiste hier?', output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn vor dem Roboter eine Kiste steht.' },
     /* Station */
     Object.assign({
       type: 'sw_panels', message0: '☀  Solarpanels %1',
@@ -230,13 +265,15 @@
   const DEVICE = {
     sw_forward: ['drone', 'rover', 'car'],
     sw_turn: ['drone', 'arm', 'rover', 'car'],
-    sw_grab: ['drone', 'arm', 'rover', 'car'],
-    sw_drop: ['drone', 'arm', 'rover', 'car'],
+    sw_grab: ['drone', 'arm', 'rover', 'car', 'robot'],
+    sw_drop: ['drone', 'arm', 'rover', 'car', 'robot'],
     sw_s_road: ['car'], sw_s_goal: ['car', 'rover'], sw_s_light: ['car'], sw_s_ped: ['car'], sw_s_dist: ['car'],
-    sw_s_right: ['car'], sw_s_spot: ['car'], sw_s_place: ['car'], sw_s_loaded: ['car', 'rover', 'drone'],
+    sw_s_right: ['car'], sw_s_spot: ['car'], sw_s_place: ['car'], sw_s_loaded: ['car', 'rover', 'drone', 'robot'],
     sw_wait_item: ['drone', 'arm'],
     sw_mine: ['rover'], sw_charge: ['rover', 'drone'],
     sw_fly: ['drone'], sw_mark: ['drone'], sw_route: ['drone'], sw_extinguish: ['drone'], sw_refill: ['drone'],
+    sw_joint: ['robot'], sw_leg: ['robot'], sw_lean: ['robot'],
+    sw_s_obst: ['robot'], sw_s_step: ['robot'], sw_s_rise: ['robot'], sw_s_rgoal: ['robot'], sw_s_tilt: ['robot'], sw_s_box: ['robot'],
     sw_s_drone: ['drone'], sw_s_path: ['drone'], sw_s_here: ['drone'], sw_s_trail: ['drone'], sw_s_lasttime: ['drone'], sw_s_water: ['drone'],
     sw_panels: ['station'], sw_elec: ['station'],
     sw_m_wait: ['machine'], sw_process: ['machine'], sw_eject: ['machine'],
@@ -252,6 +289,9 @@
   const GROUPS = [
     ['Bewegung', ['sw_forward', 'sw_turn']],
     ['Greifen', ['sw_grab', 'sw_drop']],
+    ['Roboter', ['sw_joint', 'sw_leg', 'sw_lean']],
+    ['Eigene Blöcke', ['sw_def', 'sw_call', 'sw_param']],
+    ['Ereignisse', ['sw_event']],
     ['Schwarm', ['sw_fly', 'sw_mark', 'sw_route', 'sw_extinguish', 'sw_refill']],
     ['Werkzeuge', ['sw_mine', 'sw_charge']],
     ['Station', ['sw_panels', 'sw_elec']],
@@ -260,7 +300,7 @@
     ['Warten', ['sw_wait_item', 'sw_wait']],
     ['Steuerung', ['sw_foreach', 'sw_for', 'sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
     ['Text', ['sw_letter', 'sw_text', 'sw_shift', 'sw_pos', 'sw_isletter', 'sw_charat', 'sw_len', 'sw_outcontains']],
-    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_drone', 'sw_s_path', 'sw_s_here', 'sw_s_trail', 'sw_s_lasttime', 'sw_s_water', 'sw_s_fires', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
+    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_obst', 'sw_s_step', 'sw_s_rise', 'sw_s_rgoal', 'sw_s_tilt', 'sw_s_box', 'sw_s_drone', 'sw_s_path', 'sw_s_here', 'sw_s_trail', 'sw_s_lasttime', 'sw_s_water', 'sw_s_fires', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
     ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num', 'sw_arith', 'sw_random']]
   ];
 
@@ -269,6 +309,50 @@
     if (ready) return;
     ready = true;
     B.defineBlocksWithJsonArray(defs);
+    // Auswahl, die jeden Namen akzeptiert (eigene Blöcke können später angelegt werden)
+    class FieldFuncDropdown extends B.FieldDropdown {
+      doClassValidation_(v) { return v; }
+      doValueUpdate_(v) {
+        // zwischengespeicherte Auswahl verwerfen, damit der neue Name sofort angezeigt wird
+        this.generatedOptions = null; this.generatedOptions_ = null;
+        this.value_ = v;
+        super.doValueUpdate_(v);
+      }
+    }
+    B.Blocks.sw_call = {
+      init() {
+        const field = new FieldFuncDropdown(function () {
+          const src = this.getSourceBlock && this.getSourceBlock();
+          const ws = src && src.workspace;
+          const names = ws ? ws.getTopBlocks(false).filter(b => b.type === 'sw_def').map(b => b.getFieldValue('NAME')) : [];
+          const cur = this.getValue && this.getValue();
+          if (cur && !names.includes(cur)) names.push(cur);
+          if (!names.length) names.push('Schritt');
+          return names.map(n => [n, n]);
+        });
+        this.appendDummyInput().appendField('🧩  führe').appendField(field, 'NAME').appendField('aus');
+        this.appendValueInput('ARG').appendField('mit');
+        this.setInputsInline(true);
+        this.setPreviousStatement(true); this.setNextStatement(true);
+        this.setColour(COL.func);
+        this.setTooltip('Ruft deinen eigenen Block auf. „mit“ übergibt optional einen Wert.');
+      }
+    };
+    // Umbenennen eines eigenen Blocks benennt auch alle Aufrufe um
+    B.Blocks.sw_def.init = (function (orig) {
+      return function () {
+        orig.call(this);
+        const block = this;
+        this.getField('NAME').setValidator(function (nv) {
+          const old = this.getValue();
+          const name = String(nv || '').trim() || 'Block';
+          if (old && old !== name && block.workspace && !block.isInFlyout) {
+            for (const c of block.workspace.getAllBlocks(false)) if (c.type === 'sw_call' && c.getFieldValue('NAME') === old) c.setFieldValue(name, 'NAME');
+          }
+          return name;
+        });
+      };
+    })(B.Blocks.sw_def.init);
     B.Blocks.sw_start.init = (function (orig) {
       return function () { orig.call(this); this.setDeletable(false); };
     })(B.Blocks.sw_start.init);
@@ -313,6 +397,9 @@
       case 'sw_isletter': return { kind: 'block', type: t, inputs: { A: { block: { type: 'sw_letter' } } } };
       case 'sw_charat': return { kind: 'block', type: t, inputs: { N: numShadow(1) } };
       case 'sw_arith': return { kind: 'block', type: t, inputs: { B: numShadow(1) } };
+      case 'sw_joint': return { kind: 'block', type: t, inputs: { ANGLE: numShadow(90) } };
+      case 'sw_leg': return { kind: 'block', type: t, inputs: { H: numShadow(0) } };
+      case 'sw_lean': return { kind: 'block', type: t, inputs: { W: numShadow(3) } };
       case 'sw_random': return { kind: 'block', type: t, inputs: { A: numShadow(1), B: numShadow(5) } };
       case 'sw_outcontains': return { kind: 'block', type: t, inputs: { A: { shadow: { type: 'sw_text', fields: { TEXT: 'MARS' } } } } };
       case 'sw_for': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { FROM: numShadow(1), TO: numShadow(25) } };
@@ -365,6 +452,13 @@
       case 'sw_s_place': return { type: 'sensor', s: 'at_place', arg: b.getFieldValue('PLACE') };
       case 'sw_s_loaded': return { type: 'sensor', s: 'carrying' };
       case 'sw_letter': return { type: 'curletter' };
+      case 'sw_param': return { type: 'param' };
+      case 'sw_s_obst': return { type: 'sensor', s: 'obstacle_ahead' };
+      case 'sw_s_step': return { type: 'sensor', s: 'step_ahead' };
+      case 'sw_s_rise': return { type: 'sensor', s: 'rise_ahead' };
+      case 'sw_s_rgoal': return { type: 'sensor', s: 'robot_goal' };
+      case 'sw_s_tilt': return { type: 'sensor', s: 'tilt' };
+      case 'sw_s_box': return { type: 'sensor', s: 'box_here' };
       case 'sw_s_drone': return { type: 'sensor', s: 'drone_ahead' };
       case 'sw_s_path': return { type: 'sensor', s: 'path_ahead' };
       case 'sw_s_here': return { type: 'sensor', s: 'here', arg: b.getFieldValue('PLACE') };
@@ -417,6 +511,16 @@
       case 'sw_until': return { type: 'until', cond: cond(), body: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if_else': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), else: chain(b.getInputTargetBlock('ELSE')), id };
+      case 'sw_joint': return { type: 'joint', joint: b.getFieldValue('JOINT'), args: { angle: exprFrom(b.getInputTargetBlock('ANGLE')) }, id };
+      case 'sw_leg': {
+        const h = exprFrom(b.getInputTargetBlock('H'));
+        return { type: 'leg', side: b.getFieldValue('SIDE'), args: { h: h || { type: 'num', v: 0 } }, id };
+      }
+      case 'sw_lean': return { type: 'lean', args: { w: exprFrom(b.getInputTargetBlock('W')) }, id };
+      case 'sw_call': {
+        const argBlock = b.getInputTargetBlock('ARG');
+        return { type: 'call', name: b.getFieldValue('NAME'), arg: argBlock ? exprFrom(argBlock) : undefined, id };
+      }
       case 'sw_fly': return { type: 'fly', mode: b.getFieldValue('MODE'), id };
       case 'sw_mark': return { type: 'mark', id };
       case 'sw_route': return { type: 'route', route: b.getFieldValue('ROUTE'), id };
@@ -445,8 +549,18 @@
     return out;
   }
   SW.programFromWorkspace = function (ws) {
-    const start = ws.getTopBlocks(false).find(b => b.type === 'sw_start');
-    return start ? chain(start.getNextBlock()) : [];
+    const tops = ws.getTopBlocks(false);
+    const start = tops.find(b => b.type === 'sw_start');
+    const prog = start ? chain(start.getNextBlock()) : [];
+    // eigene Blöcke und Ereignisse liegen als eigene Stapel auf der Fläche
+    const defs = {}, events = [];
+    for (const b of tops) {
+      if (b.isEnabled && !b.isEnabled()) continue;
+      if (b.type === 'sw_def') defs[b.getFieldValue('NAME')] = { body: chain(b.getInputTargetBlock('DO')), id: b.id };
+      if (b.type === 'sw_event') events.push({ cond: b.getFieldValue('COND'), body: chain(b.getInputTargetBlock('DO')), id: b.id });
+    }
+    prog.defs = defs; prog.events = events;
+    return prog;
   };
   // Programm-JSON (Blockly-Serialisierung) → Programm, ohne sichtbaren Workspace
   SW.programFromState = function (state) {

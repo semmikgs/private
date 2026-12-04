@@ -86,6 +86,9 @@
       }
       /* Text (Welt 4) */
       case 'text': return String(e.v == null ? '' : e.v);
+      case 'param':
+        if (ctx.param === undefined) throw new SWError('„Wert“ gibt es nur innerhalb eines eigenen Blocks, dem beim Aufruf ein Wert übergeben wird.', ctx.agentId, id);
+        return ctx.param;
       case 'curletter':
         if (ctx.vars.__letter == null) throw new SWError('„Buchstabe“ gibt es nur innerhalb von „für jeden Buchstaben der Nachricht“.', ctx.agentId, id);
         return ctx.vars.__letter;
@@ -126,6 +129,22 @@
   }
   // Schleifendurchlauf ohne Aktion → einen Takt warten, damit sich die Welt verändern kann
   const TICK = id => ({ type: 'tick', id, internal: true });
+
+  // Ereignisse prüfen – nur im Hauptprogramm auf oberster Ebene (nicht mitten in einem eigenen Block),
+  // damit ein Ablauf wie „Schritt“ nie unterbrochen wird
+  function* checkEvents(ctx) {
+    if (!ctx.events || !ctx.events.length || ctx.inEvent || (ctx.depth || 0) > 0) return;
+    for (const ev of ctx.events) {
+      // solange die Bedingung wahr bleibt, wird das Ereignis erneut ausgeführt (z. B. mehrere Hindernisse hintereinander)
+      for (let k = 0; k < 50 && ctx.world.sensor(ctx.agent, ev.cond, ev.arg); k++) {
+        const before = ctx.actions;
+        ctx.inEvent = true;
+        yield* runList(ev.body || [], ctx);
+        ctx.inEvent = false;
+        if (ctx.actions === before) break;   // Ereignis ohne Aktion → nicht endlos wiederholen
+      }
+    }
+  }
 
   function* runNode(n, ctx) {
     guard(ctx, n.id);
@@ -196,9 +215,26 @@
         st[n.name] += evalExpr(n.value, ctx, n.id);
         return;
       }
+      case 'call': {
+        yield* checkEvents(ctx);
+        const def = ctx.defs && ctx.defs[n.name];
+        if (!def) throw new SWError('Den Block „' + n.name + '“ gibt es nicht. Lege ihn zuerst mit „definiere“ an.', ctx.agentId, n.id);
+        if ((ctx.depth || 0) > 20) throw new SWError('Zu viele verschachtelte Aufrufe – ruft sich „' + n.name + '“ selbst auf?', ctx.agentId, n.id);
+        const arg = n.arg ? evalExpr(n.arg, ctx, n.id) : undefined;
+        const saved = ctx.param;
+        ctx.param = arg; ctx.depth = (ctx.depth || 0) + 1;
+        yield* runList(def.body || [], ctx);
+        ctx.param = saved; ctx.depth--;
+        return;
+      }
       default:
+        yield* checkEvents(ctx);
         ctx.actions++;
-        yield n;
+        if (n.args) {   // Werte-Eingänge (z. B. Winkel, Fußhöhe) erst jetzt auswerten
+          const act = Object.assign({}, n);
+          for (const k in n.args) act[k] = evalExpr(n.args[k], ctx, n.id);
+          yield act;
+        } else yield n;
     }
   }
 
@@ -246,8 +282,38 @@
       for (const a of level.agents || []) this.addAgent(a);
       this.initTraffic(level);
       this.initSwarm(level);
+      if (level.robot) {
+        const r = level.robot;
+        this.robot = {
+          ground: r.ground.slice(), obstacles: Object.assign({}, r.obstacles || {}), goal: r.goal,
+          boxes: (r.boxes || []).map(b => Object.assign({}, b)), shelves: (r.shelves || []).map(b => Object.assign({}, b, { filled: 0 })),
+          gusts: r.gusts || [], poseIdx: 0, poses: r.poses || null, reached: false
+        };
+        const ra = this.agents.find(a => a.kind === 'robot');
+        if (ra) { ra.feet = { L: r.start || 1, R: r.start || 1 }; ra.joints = { schulter: 0, ellbogen: 0 }; ra.tilt = 0; ra.carry = null; }
+      }
       if (level.message != null) {
         this.cipher = { input: level.message, expected: String(level.expected), output: '', cursor: -1, live: level.liveCheck !== false, lastShift: null, written: [] };
+      }
+    }
+
+    /* ---------- Welt 6: Roboter ---------- */
+    frontFoot(a) { return Math.max(a.feet.L, a.feet.R); }
+    handLevel(a) { const s = a.joints.schulter; return s < 60 ? 'unten' : s <= 120 ? 'mitte' : 'oben'; }
+    checkPose(a) {
+      const r = this.robot;
+      if (!r.poses || r.poseIdx >= r.poses.length) return;
+      const want = r.poses[r.poseIdx];
+      if (Object.keys(want).every(j => a.joints[j] === want[j])) { r.poseIdx++; this.emit('pose', { idx: r.poseIdx }); }
+    }
+    updateRobot() {
+      const r = this.robot;
+      for (const a of this.agents) {
+        if (a.kind !== 'robot' || !r.gusts.length) continue;
+        let g = 0;
+        for (const [from, to, f] of r.gusts) if (this.tick >= from && this.tick < to) g += f;
+        a.tilt = a.tilt * 1.015 + g;
+        if (Math.abs(a.tilt) > 25) { this.fail(a.label + ' hat das Gleichgewicht verloren und ist umgefallen.', a.id); return; }
       }
     }
 
@@ -489,7 +555,8 @@
 
     start() {
       for (const a of this.agents) {
-        a.ctx = { actions: 0, evals: 0, agentId: a.id, agent: a, world: this, vars: Object.assign({}, this.level.presetVars || {}) };
+        a.ctx = { actions: 0, evals: 0, agentId: a.id, agent: a, world: this, vars: Object.assign({}, this.level.presetVars || {}),
+          defs: a.program.defs || {}, events: (a.program.events || []).map(e => Object.assign({}, e, { last: false })) };
         a.gen = runList(a.program, a.ctx);
         a.done = a.program.length === 0;
       }
@@ -535,6 +602,12 @@
         }
         case 'at_place': return (this.tile(a.x, a.y).name || '') === arg;
         case 'storm': return this.storm;
+        case 'obstacle_ahead': { const f = this.frontFoot(a) + 1; return (this.robot.obstacles[f] || 0) > 0; }
+        case 'rise_ahead': { const f = this.frontFoot(a); return Math.max(0, (this.robot.ground[f + 1] || 0) - (this.robot.ground[f] || 0), this.robot.obstacles[f + 1] || 0); }
+        case 'step_ahead': { const f = this.frontFoot(a); return (this.robot.ground[f + 1] || 0) > (this.robot.ground[f] || 0); }
+        case 'robot_goal': return Math.min(a.feet.L, a.feet.R) >= this.robot.goal;
+        case 'tilt': return Math.round(a.tilt * 10) / 10;
+        case 'box_here': { const f = this.frontFoot(a); return this.robot.boxes.some(b => b.x === f && !b.taken); }
         case 'drone_ahead': { const d = DIRS[a.dir]; return this.agents.some(o => o !== a && o.kind === 'drone' && o.x === a.x + d.x && o.y === a.y + d.y); }
         case 'path_ahead': { const d = DIRS[a.dir], t = this.tile(a.x + d.x, a.y + d.y); return t.type !== 'wall' && !t.arm; }
         case 'here': {
@@ -651,6 +724,7 @@
       if (this.status !== 'running') return;
       if (this.npcs.length || this.peds.length) this.updateTraffic();
       if (this.swarm) { this.updateSwarm(); if (this.status !== 'running') return; }
+      if (this.robot) { this.updateRobot(); if (this.status !== 'running') return; }
       this.updateSources();
       this.updateMachines();
       this.updateBelts();
@@ -661,7 +735,7 @@
       if (this.status !== 'running') return;
       if (this.checkWin()) {
         this.status = 'won';
-        this.message = this.win.type === 'fires' ? 'Alle Brände gelöscht!' : this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
+        this.message = this.win.type === 'poses' ? 'Bewegungsablauf korrekt!' : this.win.type === 'walk' ? 'Ziel erreicht!' : this.win.type === 'fires' ? 'Alle Brände gelöscht!' : this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
         this.emit('won', {});
         return;
       }
@@ -689,6 +763,8 @@
         case 'survive': return this.tick >= this.win.ticks;
         case 'output': return false;   // wird geprüft, wenn alle Programme fertig sind
         case 'fires': return this.fires.size === 0;
+        case 'poses': return this.robot.poseIdx >= this.robot.poses.length;
+        case 'walk': return this.robot.reached;
         default: return this.delivered >= this.target;
       }
     }
@@ -698,6 +774,8 @@
         case 'reach': return { label: 'Ziel', text: this.status === 'won' ? 'erreicht' : 'offen' };
         case 'survive': return { label: 'Zeit', text: Math.min(this.tick, this.win.ticks) + ' / ' + this.win.ticks };
         case 'fires': return { label: 'Brände', text: String(this.fires.size) };
+        case 'poses': return { label: 'Posen', text: this.robot.poseIdx + ' / ' + this.robot.poses.length };
+        case 'walk': return { label: 'Ziel', text: this.robot.reached ? 'erreicht' : 'offen' };
         case 'output': return { label: 'Zeichen', text: this.cipher.output.length + ' / ' + this.cipher.expected.length };
         default: return { label: 'Lieferungen', text: this.delivered + ' / ' + this.target };
       }
@@ -898,6 +976,15 @@
           return;
         }
         case 'grab': {
+          if (a.kind === 'robot') {
+            if (a.carry) return err(a.label + ' hält schon eine Kiste.');
+            const f = this.frontFoot(a), box = this.robot.boxes.find(b => b.x === f && !b.taken);
+            if (!box) return err('Hier steht keine Kiste – ' + a.label + ' greift ins Leere.');
+            if (box.level !== this.handLevel(a)) return err('Die Hand ist auf der falschen Höhe: Die Kiste steht ' + box.level + ', die Hand ist ' + this.handLevel(a) + '.');
+            box.taken = true; a.carry = { kind: 'kiste', steps: [] };
+            a.busy = 3;
+            return;
+          }
           if (!handy) return err('Dieses Gerät kann nicht greifen.');
           if (a.carry) return err(a.label + ' trägt schon ein Teil.');
           const c = this.targetCell(a);
@@ -912,6 +999,17 @@
           return;
         }
         case 'drop': {
+          if (a.kind === 'robot') {
+            if (!a.carry) return err(a.label + ' hält keine Kiste.');
+            const f = this.frontFoot(a), sh = this.robot.shelves.find(s => s.x === f);
+            if (!sh) return err('Hier ist kein Regal – die Kiste fällt auf den Boden.');
+            if (sh.level !== this.handLevel(a)) return err('Falsche Höhe: Das Regalfach ist ' + sh.level + ', die Hand ist ' + this.handLevel(a) + ' – die Kiste fällt herunter.');
+            if (sh.filled >= (sh.capacity || 1)) return err('Das Regalfach ist schon voll.');
+            sh.filled++; a.carry = null;
+            this.delivered++; this.emit('deliver', { count: this.delivered });
+            a.busy = 3;
+            return;
+          }
           if (!handy) return err('Dieses Gerät kann nichts ablegen – nutze „gib Teil aus“.');
           if (!a.carry) return err(a.label + ' trägt kein Teil.');
           const c = this.targetCell(a);
@@ -933,6 +1031,39 @@
           a.anim = { from: { x: a.x, y: a.y, dir: a.dir }, start: this.tick, dur: dur.mine, mine: true };
           a.busy = dur.mine;
           this.emit('mine', { x: a.x, y: a.y });
+          return;
+        }
+        case 'joint': {
+          if (a.kind !== 'robot') return err('Nur der Roboter hat Gelenke.');
+          const lim = { schulter: [0, 180], ellbogen: [0, 150] }[n.joint];
+          const v = n.angle;
+          if (typeof v !== 'number') return err('Der Winkel muss eine Zahl sein.');
+          if (v < lim[0] || v > lim[1]) return err('Das ' + (n.joint === 'schulter' ? 'Schultergelenk' : 'Ellbogengelenk') + ' kann nur ' + lim[0] + '° bis ' + lim[1] + '°.');
+          const from = a.joints[n.joint];
+          a.anim = { joint: n.joint, jFrom: from, jTo: Math.round(v), start: this.tick, dur: 2 + Math.ceil(Math.abs(v - from) / 15) };
+          a.joints[n.joint] = Math.round(v);
+          a.busy = a.anim.dur;
+          return;
+        }
+        case 'leg': {
+          if (a.kind !== 'robot') return err('Nur der Roboter hat Beine.');
+          const r = this.robot, side = n.side, other = side === 'L' ? 'R' : 'L';
+          const h = typeof n.h === 'number' ? Math.max(0, Math.min(3, Math.round(n.h))) : 0;
+          if (a.feet[side] > a.feet[other]) return err('Zu großer Schritt: Das ' + (side === 'L' ? 'linke' : 'rechte') + ' Bein ist schon vorne – ' + a.label + ' verliert das Gleichgewicht.');
+          const to = a.feet[side] + 1;
+          if (to >= r.ground.length) return err(a.label + ' ist am Ende der Strecke angekommen und fällt herunter.');
+          const need = Math.max((r.ground[to] || 0) - (r.ground[a.feet[side]] || 0), r.obstacles[to] || 0);
+          if (h < need) return err(a.label + ' stolpert: Der Fuß muss mindestens ' + need + ' hoch gehoben werden' + (r.obstacles[to] ? ' (Hindernis).' : ' (Stufe).'));
+          a.anim = { leg: side, from: a.feet[side], to, h, start: this.tick, dur: 6 + h * 2 };
+          a.busy = a.anim.dur;
+          a.pendingLeg = { side, to };
+          return;
+        }
+        case 'lean': {
+          if (a.kind !== 'robot') return err('Nur der Roboter kann sich neigen.');
+          a.tilt -= (typeof n.w === 'number' ? n.w : 0);
+          a.anim = { lean: true, start: this.tick, dur: 2 };
+          a.busy = 2;
           return;
         }
         case 'fly': {
@@ -1108,6 +1239,11 @@
         if (a.kind === 'car' && this.level.safeDistance && !this.reached && this.distanceAhead(a) === 0) {
           return this.fail('Sicherheitsabstand unterschritten: Zwischen ' + a.label + ' und dem Auto davor muss mindestens ein Feld frei sein.', a.id, n.id);
         }
+      } else if (n.type === 'leg' && a.pendingLeg) {
+        a.feet[a.pendingLeg.side] = a.pendingLeg.to; a.pendingLeg = null;
+        if (this.robot.goal != null && Math.min(a.feet.L, a.feet.R) >= this.robot.goal) this.robot.reached = true;
+      } else if (n.type === 'joint') {
+        this.checkPose(a);
       } else if (n.type === 'route') {
         a.lastTime = a.anim ? a.anim.dur : a.lastTime;
         this.delivered++;
@@ -1152,6 +1288,8 @@
   // Zählt Befehlsblöcke eines Programms (für Sterne); Wert-/Bedingungsblöcke zählen nicht
   function countBlocks(list) {
     let n = 0;
+    if (list && list.defs) for (const k in list.defs) n += 1 + countBlocks(list.defs[k].body);
+    if (list && list.events) for (const e of list.events) n += 1 + countBlocks(e.body);
     for (const node of list || []) {
       n++;
       if (node.body) n += countBlocks(node.body);
