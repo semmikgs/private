@@ -20,6 +20,7 @@
     func: '#be185d',     // eigene Blöcke
     event: '#ca8a04',    // Ereignisse
     rocket: '#dc2626',   // Rakete
+    net: '#0d9488',      // Netzwerk
     start: '#1e293b'
   };
   SW.BLOCK_COLORS = COL;
@@ -59,6 +60,17 @@
     }, stmt),
     Object.assign({ type: 'sw_extinguish', message0: '🧯  lösche', colour: COL.rover, tooltip: 'Löscht das Feuer unter der Drohne (braucht 1 Wasser).' }, stmt),
     Object.assign({ type: 'sw_refill', message0: '💧  tanke Wasser', colour: COL.rover, tooltip: 'Füllt am See den Wassertank.' }, stmt),
+    /* Netzwerk (Welt 8) */
+    Object.assign({ type: 'sw_recv', message0: '📥  warte auf Paket', colour: COL.net, tooltip: 'Wartet, bis ein Paket ankommt, und nimmt es an.' }, stmt),
+    Object.assign({ type: 'sw_send', message0: '📤  sende an Port %1', args0: [{ type: 'input_value', name: 'PORT', check: 'Number' }], inputsInline: true, colour: COL.net, tooltip: 'Schickt das aktuelle Paket über die Leitung an diesem Port.' }, stmt),
+    Object.assign({ type: 'sw_pdrop', message0: '🗑  verwirf Paket', colour: COL.net, tooltip: 'Löscht das aktuelle Paket.' }, stmt),
+    { type: 'sw_s_pdest', message0: '📨 Ziel', output: null, colour: COL.logic, tooltip: 'Zieladresse des aktuellen Pakets.' },
+    { type: 'sw_s_psrc', message0: '✉ Absender', output: null, colour: COL.logic, tooltip: 'Absender des aktuellen Pakets.' },
+    { type: 'sw_s_ptype', message0: '🏷 Typ', output: null, colour: COL.logic, tooltip: 'Art der Daten: WEB, MAIL, SPIEL …' },
+    { type: 'sw_s_pttl', message0: '⏳ TTL', output: 'Number', colour: COL.logic, tooltip: 'Restliche Lebenszeit des Pakets (sinkt bei jedem Router um 1).' },
+    { type: 'sw_s_pnet', message0: '🌐 Ziel-Netz', output: 'Number', colour: COL.logic, tooltip: 'Erste Zahl der Zieladresse (2.7 → 2).' },
+    { type: 'sw_s_pqueue', message0: '📊 Warteschlange an Port %1', args0: [{ type: 'field_dropdown', name: 'PORT', options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] }], output: 'Number', colour: COL.logic, tooltip: 'Wie viele Pakete an diesem Port noch auf die Leitung warten.' },
+    { type: 'sw_s_portup', message0: '🔌 Port %1 aktiv?', args0: [{ type: 'field_dropdown', name: 'PORT', options: [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4']] }], output: 'Boolean', colour: COL.logic, tooltip: 'Wahr, wenn die Leitung an diesem Port funktioniert.' },
     /* Rakete (Welt 7) */
     Object.assign({ type: 'sw_throttle', message0: '🔥  setze Schub auf %1 %', args0: [{ type: 'input_value', name: 'VALUE', check: 'Number' }], inputsInline: true, colour: COL.rocket, tooltip: 'Triebwerksleistung 0 bis 100 %.' }, stmt),
     Object.assign({ type: 'sw_pitch', message0: '↗  neige auf %1 °', args0: [{ type: 'input_value', name: 'VALUE', check: 'Number' }], inputsInline: true, colour: COL.rocket, tooltip: '0° = senkrecht nach oben, 90° = waagerecht.' }, stmt),
@@ -284,6 +296,8 @@
     sw_wait_item: ['drone', 'arm'],
     sw_mine: ['rover'], sw_charge: ['rover', 'drone'],
     sw_fly: ['drone'], sw_mark: ['drone'], sw_route: ['drone'], sw_extinguish: ['drone'], sw_refill: ['drone'],
+    sw_recv: ['router'], sw_send: ['router'], sw_pdrop: ['router'], sw_s_pdest: ['router'], sw_s_psrc: ['router'], sw_s_ptype: ['router'],
+    sw_s_pttl: ['router'], sw_s_pnet: ['router'], sw_s_pqueue: ['router'], sw_s_portup: ['router'],
     sw_throttle: ['rocket'], sw_pitch: ['rocket'], sw_stage: ['rocket'], sw_show: ['rocket'],
     sw_s_alt: ['rocket'], sw_s_vy: ['rocket'], sw_s_vx: ['rocket'], sw_s_vorbit: ['rocket'], sw_s_fuel: ['rocket'], sw_s_gforce: ['rocket'],
     sw_joint: ['robot'], sw_leg: ['robot'], sw_lean: ['robot'],
@@ -303,6 +317,7 @@
   const GROUPS = [
     ['Bewegung', ['sw_forward', 'sw_turn']],
     ['Greifen', ['sw_grab', 'sw_drop']],
+    ['Netzwerk', ['sw_recv', 'sw_send', 'sw_pdrop']],
     ['Rakete', ['sw_throttle', 'sw_pitch', 'sw_stage', 'sw_show']],
     ['Roboter', ['sw_joint', 'sw_leg', 'sw_lean']],
     ['Eigene Blöcke', ['sw_def', 'sw_call', 'sw_param']],
@@ -315,7 +330,7 @@
     ['Warten', ['sw_wait_item', 'sw_wait']],
     ['Steuerung', ['sw_foreach', 'sw_for', 'sw_repeat', 'sw_repeat_n', 'sw_until', 'sw_forever', 'sw_if', 'sw_if_else']],
     ['Text', ['sw_letter', 'sw_text', 'sw_shift', 'sw_pos', 'sw_isletter', 'sw_charat', 'sw_len', 'sw_outcontains']],
-    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_alt', 'sw_s_vy', 'sw_s_vx', 'sw_s_vorbit', 'sw_s_fuel', 'sw_s_gforce', 'sw_s_obst', 'sw_s_step', 'sw_s_rise', 'sw_s_rgoal', 'sw_s_tilt', 'sw_s_box', 'sw_s_drone', 'sw_s_path', 'sw_s_here', 'sw_s_trail', 'sw_s_lasttime', 'sw_s_water', 'sw_s_fires', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
+    ['Sensoren & Bedingungen', ['sw_s_road', 'sw_s_goal', 'sw_s_light', 'sw_s_ped', 'sw_s_dist', 'sw_s_right', 'sw_s_spot', 'sw_s_place', 'sw_s_loaded', 'sw_s_pdest', 'sw_s_psrc', 'sw_s_ptype', 'sw_s_pttl', 'sw_s_pnet', 'sw_s_pqueue', 'sw_s_portup', 'sw_s_alt', 'sw_s_vy', 'sw_s_vx', 'sw_s_vorbit', 'sw_s_fuel', 'sw_s_gforce', 'sw_s_obst', 'sw_s_step', 'sw_s_rise', 'sw_s_rgoal', 'sw_s_tilt', 'sw_s_box', 'sw_s_drone', 'sw_s_path', 'sw_s_here', 'sw_s_trail', 'sw_s_lasttime', 'sw_s_water', 'sw_s_fires', 'sw_s_front', 'sw_s_ready', 'sw_s_carry', 'sw_s_storm', 'sw_s_energy', 'sw_s_o2', 'sw_compare', 'sw_not', 'sw_and']],
     ['Variablen & Zahlen', ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num', 'sw_arith', 'sw_random']]
   ];
 
@@ -401,7 +416,8 @@
     const numShadow = n => ({ shadow: { type: 'sw_num', fields: { N: n } } });
     switch (t) {
       case 'sw_repeat_n': return { kind: 'block', type: t, inputs: { TIMES: numShadow(3) } };
-      case 'sw_compare': return { kind: 'block', type: t, inputs: { B: numShadow(level.world === 'w3' ? 1 : 30) } };
+      case 'sw_compare': return { kind: 'block', type: t, inputs: { B: numShadow(level.world === 'w3' || level.world === 'w8' ? 1 : 30) } };
+      case 'sw_text': return level.world === 'w8' ? { kind: 'block', type: t, fields: { TEXT: 'B' } } : { kind: 'block', type: t };
       case 'sw_wait': return { kind: 'block', type: t, fields: { N: level.world === 'w3' ? 1 : 5 } };
       case 'sw_set_var': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { VALUE: numShadow(1) } };
       case 'sw_change_var': return { kind: 'block', type: t, fields: { VAR: { name: v } }, inputs: { VALUE: numShadow(1) } };
@@ -414,6 +430,7 @@
       case 'sw_arith': return { kind: 'block', type: t, inputs: { B: numShadow(1) } };
       case 'sw_joint': return { kind: 'block', type: t, inputs: { ANGLE: numShadow(90) } };
       case 'sw_throttle': return { kind: 'block', type: t, inputs: { VALUE: numShadow(100) } };
+      case 'sw_send': return { kind: 'block', type: t, inputs: { PORT: numShadow(2) } };
       case 'sw_pitch': return { kind: 'block', type: t, inputs: { VALUE: numShadow(45) } };
       case 'sw_leg': return { kind: 'block', type: t, inputs: { H: numShadow(0) } };
       case 'sw_lean': return { kind: 'block', type: t, inputs: { W: numShadow(3) } };
@@ -471,6 +488,13 @@
       case 'sw_letter': return { type: 'curletter' };
       case 'sw_param': return { type: 'param' };
       case 'sw_s_alt': return { type: 'sensor', s: 'alt' };
+      case 'sw_s_pdest': return { type: 'sensor', s: 'p_dest' };
+      case 'sw_s_psrc': return { type: 'sensor', s: 'p_src' };
+      case 'sw_s_ptype': return { type: 'sensor', s: 'p_type' };
+      case 'sw_s_pttl': return { type: 'sensor', s: 'p_ttl' };
+      case 'sw_s_pnet': return { type: 'sensor', s: 'p_net' };
+      case 'sw_s_pqueue': return { type: 'sensor', s: 'port_queue', arg: b.getFieldValue('PORT') };
+      case 'sw_s_portup': return { type: 'sensor', s: 'port_up', arg: b.getFieldValue('PORT') };
       case 'sw_s_vy': return { type: 'sensor', s: 'vy' };
       case 'sw_s_vx': return { type: 'sensor', s: 'vx' };
       case 'sw_s_vorbit': return { type: 'sensor', s: 'vorbit' };
@@ -534,6 +558,9 @@
       case 'sw_until': return { type: 'until', cond: cond(), body: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), id };
       case 'sw_if_else': return { type: 'if', cond: cond(), then: chain(b.getInputTargetBlock('DO')), else: chain(b.getInputTargetBlock('ELSE')), id };
+      case 'sw_recv': return { type: 'recv', id };
+      case 'sw_send': return { type: 'send', args: { port: exprFrom(b.getInputTargetBlock('PORT')) }, id };
+      case 'sw_pdrop': return { type: 'pdrop', id };
       case 'sw_throttle': return { type: 'throttle', args: { value: exprFrom(b.getInputTargetBlock('VALUE')) }, id };
       case 'sw_pitch': return { type: 'pitch', args: { value: exprFrom(b.getInputTargetBlock('VALUE')) }, id };
       case 'sw_stage': return { type: 'stage', id };

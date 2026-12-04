@@ -102,7 +102,7 @@
       const n = lv.agents.filter(a => a.kind === 'drone').length;
       return [{ id: 'SWARM', kind: 'drone', label: 'Schwarm · ' + n + ' Drohnen', swarm: true }];
     }
-    return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station', 'car', 'cipher', 'robot', 'rocket'].includes(a.kind));
+    return lv.agents.filter(a => ['drone', 'arm', 'machine', 'rover', 'station', 'car', 'cipher', 'robot', 'rocket', 'router'].includes(a.kind));
   }
   const deviceDef = id => programmable(level).find(a => a.id === id);
 
@@ -195,8 +195,8 @@
     el.innerHTML = [0, 1, 2].map(i => '<span class="' + (i < n ? 'on' : '') + '">★</span>').join('');
   }
 
-  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' }, car: { c: '#34d399', t: 'Auto' }, cipher: { c: '#c084fc', t: 'Chiffriermaschine' }, robot: { c: '#fbbf24', t: 'Roboter' }, rocket: { c: '#ef4444', t: 'Rakete' } };
-  const KIND_SYMBOL = { swarm: '🛸', drone: '🚁', arm: '🦾', machine: '⚙️', rover: '🚙', station: '🛰️', car: '🚗', cipher: '🔐', robot: '🤖', rocket: '🚀' };
+  const KIND_ICON = { drone: { c: '#22d3ee', t: 'Drohne' }, arm: { c: '#fbbf24', t: 'Greifarm' }, machine: { c: '#f472b6', t: 'Maschine' }, rover: { c: '#fb923c', t: 'Rover' }, station: { c: '#38bdf8', t: 'Station' }, car: { c: '#34d399', t: 'Auto' }, cipher: { c: '#c084fc', t: 'Chiffriermaschine' }, robot: { c: '#fbbf24', t: 'Roboter' }, rocket: { c: '#ef4444', t: 'Rakete' }, router: { c: '#2dd4bf', t: 'Router' } };
+  const KIND_SYMBOL = { swarm: '🛸', drone: '🚁', arm: '🦾', machine: '⚙️', rover: '🚙', station: '🛰️', car: '🚗', cipher: '🔐', robot: '🤖', rocket: '🚀', router: '📡' };
   function buildTabs() {
     const box = $('deviceTabs');
     box.innerHTML = '';

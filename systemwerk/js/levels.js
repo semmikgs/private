@@ -23,7 +23,7 @@
     { id: 'w5', title: 'Drohnenschwarm', subtitle: 'selbstorganisierende Systeme · KI light', color: '#f472b6', theme: 'swarm' },
     { id: 'w6', title: 'Humanoider Roboter', subtitle: 'Unterprogramme · Parameter · Ereignisse', color: '#fbbf24', theme: 'robot' },
     { id: 'w7', title: 'Raketenstart & Orbit', subtitle: 'Rechnen mit Variablen · Regelkreis', color: '#60a5fa', theme: 'rocket' },
-    { id: 'w8', title: 'Netzwerke', subtitle: 'Pakete · Routing-Regeln', color: '#2dd4bf', planned: true },
+    { id: 'w8', title: 'Netzwerke', subtitle: 'Pakete · Routing-Regeln', color: '#2dd4bf', theme: 'net' },
     { id: 'w9', title: 'Blockchain', subtitle: 'Listen · Hash-Idee · Verkettung', color: '#e879f9', planned: true }
   ];
 

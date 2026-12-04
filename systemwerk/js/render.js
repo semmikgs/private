@@ -35,6 +35,14 @@
       wall: '#0a1016', wallEdge: 'rgba(52,211,153,0.35)', wallHatch: 'rgba(52,211,153,0.05)', glow: '#34d399', backdrop: 'rgba(52,211,153,0.07)', city: true
     }
   };
+  PAL.net = {
+    bg: '#03100f', floor: '#06201d', floorLine: 'rgba(45,212,191,0.06)', floorDot: 'rgba(45,212,191,0.1)',
+    wall: '#041714', wallEdge: 'rgba(45,212,191,0.4)', wallHatch: 'rgba(45,212,191,0.06)', glow: '#2dd4bf', backdrop: 'rgba(45,212,191,0.08)'
+  };
+  PAL.rocket = {
+    bg: '#04060f', floor: '#0b1022', floorLine: 'rgba(96,165,250,0.06)', floorDot: 'rgba(96,165,250,0.1)',
+    wall: '#070b18', wallEdge: 'rgba(96,165,250,0.4)', wallHatch: 'rgba(96,165,250,0.06)', glow: '#60a5fa', backdrop: 'rgba(96,165,250,0.08)'
+  };
   PAL.crypto = {
     bg: '#07040e', floor: '#120a1f', floorLine: 'rgba(192,132,252,0.06)', floorDot: 'rgba(192,132,252,0.1)',
     wall: '#0d0718', wallEdge: 'rgba(192,132,252,0.4)', wallHatch: 'rgba(192,132,252,0.06)', glow: '#c084fc', backdrop: 'rgba(192,132,252,0.08)'
@@ -130,6 +138,7 @@
       if (w.cipher) { this.drawCipher(w, t, dt); this.drawParticles(dt); return; }
       if (w.robot) { this.drawRobotScene(w, t); this.drawParticles(dt); this.drawFailFlash(dt); return; }
       if (w.rocket) { this.drawRocketScene(w, t); this.drawFailFlash(dt); return; }
+      if (w.net) { this.drawNetScene(w, t, opts); this.drawFailFlash(dt); return; }
       const s = this.cell;
 
       // Kacheln
@@ -202,6 +211,93 @@
           ctx.fillRect(0, 0, this.W, this.H);
         }
       }
+    }
+
+    /* ---------- Welt 8: Netzwerk ---------- */
+    drawNetScene(w, t, opts) {
+      const ctx = this.ctx, net = w.net, W = this.W, H = this.H;
+      const top = 70, pad = 50;
+      const sx = (W - pad * 2) / 100, sy = (H - top - pad) / 60;
+      const P = id => { const n = net.nodes[id]; return { x: pad + n.x * sx, y: top + n.y * sy }; };
+      const pcol = p => p.bad ? '#f87171' : p.type === 'MAIL' ? '#fbbf24' : p.type === 'SPIEL' ? '#a78bfa' : '#5eead4';
+      const dot = (x, y, p, r) => {
+        ctx.fillStyle = pcol(p); ctx.shadowColor = pcol(p); ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.arc(x, y, r || 7, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0;
+        if (p.bad) { ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y + 3); ctx.moveTo(x + 3, y - 3); ctx.lineTo(x - 3, y + 3); ctx.stroke(); }
+      };
+      // Leitungen
+      for (const l of net.links) {
+        const a = P(l.a), b = P(l.b), down = w.linkDown(l);
+        ctx.save();
+        ctx.strokeStyle = down ? 'rgba(248,113,113,0.7)' : 'rgba(45,212,191,0.45)'; ctx.lineWidth = l.gap > 1 ? 2 : 4;
+        if (down) ctx.setLineDash([8, 8]);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke(); ctx.restore();
+        if (down) { const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; ctx.font = '700 18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('⚡', mx, my); }
+        // Portnummern an Routern
+        for (const [id, port, other] of [[l.a, l.pa, l.b], [l.b, l.pb, l.a]]) {
+          const n = net.nodes[id]; if (n.type !== 'router') continue;
+          const p = P(id), o = P(other), d = Math.hypot(o.x - p.x, o.y - p.y) || 1;
+          const qx = p.x + (o.x - p.x) / d * 46, qy = p.y + (o.y - p.y) / d * 46;
+          ctx.fillStyle = '#042f2e'; ctx.strokeStyle = '#2dd4bf'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(qx, qy, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#ccfbf1'; ctx.font = '700 11px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(port), qx, qy + 1);
+        }
+        // Warteschlangen
+        for (const dir of ['ab', 'ba']) {
+          const q = l.q[dir]; if (!q.length) continue;
+          const from = P(dir === 'ab' ? l.a : l.b), to = P(dir === 'ab' ? l.b : l.a), d = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+          const ux = (to.x - from.x) / d, uy = (to.y - from.y) / d;
+          q.slice(0, 8).forEach((p, i) => dot(from.x + ux * (64 + i * 0) - uy * (14 + i * 9), from.y + uy * 64 + ux * (14 + i * 9), p, 4));
+        }
+      }
+      // fliegende Pakete
+      for (const f of net.fly) {
+        const a = P(f.dir === 'ab' ? f.link.a : f.link.b), b = P(f.dir === 'ab' ? f.link.b : f.link.a);
+        const k = Math.max(0, Math.min(1, (t - f.start) / Math.max(1, f.arrive - f.start)));
+        dot(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k, f.p);
+      }
+      // Knoten
+      for (const id in net.nodes) {
+        const n = net.nodes[id], p = P(id), ag = w.agent(id);
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        if (n.type === 'router') {
+          const prog = !!ag, err = w.error && w.error.agentId === id;
+          ctx.fillStyle = prog ? '#0f2f2c' : '#1e293b'; ctx.strokeStyle = err ? '#f87171' : prog ? '#2dd4bf' : '#64748b'; ctx.lineWidth = 3;
+          if (prog) { ctx.shadowColor = '#2dd4bf'; ctx.shadowBlur = 14; }
+          ctx.beginPath(); ctx.arc(p.x, p.y, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+          // Pfeil-Symbol
+          ctx.strokeStyle = prog ? '#5eead4' : '#94a3b8'; ctx.lineWidth = 2;
+          for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { ctx.beginPath(); ctx.moveTo(p.x + dx * 6, p.y + dy * 6); ctx.lineTo(p.x + dx * 16, p.y + dy * 16); ctx.stroke(); }
+          ctx.fillStyle = '#e2e8f0'; ctx.font = '700 12px Orbitron, sans-serif'; ctx.fillText(n.label, p.x, p.y + 44);
+          if (ag) {
+            if (ag.cur) dot(p.x, p.y, ag.cur, 9);
+            if (ag.inbox.length) {
+              ctx.fillStyle = '#fbbf24'; ctx.font = '700 11px "JetBrains Mono", monospace';
+              ctx.fillText('📥 ' + ag.inbox.length, p.x, p.y - 42);
+            }
+            if (ag.cur && opts && opts.labels) {
+              ctx.font = '600 11px "JetBrains Mono", monospace'; ctx.fillStyle = '#ccfbf1';
+              ctx.fillText('→ ' + ag.cur.to + (ag.cur.type ? ' · ' + ag.cur.type : '') + ' · TTL ' + ag.cur.ttl, p.x, p.y + 60);
+            }
+          }
+        } else {
+          const cloud = n.cloud, bw = 74, bh = 46;
+          ctx.fillStyle = '#0b1f1d'; ctx.strokeStyle = 'rgba(94,234,212,0.7)'; ctx.lineWidth = 2;
+          if (cloud) {
+            ctx.beginPath();
+            for (const [dx, dy, r] of [[-20, 4, 18], [0, -8, 22], [22, 4, 18], [0, 10, 18]]) { ctx.moveTo(p.x + dx + r, p.y + dy); ctx.arc(p.x + dx, p.y + dy, r, 0, Math.PI * 2); }
+            ctx.fill(); ctx.stroke();
+          } else {
+            ctx.beginPath(); ctx.roundRect(p.x - bw / 2, p.y - bh / 2, bw, bh, 8); ctx.fill(); ctx.stroke();
+            ctx.fillStyle = 'rgba(94,234,212,0.15)'; ctx.fillRect(p.x - bw / 2 + 8, p.y - bh / 2 + 8, bw - 16, bh - 22);
+          }
+          ctx.fillStyle = '#e2e8f0'; ctx.font = '700 13px Orbitron, sans-serif'; ctx.fillText(n.label, p.x, p.y + (cloud ? 2 : 14));
+          if (n.type === 'net' && n.net !== '*') { ctx.font = '500 10px "JetBrains Mono", monospace'; ctx.fillStyle = '#94a3b8'; ctx.fillText(n.net + '.x', p.x, p.y + 40); }
+        }
+      }
+      // Bilanz
+      ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic'; ctx.font = '600 11px "JetBrains Mono", monospace'; ctx.fillStyle = '#94a3b8';
+      ctx.fillText('zugestellt ' + w.delivered + ' · verworfen ' + net.dropped + ' · unterwegs ' + (net.spawned - net.resolved), W - 14, 26);
     }
 
     /* ---------- Welt 7: Rakete ---------- */
@@ -1566,6 +1662,9 @@
       case 'elec': return 'Elektrolyse ' + (n.on ? 'an' : 'aus');
       case 'tick': return 'prüft …';
       case 'throttle': return 'Schub ' + n.value + ' %';
+      case 'recv': return a && a.cur ? 'Paket an ' + a.cur.to : 'wartet auf Paket';
+      case 'send': return 'sendet an Port ' + n.port;
+      case 'pdrop': return 'verwirft Paket';
       case 'pitch': return 'Neigung ' + Math.round(n.value) + '°';
       case 'stage': return 'Stufentrennung';
       case 'show': return 'zeige ' + n.value;

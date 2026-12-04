@@ -286,6 +286,7 @@
       this.initTraffic(level);
       this.initSwarm(level);
       if (level.rocket) this.initRocket(level.rocket);
+      if (level.net) this.initNet(level.net, level.traffic || level.net.traffic || []);
       if (level.robot) {
         const r = level.robot;
         this.robot = {
@@ -299,6 +300,102 @@
       if (level.message != null) {
         this.cipher = { input: level.message, expected: String(level.expected), output: '', cursor: -1, live: level.liveCheck !== false, lastShift: null, written: [] };
       }
+    }
+
+    /* ---------- Welt 8: Netzwerke ---------- */
+    initNet(cfg, traffic) {
+      const net = this.net = { nodes: {}, links: [], fly: [], spawned: 0, total: traffic.length, resolved: 0, dropped: 0, lost: 0, nextPid: 1, log: [] };
+      for (const id in cfg.nodes) {
+        const d = cfg.nodes[id];
+        net.nodes[id] = Object.assign({ id, label: d.label || id, addr: d.addr || id }, d);
+      }
+      const end = e => { const [id, port] = String(e).split(':'); return { id, port: port ? +port : 1 }; };
+      for (const l of cfg.links) {
+        const a = end(l[0]), b = end(l[1]), o = l[2] || {};
+        net.links.push({ a: a.id, pa: a.port, b: b.id, pb: b.port, delay: o.delay || 4, gap: o.gap || 1, downAt: o.downAt, upAt: o.upAt,
+          q: { ab: [], ba: [] }, next: { ab: 0, ba: 0 } });
+      }
+      net.traffic = traffic.map(t => Array.isArray(t) ? Object.assign({ t: t[0], from: t[1], to: String(t[2]) }, t[3] || {}) : t).sort((x, y) => x.t - y.t);
+      for (const a of this.agents) if (a.kind === 'router') { a.inbox = []; a.cur = null; }
+    }
+    accepts(node, to) {
+      if (node.type === 'host') return node.addr === to;
+      if (node.type === 'net') {
+        if (node.net === '*') return !Object.values(this.net.nodes).some(n => n !== node && (n.type === 'host' || n.type === 'net') && n.net !== '*' && this.accepts(n, to));
+        return to.split('.')[0] === String(node.net);
+      }
+      return false;
+    }
+    routable(to) { return Object.values(this.net.nodes).some(n => this.accepts(n, to)); }
+    linkAt(id, port) { return this.net.links.find(l => (l.a === id && l.pa === port) || (l.b === id && l.pb === port)); }
+    linkDown(l) { return l.downAt != null && this.tick >= l.downAt && (l.upAt == null || this.tick < l.upAt); }
+    netSend(id, port, p, agentId, blockId) {
+      const l = this.linkAt(id, port);
+      const node = this.net.nodes[id];
+      if (!l) return this.fail(node.label + ' hat keinen Anschluss an Port ' + port + '.', agentId, blockId);
+      if (this.linkDown(l)) return this.fail('Die Leitung an Port ' + port + ' von ' + node.label + ' ist ausgefallen – das Paket an ' + p.to + ' ging verloren.', agentId, blockId);
+      const dir = l.a === id && l.pa === port ? 'ab' : 'ba';
+      p.at = null;
+      l.q[dir].push(p);
+      this.changed = true;
+    }
+    packetName(p) { return 'Paket ' + (p.src || p.from) + ' → ' + p.to + (p.type ? ' (' + p.type + ')' : ''); }
+    netArrive(node, p, link) {
+      const net = this.net;
+      this.changed = true;
+      if (node.type === 'host' || node.type === 'net') {
+        if (!this.accepts(node, p.to)) return this.fail(this.packetName(p) + ' ist bei ' + node.label + ' gelandet – falsche Richtung!');
+        if (p.bad) return this.fail('Ein unerwünschtes ' + this.packetName(p) + ' ist bei ' + node.label + ' angekommen – es hätte verworfen werden müssen.');
+        net.resolved++; this.delivered++;
+        this.emit('deliver', { node: node.id, pid: p.id });
+        return;
+      }
+      p.ttl--;
+      if (p.ttl <= 0) return this.fail('TTL abgelaufen: ' + this.packetName(p) + ' ist im Netz im Kreis gelaufen. Erkenne solche Pakete und verwirf sie.');
+      p.at = node.id;
+      const ag = this.agent(node.id);
+      if (ag) {
+        ag.inbox.push(p);
+        if (ag.inbox.length > 25) this.fail('Der Speicher von ' + node.label + ' läuft über – es kommen mehr Pakete an, als weitergeleitet werden.', ag.id);
+        return;
+      }
+      // fest eingestellter Router: Routingtabelle
+      const r = node.routes || {};
+      const netId = p.to.split('.')[0];
+      const port = r[p.to] != null ? r[p.to] : r[netId] != null ? r[netId] : r.default;
+      if (port == null) { p.at = null; net.resolved++; net.dropped++; if (!p.bad) this.fail(node.label + ' kennt keinen Weg zu ' + p.to + ' und hat das Paket verworfen.'); return; }
+      this.netSend(node.id, port, p);
+    }
+    updateNet() {
+      const net = this.net;
+      while (net.spawned < net.traffic.length && net.traffic[net.spawned].t <= this.tick) {
+        const t = net.traffic[net.spawned++];
+        const src = net.nodes[t.from];
+        const p = { id: net.nextPid++, from: t.from, src: t.src || src.addr, to: t.to, type: t.type || '', ttl: t.ttl || 8,
+          bad: t.bad != null ? t.bad : !this.routable(t.to) };
+        this.netSend(t.from, t.port || 1, p);
+        if (this.status !== 'running') return;
+      }
+      for (const l of net.links) {
+        for (const dir of ['ab', 'ba']) {
+          if (l.q[dir].length && this.tick >= l.next[dir]) {
+            const p = l.q[dir].shift();
+            net.fly.push({ p, link: l, dir, start: this.tick, arrive: this.tick + l.delay });
+            l.next[dir] = this.tick + l.gap;
+          }
+        }
+      }
+      if (net.fly.length) this.changed = true;
+      const arrived = net.fly.filter(f => f.arrive <= this.tick);
+      net.fly = net.fly.filter(f => f.arrive > this.tick);
+      for (const f of arrived) {
+        this.netArrive(net.nodes[f.dir === 'ab' ? f.link.b : f.link.a], f.p, f.link);
+        if (this.status !== 'running') return;
+      }
+    }
+    netNeedPacket(a) {
+      if (!a.cur) throw new SWError('Der Router hat gerade kein Paket – zuerst „warte auf Paket“.', a.id);
+      return a.cur;
     }
 
     /* ---------- Welt 7: Rakete ---------- */
@@ -643,6 +740,14 @@
     /* ----- Sensoren ----- */
     sensor(a, s, arg) {
       switch (s) {
+        case 'p_dest': return this.netNeedPacket(a).to;
+        case 'p_src': return this.netNeedPacket(a).src;
+        case 'p_type': return this.netNeedPacket(a).type;
+        case 'p_ttl': return this.netNeedPacket(a).ttl;
+        case 'p_net': { const t = this.netNeedPacket(a).to.split('.')[0]; return isNaN(+t) ? t : +t; }
+        case 'p_waiting': return a.inbox ? a.inbox.length : 0;
+        case 'port_queue': { const l = this.linkAt(a.id, +arg); if (!l) return 0; const dir = l.a === a.id && l.pa === +arg ? 'ab' : 'ba'; return l.q[dir].length; }
+        case 'port_up': { const l = this.linkAt(a.id, +arg); return !!l && !this.linkDown(l); }
         case 'front_free': {
           const d = DIRS[a.dir];
           return this.canEnter(a, a.x + d.x, a.y + d.y) === null;
@@ -800,6 +905,7 @@
       if (this.swarm) { this.updateSwarm(); if (this.status !== 'running') return; }
       if (this.robot) { this.updateRobot(); if (this.status !== 'running') return; }
       if (this.rocket) { this.updateRocket(); if (this.status !== 'running') return; }
+      if (this.net) { this.updateNet(); if (this.status !== 'running') return; }
       this.updateSources();
       this.updateMachines();
       this.updateBelts();
@@ -810,7 +916,7 @@
       if (this.status !== 'running') return;
       if (this.checkWin()) {
         this.status = 'won';
-        this.message = this.win.type === 'orbit' ? 'Umlaufbahn erreicht!' : this.win.type === 'landing' ? 'Sanft gelandet!' : this.win.type === 'apex' ? 'Zielhöhe erreicht!' : this.win.type === 'countdown' ? 'Start geglückt!' : this.win.type === 'poses' ? 'Bewegungsablauf korrekt!' : this.win.type === 'walk' ? 'Ziel erreicht!' : this.win.type === 'fires' ? 'Alle Brände gelöscht!' : this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
+        this.message = this.win.type === 'net' ? 'Alle Pakete richtig behandelt!' : this.win.type === 'orbit' ? 'Umlaufbahn erreicht!' : this.win.type === 'landing' ? 'Sanft gelandet!' : this.win.type === 'apex' ? 'Zielhöhe erreicht!' : this.win.type === 'countdown' ? 'Start geglückt!' : this.win.type === 'poses' ? 'Bewegungsablauf korrekt!' : this.win.type === 'walk' ? 'Ziel erreicht!' : this.win.type === 'fires' ? 'Alle Brände gelöscht!' : this.win.type === 'survive' ? 'Die Station hat durchgehalten!' : this.win.type === 'reach' ? 'Ziel erreicht!' : 'Auftrag erfüllt!';
         this.emit('won', {});
         return;
       }
@@ -841,6 +947,7 @@
         case 'fires': return this.fires.size === 0;
         case 'poses': return this.robot.poseIdx >= this.robot.poses.length;
         case 'countdown': case 'apex': case 'landing': case 'orbit': return this.rocketWin();
+        case 'net': return this.net.spawned >= this.net.total && this.net.resolved >= this.net.total;
         case 'walk': return this.robot.reached;
         default: return this.delivered >= this.target;
       }
@@ -851,6 +958,7 @@
         case 'reach': return { label: 'Ziel', text: this.status === 'won' ? 'erreicht' : 'offen' };
         case 'survive': return { label: 'Zeit', text: Math.min(this.tick, this.win.ticks) + ' / ' + this.win.ticks };
         case 'fires': return { label: 'Brände', text: String(this.fires.size) };
+        case 'net': return { label: 'Pakete', text: this.net.resolved + ' / ' + this.net.total };
         case 'countdown': return { label: 'Countdown', text: this.rocket.shows.length + ' / ' + (this.level.countdown || []).length };
         case 'apex': return { label: 'Gipfel', text: this.rocket.apex == null ? '–' : (this.rocket.apex / 1000).toFixed(1) + ' km' };
         case 'landing': return { label: 'Landung', text: this.rocket.landed ? 'gelandet' : Math.round(this.rocket.h) + ' m' };
@@ -1320,6 +1428,30 @@
           a.busy = 2;
           return;
         }
+        case 'recv': {
+          if (a.kind !== 'router') return err('Nur ein Router kann Pakete empfangen.');
+          if (a.cur) return err('Das vorige Paket (an ' + a.cur.to + ') wurde weder gesendet noch verworfen.');
+          if (a.inbox.length) { a.cur = a.inbox.shift(); a.busy = 1; this.changed = true; }
+          else a.waiting = true;
+          return;
+        }
+        case 'send': {
+          if (!a.cur) return err('Es gibt kein Paket zum Senden – zuerst „warte auf Paket“.');
+          const port = Math.round(Number(n.port));
+          const p = a.cur; a.cur = null;
+          this.netSend(a.id, port, p, a.id, n.id);
+          a.busy = 1;
+          return;
+        }
+        case 'pdrop': {
+          if (!a.cur) return err('Es gibt kein Paket zum Verwerfen – zuerst „warte auf Paket“.');
+          const p = a.cur; a.cur = null;
+          if (!p.bad) return err('Das ' + this.packetName(p) + ' war in Ordnung und hätte nicht verworfen werden dürfen.');
+          this.net.resolved++; this.net.dropped++;
+          this.emit('pdrop', { pid: p.id, node: a.id });
+          a.busy = 1;
+          return;
+        }
         case 'stop': {
           a.done = true; a.action = null; a.blockId = null;
           this.emit('agentDone', { agent: a.id });
@@ -1335,6 +1467,11 @@
     }
 
     waitSatisfied(a, n) {
+      if (n.type === 'recv') {
+        if (!a.inbox.length) return false;
+        a.cur = a.inbox.shift();
+        return true;
+      }
       if (n.type === 'm_wait') {
         const t = this.tile(a.x, a.y);
         return !!t.item && t.state !== 'busy';
