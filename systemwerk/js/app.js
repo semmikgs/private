@@ -72,6 +72,51 @@
       box.appendChild(el);
     });
     $('unlockAll').checked = !!save.unlockAll;
+    renderLogin();
+  }
+
+  /* ---------- Anmeldung mit Code (Fortschritt für die Lehrkraft) ---------- */
+  const Cloud = SW.Cloud;
+  function renderLogin() {
+    const box = $('loginBox'); if (!box || !Cloud) return;
+    const st = Cloud.sitzung(), on = Cloud.angemeldet();
+    $('unlockAll').parentNode.style.display = on && !/[?&]lehrer/.test(location.search) ? 'none' : '';
+    $('resetProgress').style.display = on ? 'none' : '';
+    if (on) {
+      box.innerHTML = '<span class="who">👤 <b></b><small></small></span><button class="btn ghost" id="btnLogout">Abmelden</button>';
+      box.querySelector('b').textContent = st.code;
+      box.querySelector('small').textContent = st.klasse ? ' · Klasse ' + st.klasse : '';
+      $('btnLogout').onclick = () => {
+        if (!confirm('Abmelden? Dein Fortschritt ist gespeichert und beim nächsten Anmelden wieder da.')) return;
+        Cloud.abmelden(); save.stars = {}; save.programs = {}; save.builds = {}; save.owner = null; persist(); renderHome();
+      };
+    } else {
+      box.innerHTML = '<input id="codeIn" placeholder="Zugangscode" autocomplete="off" autocapitalize="characters" maxlength="12"><button class="btn primary" id="btnLogin">Anmelden</button><span class="msg" id="loginMsg">Ohne Code wird nur auf diesem Gerät gespeichert.</span>';
+      $('btnLogin').onclick = () => login($('codeIn').value);
+      $('codeIn').onkeydown = e => { if (e.key === 'Enter') login($('codeIn').value); };
+    }
+  }
+  async function login(code) {
+    const msg = $('loginMsg');
+    try {
+      if (msg) { msg.textContent = 'Anmelden …'; msg.classList.remove('err'); }
+      const st = await Cloud.mitCode(code);
+      await syncFromCloud(st);
+      renderHome();
+    } catch (e) { if (msg) { msg.textContent = '⚠ ' + e.message; msg.classList.add('err'); } }
+  }
+  // Stand aus der Datenbank übernehmen (anderes Gerät, oder Gerät wird geteilt)
+  async function syncFromCloud(st) {
+    if (save.owner !== st.code) { save.stars = {}; save.programs = {}; save.builds = {}; save.owner = st.code; save.unlockAll = false; }
+    try {
+      const rows = await Cloud.meineLoesungen();
+      for (const r of rows || []) {
+        if ((r.sterne || 0) > (save.stars[r.level] || 0)) save.stars[r.level] = r.sterne;
+        if (r.programm && !save.programs[r.level]) save.programs[r.level] = r.programm;
+        if (r.bau && !save.builds[r.level]) save.builds[r.level] = r.bau;
+      }
+    } catch (e) { /* offline: lokaler Stand */ }
+    persist();
   }
   $('unlockAll').onchange = e => { save.unlockAll = e.target.checked; persist(); renderHome(); };
   $('resetProgress').onclick = () => {
@@ -551,6 +596,7 @@
     sfx.fail();
     const n = SW.variantCount(level);
     setStatus('err', '⚠ ' + (n > 1 ? 'Testkarte ' + (variant + 1) + ': ' : '') + world.message);
+    if (Cloud && Cloud.angemeldet()) Cloud.versuch(level.id, false, world.message, { testkarte: variant, takte: world.tick });
     if (!level.swarm && world.error && world.error.agentId && world.error.agentId !== currentAgent && deviceDef(world.error.agentId)) {
       const errAgent = world.error.agentId;
       selectAgent(errAgent);
@@ -585,6 +631,10 @@
     let blocks = 0; for (const id in progs) blocks += SW.countBlocks(progs[id]);
     const prev = save.stars[level.id] || 0;
     if (st > prev) { save.stars[level.id] = st; persist(); }
+    if (Cloud && Cloud.angemeldet()) {
+      Cloud.versuch(level.id, true, null, { takte: res.tick, bloecke: blocks, testkarte: variant });
+      if (st >= prev) Cloud.loesung(level.id, st, res.tick, blocks, save.programs[level.id] || null, save.builds[level.id] || null);
+    }
     renderStars($('lvStars'), save.stars[level.id] || 0);
     setStatus('ok', '✓ ' + world.message);
     const par = level.par || {};
@@ -642,6 +692,12 @@
 
   renderHome();
   requestAnimationFrame(frame);
+  // QR-Code mit ?code=… meldet direkt an
+  (function () {
+    const m = /[?&]code=([A-Za-z0-9]+)/.exec(location.search);
+    if (m && Cloud) { history.replaceState(null, '', location.pathname); login(m[1]); }
+    else if (Cloud && Cloud.angemeldet()) syncFromCloud(Cloud.sitzung()).then(renderHome);
+  })();
   // Schriften nachladen → Bühne neu messen
   if (document.fonts) document.fonts.ready.then(() => {
     stage && stage.resize();

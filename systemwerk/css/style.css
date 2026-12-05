@@ -188,3 +188,11 @@ b, strong { font-weight: 600; }
 .colony-link > span:first-child { font-size: 28px; }
 .colony-link b { display: block; font-family: Orbitron, sans-serif; letter-spacing: .08em; color: #fdba74; }
 .colony-link small { color: var(--muted); font-size: 13px; }
+
+/* Anmeldung */
+.login-box { display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.login-box input { background: var(--panel2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 12px; font: 600 15px 'JetBrains Mono', monospace; letter-spacing: .12em; width: 170px; text-transform: uppercase; }
+.login-box .msg { color: var(--muted); font-size: 13px; width: 100%; text-align: center; }
+.login-box .msg.err { color: var(--red); }
+.login-box .who { font-size: 15px; } .login-box .who b { font-family: 'JetBrains Mono', monospace; letter-spacing: .1em; color: var(--cyan); }
+.login-box .who small { color: var(--muted); }

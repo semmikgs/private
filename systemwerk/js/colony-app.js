@@ -33,6 +33,14 @@
     });
     buildBar();
     bindUi();
+    if (Cloud && Cloud.angemeldet()) {
+      // neuerer Stand aus der Datenbank (anderes Gerät)?
+      Cloud.meineKolonie().then(r => {
+        if (!r || !r.spielstand) return;
+        const local = JSON.parse(localStorage.getItem(SAVE_KEY('auto')) || 'null');
+        if (!local || (r.spielstand.savedAt || 0) > (local.savedAt || 0) + 5000) { loadGame(r.spielstand); toast('☁ Spielstand von einem anderen Gerät geladen'); }
+      }).catch(() => {});
+    }
     const auto = localStorage.getItem(SAVE_KEY('auto'));
     if (auto) { try { loadGame(JSON.parse(auto)); toast('Willkommen zurück auf dem Mars!'); } catch (err) { console.warn(err); newGame('entdecker', 1); openMenu(); } }
     else { newGame('entdecker', 1); openMenu(); }
@@ -61,8 +69,20 @@
     renderGoals(); renderStockBar(); renderResearch();
   }
   function save(which) {
-    try { localStorage.setItem(SAVE_KEY(which || 'auto'), JSON.stringify(Object.assign(col.serialize(), { savedAt: Date.now() }))); return true; }
+    const data = Object.assign(col.serialize(), { savedAt: Date.now() });
+    if ((which || 'auto') === 'auto') cloudSave(data);
+    try { localStorage.setItem(SAVE_KEY(which || 'auto'), JSON.stringify(data)); return true; }
     catch (err) { toast('Speichern fehlgeschlagen'); return false; }
+  }
+  // Mit Code angemeldet: Stand für die Lehrkraft und für andere Geräte mitschicken
+  const Cloud = SW.Cloud;
+  function cloudSave(data) {
+    if (!Cloud || !Cloud.angemeldet()) return;
+    Cloud.kolonie({
+      modus: col.mode, schwierigkeit: col.diffKey, kapitel: col.mode === 'campaign' ? col.chapter + 1 : null, sol: col.sol,
+      crew: col.crew.length, ziele: col.goals.filter(g => g.done).length, ziele_gesamt: col.goals.length,
+      forschung: col.research.done.length, objekte: col.entities.length
+    }, data);
   }
 
   /* ---------- Bauleiste ---------- */
@@ -333,7 +353,9 @@
 
   /* ---------- Menü / Spielstände ---------- */
   function openMenu() {
-    const box = $('slots'); box.innerHTML = '<h3>Spielstände</h3>';
+    const box = $('slots');
+    const st = Cloud && Cloud.angemeldet() ? Cloud.sitzung() : null;
+    box.innerHTML = '<p class="muted">' + (st ? '👤 Angemeldet als <b>' + st.code + '</b> – dein Stand wird für deine Lehrkraft gespeichert.' : 'Nicht angemeldet: Der Stand bleibt auf diesem Gerät. (Anmelden mit Code auf der Systemwerk-Startseite.)') + '</p><h3>Spielstände</h3>';
     for (const n of ['auto', 1, 2, 3]) {
       const raw = localStorage.getItem(SAVE_KEY(n));
       const d = document.createElement('div'); d.className = 'slot';

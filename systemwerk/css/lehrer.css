@@ -1,0 +1,65 @@
+/* Systemwerk – Lehrerbereich */
+[hidden] { display: none !important; }
+body.lehrer { overflow: auto; height: auto; min-height: 100vh; background: radial-gradient(circle at 50% 0, #0f1a2e, var(--bg) 60%); }
+.l-karte { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 24px; margin: 60px auto; }
+.l-schmal { width: min(420px, 92vw); display: flex; flex-direction: column; gap: 10px; }
+.l-schmal .logo { font-size: 30px; }
+.feld { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.feld input, .feld textarea, .feld-inline select, textarea.breit { background: var(--panel2); color: var(--text); border: 1px solid var(--line-strong); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 15px; }
+.feld textarea { min-height: 180px; }
+textarea.breit { width: 100%; min-height: 90px; }
+.fehler { color: var(--red); margin: 0; }
+.klein { font-size: 12px; }
+.muted a { color: var(--cyan); }
+.l-kopf { display: flex; align-items: center; gap: 14px; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; flex-wrap: wrap; }
+.feld-inline { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; }
+.l-tabs { display: flex; gap: 4px; flex: 1; flex-wrap: wrap; }
+.l-tabs button { background: transparent; color: var(--muted); border: 1px solid transparent; border-radius: 8px; padding: 7px 12px; cursor: pointer; font-weight: 600; }
+.l-tabs button.on { color: var(--cyan); border-color: var(--line-strong); background: rgba(34,211,238,0.08); }
+.l-tabs.klein button { padding: 4px 10px; font-size: 13px; }
+.l-status { margin: 8px 16px; color: var(--muted); font-size: 13px; } .l-status.err { color: var(--red); }
+.blatt { padding: 6px 16px 40px; }
+.blatt h2 { font-family: Orbitron, sans-serif; font-size: 15px; letter-spacing: .08em; color: var(--cyan); margin: 26px 0 8px; }
+.l-scroll { overflow-x: auto; }
+table.matrix { border-collapse: collapse; font-size: 13px; }
+.matrix th, .matrix td { border: 1px solid rgba(148,163,184,0.15); padding: 3px 5px; text-align: center; white-space: nowrap; }
+.matrix th.welt { color: var(--wc); font-size: 11px; font-family: Orbitron, sans-serif; border-bottom: 2px solid var(--wc); }
+.matrix th.lvnr { color: var(--muted); font-weight: 600; min-width: 26px; } .matrix th.lvnr.ext { color: #64748b; font-style: italic; }
+.matrix td.name, .matrix th.name { text-align: left; position: sticky; left: 0; background: var(--panel); min-width: 150px; z-index: 1; }
+.matrix td.zelle { cursor: default; font-size: 11px; letter-spacing: -1px; min-width: 26px; height: 24px; }
+.matrix td[data-n] { cursor: pointer; } .matrix td[data-n]:hover { outline: 2px solid var(--cyan); }
+.matrix td.s1 { background: rgba(251,191,36,0.15); color: #fbbf24; } .matrix td.s2 { background: rgba(251,191,36,0.28); color: #fcd34d; } .matrix td.s3 { background: rgba(52,211,153,0.3); color: #6ee7b7; }
+.matrix td.versucht { color: #94a3b8; background: rgba(248,113,113,0.12); font-weight: 700; letter-spacing: 0; }
+.matrix td.sum { font-weight: 700; color: var(--amber); }
+tr.inaktiv td { opacity: 0.45; }
+table.liste { border-collapse: collapse; font-size: 14px; width: 100%; }
+.liste th, .liste td { border-bottom: 1px solid rgba(148,163,184,0.15); padding: 6px 8px; text-align: left; vertical-align: top; }
+.liste th { color: var(--muted); font-weight: 600; font-size: 12px; }
+.liste td.code, .code { font-family: 'JetBrains Mono', monospace; letter-spacing: .1em; }
+.liste .meld div { font-size: 12.5px; margin-bottom: 2px; }
+.qbar { display: inline-block; width: 70px; min-width: 70px; flex: none; height: 8px; background: rgba(148,163,184,0.2); border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.qbar i { display: block; height: 8px; background: linear-gradient(90deg, #fbbf24, #f87171); }
+.l-grid { display: grid; grid-template-columns: 1fr 280px; gap: 16px; align-items: start; }
+.l-grid > div { display: flex; flex-direction: column; gap: 10px; }
+.zeile { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.knopfreihe { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.liste .knopfreihe .btn { padding: 4px 10px; font-size: 12px; }
+.streifen { display: grid; grid-template-columns: 1fr 1fr; gap: 0; margin-top: 12px; }
+.streifen > div { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border: 1px dashed #64748b; background: #fff; color: #0b1322; }
+.st-text { display: flex; flex-direction: column; gap: 2px; }
+.st-text b { font-size: 16px; } .st-text .code { font-size: 22px; font-weight: 700; } .st-text small { color: #475569; font-size: 11px; }
+.modal-card.breit { width: min(1100px, 96vw); }
+.d-kopf { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.d-kopf h2 { font-size: 17px; margin: 0; }
+#dBlockly { height: 55vh; border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
+#dBlockly.leer { height: 0; border: none; }
+#dFehler ul { margin: 6px 0 0 18px; font-size: 14px; }
+#dFehler h3 { font-size: 13px; color: var(--amber); margin: 14px 0 0; }
+@media print {
+  body.lehrer { background: #fff; }
+  .l-kopf, .l-status, .nicht-drucken, #blatt-zugaenge > :not(#codeliste), #blatt-uebersicht, #blatt-kolonie, #blatt-fehler { display: none !important; }
+  #blatt-zugaenge, #codeliste { display: block !important; }
+  #codelisteTitel { color: #000; font-size: 18px; }
+  .streifen > div { break-inside: avoid; }
+}
+@media (max-width: 800px) { .l-grid { grid-template-columns: 1fr; } .streifen { grid-template-columns: 1fr; } }

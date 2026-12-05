@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Systemwerk – Lehrerbereich</title>
+<link rel="stylesheet" href="css/style.css?v=20261205d">
+<link rel="stylesheet" href="css/lehrer.css?v=20261205d">
+</head>
+<body class="lehrer">
+
+<!-- Anmeldung -->
+<section id="anmeldung" class="l-karte l-schmal">
+  <div class="logo">SYSTEM<span>WERK</span></div>
+  <h2>Lehrerbereich</h2>
+  <p class="muted">Anmeldung mit deinem Lehrerkonto – dasselbe wie im Zahlenwerk.</p>
+  <label class="feld"><span>E-Mail</span><input id="inMail" type="email" autocomplete="username"></label>
+  <label class="feld"><span>Passwort</span><input id="inPw" type="password" autocomplete="current-password"></label>
+  <p id="anmFehler" class="fehler" hidden></p>
+  <button class="btn primary" id="btnAnmelden">Anmelden</button>
+  <p class="muted klein"><a href="index.html">← zurück zu Systemwerk</a></p>
+</section>
+
+<!-- Hauptbereich -->
+<section id="haupt" hidden>
+  <header class="l-kopf">
+    <div class="logo small">SYSTEM<span>WERK</span></div>
+    <span class="muted">Lehrerbereich</span>
+    <label class="feld-inline">Klasse <select id="klasseWahl"></select></label>
+    <nav class="l-tabs">
+      <button data-blatt="uebersicht" class="on">Übersicht</button>
+      <button data-blatt="kolonie">Mars-Kolonie</button>
+      <button data-blatt="fehler">Fehlerhäufigkeit</button>
+      <button data-blatt="zugaenge">Zugänge</button>
+    </nav>
+    <button class="btn ghost" id="btnNeuLaden" title="Neu laden">⟳</button>
+    <button class="btn ghost" id="btnAbmelden">Abmelden</button>
+  </header>
+  <p id="status" class="l-status"></p>
+
+  <div class="blatt" id="blatt-uebersicht">
+    <p class="muted klein">★ = gelöst (Sterne) · Zahl in grau = Versuche ohne Lösung · Klick auf ein Feld zeigt das Programm und die Fehlermeldungen. <label><input type="checkbox" id="nurKern"> nur Kern-Level</label></p>
+    <div class="l-scroll"><table class="matrix" id="matrix"></table></div>
+  </div>
+
+  <div class="blatt" id="blatt-kolonie" hidden>
+    <div class="l-scroll"><table class="liste" id="kolonieTab"></table></div>
+  </div>
+
+  <div class="blatt" id="blatt-fehler" hidden>
+    <p class="muted klein">Je Level: wie viele Schüler es gelöst haben, wie viele Versuche scheiterten und welche Meldungen am häufigsten kamen.</p>
+    <div class="l-scroll"><table class="liste" id="fehlerTab"></table></div>
+  </div>
+
+  <div class="blatt" id="blatt-zugaenge" hidden>
+    <h2>Neue Zugänge anlegen</h2>
+    <p class="muted">Namen einfügen – einen je Zeile. Für jeden entsteht ein Konto mit eigenem Code.
+      In der Datenbank steht <b>nur der Code</b>. Die Zuordnung Name ↔ Code bleibt in diesem Browser gespeichert
+      (für die Übersicht) – und du kannst sie als Datei sichern.</p>
+    <div class="l-grid">
+      <label class="feld"><span>Namen</span><textarea id="inNamen" placeholder="Lena Ahrens&#10;Jonas Beckmann&#10;Mia Cordes"></textarea></label>
+      <div>
+        <label class="feld"><span>Klasse</span><input id="inKlasse" placeholder="9a"></label>
+        <label class="zeile"><input type="checkbox" id="qrDirekt"> <span><b>QR-Code meldet direkt an</b><br><small class="muted">Scannen genügt – wer den Streifen findet, kommt aber auch ins Konto.</small></span></label>
+        <button class="btn primary" id="btnAnlegen">Zugänge erzeugen</button>
+        <p id="zugFehler" class="fehler" hidden></p>
+        <p id="zugStand" class="muted"></p>
+      </div>
+    </div>
+
+    <div id="codeliste" hidden>
+      <h1 id="codelisteTitel">Systemwerk – Zugangscodes</h1>
+      <div class="knopfreihe nicht-drucken">
+        <button class="btn primary" id="btnDrucken">Drucken / als PDF</button>
+        <button class="btn ghost" id="btnSichern">Zuordnung als Datei sichern</button>
+      </div>
+      <div class="streifen" id="streifen"></div>
+    </div>
+
+    <h2>Konten der Klasse</h2>
+    <div class="l-scroll"><table class="liste" id="kontenTab"></table></div>
+
+    <h2>Namen zuordnen</h2>
+    <p class="muted">Gesicherte Zuordnung (Zeilen „CODE;Name“) hier einfügen – z. B. auf einem anderen Rechner. Bleibt nur in diesem Browser.</p>
+    <textarea id="inZuordnung" class="breit" placeholder="ACDE4679;Lena Ahrens"></textarea>
+    <div class="knopfreihe"><button class="btn ghost" id="btnZuordnen">Übernehmen</button><button class="btn ghost" id="btnStreifenNeu">Streifen aus Zuordnung drucken</button></div>
+  </div>
+</section>
+
+<!-- Detail: Programm eines Schülers -->
+<div id="detail" class="modal">
+  <div class="modal-card breit">
+    <div class="d-kopf"><h2 id="dTitel"></h2><button class="btn ghost" id="dZu">✕</button></div>
+    <p id="dInfo" class="muted"></p>
+    <div id="dTabs" class="l-tabs klein"></div>
+    <div id="dBlockly"></div>
+    <div id="dFehler"></div>
+  </div>
+</div>
+
+<script src="vendor/blockly_compressed.js?v=20261205d"></script>
+<script src="vendor/blockly_de.js?v=20261205d"></script>
+<script src="vendor/qrcode.js?v=20261205d"></script>
+<script src="js/engine.js?v=20261205d"></script>
+<script src="js/levels.js?v=20261205d"></script>
+<script src="js/levels-w2.js?v=20261205d"></script>
+<script src="js/levels-w3.js?v=20261205d"></script>
+<script src="js/levels-w4.js?v=20261205d"></script>
+<script src="js/levels-w5.js?v=20261205d"></script>
+<script src="js/levels-w6.js?v=20261205d"></script>
+<script src="js/levels-w7.js?v=20261205d"></script>
+<script src="js/levels-w8.js?v=20261205d"></script>
+<script src="js/levels-w9.js?v=20261205d"></script>
+<script src="js/cloud.js?v=20261205d"></script>
+<script src="js/blocks.js?v=20261205d"></script>
+<script src="js/lehrer.js?v=20261205d"></script>
+</body>
+</html>
