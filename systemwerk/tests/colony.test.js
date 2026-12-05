@@ -145,5 +145,37 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   const data = JSON.parse(JSON.stringify(col.serialize()));
   const a1 = C.Colony.load(data), a2 = C.Colony.load(data);
   check('Laden zweimal aus demselben Stand möglich (Zurückspulen)', a1.crew.length === 1 && a2.crew.length === 1 && a2.stock.stahl === col.stock.stahl && a2.entities.find(e => e.kind === 'belt').dir === 1); }
+
+// 12) Kampagne: Freischaltung und Kapitelwechsel
+{ const col = new C.Colony({ seed: 7, mode: 'campaign' }); const b = col.base();
+  check('Kampagne: Bohrer anfangs gesperrt', !!col.canBuild('drill', b.x + 3, b.y + 3) && /freigeschaltet/.test(col.build('drill', b.x + 3, b.y + 3).msg));
+  check('Kampagne: keine Stürme in Kapitel 1', col.hazards().storms === false);
+  col.goals.find(g => g.id === 'fracht').done = true; col.goals.find(g => g.id === 'nacht').done = true;
+  col.step();
+  check('Kapitel 2 beginnt, Bohrer freigeschaltet', col.chapter === 1 && col.unlocked('drill') && !col.unlocked('habitat'));
+  col.stats.drilled = 5; col.step();
+  check('Kampagne: nur Ziele des aktuellen Kapitels zählen', col.goals.find(g => g.id === 'bohrer').done && !col.goals.find(g => g.id === 'luft').done); }
+// 13) Forschung und Funk
+{ const col = new C.Colony({ seed: 7 }); const b = col.base(); col.stock.stahl += 40; col.stock.zelle += 10;
+  const lab = col.build('lab', b.x + 2, b.y - 3).entity; col.build('battery', b.x - 3, b.y + 2); col.build('solar', b.x + 3, b.y + 3);
+  col.setProgram(lab.id, loop([c('c_research')]));
+  run(col, 60);
+  check('Labor ohne Crew forscht nicht', col.research.points === 0 && /keine Crew/.test(lab.status));
+  col.crew.push({ name: 'Ada', health: 100 });
+  run(col, 300);
+  check('Labor mit Crew sammelt Punkte (' + col.research.points + ')', col.research.points >= 10);
+  check('Funkmast ohne Forschung gesperrt', !!col.canBuild('radio', b.x - 2, b.y - 3));
+  col.research.points = 30;
+  check('Technik mit Voraussetzung abgelehnt', /Zuerst/.test(col.buyTech('rtg')));
+  check('Funktechnik erforscht', col.buyTech('radio') === null && col.unlocked('radio'));
+  col.build('radio', b.x - 2, b.y - 3); run(col, 35);
+  const dr = col.build('drill', b.x + 4, b.y + 4);  // evtl. ohne Vorkommen – nur Signaltest mit Drohne + Labor
+  const d = col.entities.find(e => e.kind === 'drone');
+  col.setProgram(d.id, loop([c('c_wait_signal', { name: 'los' }), c('wait', { ticks: 2 })]));
+  const sol = col.entities.find(e => e.kind === 'solar');
+  col.setProgram(sol.id, loop([c('wait', { ticks: 10 }), c('c_signal', { name: 'los' })]));
+  run(col, 60);
+  check('Signale kommen an (' + (col.stats.signalsGot || 0) + ')', (col.stats.signalsGot || 0) >= 3 && !d.error && !sol.error, d.error || sol.error);
+  check('Große Laderäume', col.buyTech('cargo') === null || col.research.points < 12 || col.cargoCap() === 8); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

@@ -121,6 +121,25 @@
       for (let k = 0; k < 5; k++) { const pl = new T.Mesh(new T.ConeGeometry(0.06, 0.18, 6), mat(0x65a30d)); pl.position.set(-0.32 + k * 0.16, 0.15, (k % 2) * 0.12 - 0.06); g.add(pl); }
       parts.lamp = at(box(0.7, 0.03, 0.05, mat(0xc084fc, { emissive: 0xc084fc, emissiveIntensity: 0 })), 0, 0.32, 0); g.add(parts.lamp);
     }
+    if (kind === 'lab') {
+      g.add(at(box(0.8, 0.32, 0.6, M.white), 0, 0.16, 0));
+      const dome = new T.Mesh(new T.SphereGeometry(0.22, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.glass); g.add(at(dome, 0.15, 0.32, 0));
+      g.add(at(cyl(0.02, 0.02, 0.4, M.metal, 6), -0.25, 0.52, 0.1));
+      parts.light = at(new T.Mesh(new T.SphereGeometry(0.05, 8, 6), mat(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 0 })), 0.15, 0.4, 0); g.add(parts.light);
+    }
+    if (kind === 'radio') {
+      g.add(at(box(0.4, 0.08, 0.4, M.grey), 0, 0.04, 0));
+      for (let k = 0; k < 3; k++) { const a = k * Math.PI * 2 / 3; const leg = box(0.03, 1.5, 0.03, M.metal); leg.position.set(Math.cos(a) * 0.1, 0.75, Math.sin(a) * 0.1); g.add(leg); }
+      const dish = new T.Mesh(new T.ConeGeometry(0.2, 0.08, 14, 1, true), M.white); dish.rotation.x = Math.PI / 2.4; g.add(at(dish, 0, 1.35, 0.12));
+      parts.light = at(new T.Mesh(new T.SphereGeometry(0.05, 8, 6), mat(0xef4444, { emissive: 0xef4444, emissiveIntensity: 1 })), 0, 1.55, 0); g.add(parts.light);
+      parts.wave = new T.Mesh(new T.RingGeometry(0.3, 0.36, 32), new T.MeshBasicMaterial({ color: 0x2dd4bf, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false }));
+      parts.wave.rotation.x = -Math.PI / 2; parts.wave.position.y = 1.4; g.add(parts.wave);
+    }
+    if (kind === 'rtg') {
+      g.add(at(cyl(0.22, 0.26, 0.5, M.dark, 10), 0, 0.25, 0));
+      for (let k = 0; k < 8; k++) { const f = box(0.04, 0.42, 0.14, M.metal); const a = k * Math.PI / 4; f.position.set(Math.cos(a) * 0.27, 0.25, Math.sin(a) * 0.27); f.rotation.y = -a; g.add(f); }
+      g.add(at(cyl(0.12, 0.12, 0.06, mat(0xfacc15, { emissive: 0xfacc15, emissiveIntensity: 0.6 }), 10), 0, 0.53, 0));
+    }
     if (kind === 'rocket') {
       g.add(at(cyl(0.16, 0.22, 1.2, M.white, 12), 0, 0.6, 0));
       g.add(at(new T.Mesh(new T.ConeGeometry(0.16, 0.35, 12), M.orange), 0, 1.37, 0));
@@ -143,7 +162,8 @@
     constructor(canvas, col) {
       this.canvas = canvas;
       this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-      this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, 2));
+      const touch = global.matchMedia && global.matchMedia('(pointer: coarse)').matches;
+      this.renderer.setPixelRatio(Math.min(global.devicePixelRatio || 1, touch ? 1.5 : 2));
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = T.PCFSoftShadowMap;
       this.scene = new T.Scene();
@@ -153,7 +173,7 @@
       this.target = new T.Vector3();
       this.hemi = new T.HemisphereLight(0xffe4c4, 0x3b1d0e, 0.6); this.scene.add(this.hemi);
       this.sun = new T.DirectionalLight(0xfff1e0, 1.6);
-      this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
+      this.sun.castShadow = true; this.sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
       const sc = this.sun.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 80;
       this.sun.shadow.bias = -0.0008;
       this.scene.add(this.sun); this.scene.add(this.sun.target);
@@ -471,6 +491,8 @@
         }
         if (e.kind === 'electrolysis') { const on = e.action && e.action.type === 'c_split' && e.busy > 0 && e.need; P.bub.visible = !!on; if (on) P.bub.position.y = 0.75 + ((t * 0.8) % 1) * 0.4; }
         if (e.kind === 'greenhouse') P.lamp.material.emissiveIntensity = e.lamp ? 1.5 : 0;
+        if (e.kind === 'lab') P.light.material.emissiveIntensity = e.researching ? 1 + Math.sin(t * 6) * 0.5 : 0;
+        if (e.kind === 'radio') { P.light.material.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.5 : 0.1; const k = this.col.lastSignal != null ? (this.col.tick - this.col.lastSignal) / 6 : 9; P.wave.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; P.wave.scale.setScalar(1 + Math.max(0, Math.min(1, k)) * 4); }
         // Schaden
         const dmg = e.hp < 50 && e.kind !== 'drone' && e.kind !== 'belt';
         P.smoke.visible = dmg;

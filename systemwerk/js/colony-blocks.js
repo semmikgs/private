@@ -23,6 +23,11 @@
     Object.assign({ type: 'c_grow', message0: '🌱  lass Pflanzen wachsen', colour: COL.work, tooltip: '1 Wasser + Licht → 2 Nahrung. Dauert 40 Takte.' }, stmt),
     Object.assign({ type: 'c_lamp', message0: '💡  Pflanzenlampe %1', args0: [{ type: 'field_dropdown', name: 'ON', options: [['an', 'on'], ['aus', 'off']] }], colour: COL.power, tooltip: 'Licht für die Pflanzen in der Nacht – kostet Strom.' }, stmt),
     Object.assign({ type: 'c_repair', message0: '🔧  repariere', colour: COL.work, tooltip: 'Repariert das Gebäude, an dem die Drohne steht (+25 %, kostet 1 Stahl).' }, stmt),
+    Object.assign({ type: 'c_research', message0: '🔬  forsche', colour: COL.work, tooltip: 'Bringt 2 Forschungspunkte (30 Takte, braucht Crew und Strom).' }, stmt),
+    Object.assign({ type: 'c_signal', message0: '📡  sende Signal %1', args0: [{ type: 'field_input', name: 'N', text: 'voll' }], colour: '#0d9488', tooltip: 'Funkt ein Signal an alle Objekte (braucht einen Funkmast).' }, stmt),
+    Object.assign({ type: 'c_wait_signal', message0: '📡  warte auf Signal %1', args0: [{ type: 'field_input', name: 'N', text: 'voll' }], colour: '#0d9488', tooltip: 'Wartet, bis jemand dieses Signal sendet.' }, stmt),
+    { type: 'c_got_signal', message0: '📡 Signal %1 empfangen?', args0: [{ type: 'field_input', name: 'N', text: 'voll' }], output: 'Boolean', colour: '#0d9488', tooltip: 'Wahr, wenn das Signal in den letzten 10 Takten gesendet wurde.' },
+    { type: 'c_points', message0: '🔬 Forschungspunkte', output: 'Number', colour: COL.sens },
     { type: 'c_item', message0: 'Teil da?', output: 'Boolean', colour: COL.sens },
     { type: 'c_item_is', message0: 'Teil ist %1 ?', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS.slice(0, 6) }], output: 'Boolean', colour: COL.sens },
     { type: 'c_lamp_on', message0: 'Lampe an?', output: 'Boolean', colour: COL.sens },
@@ -52,13 +57,14 @@
   const ACTIONS = {
     drone: ['c_fly', 'c_mine', 'c_pickup', 'c_unload', 'c_charge', 'c_repair'],
     drill: ['c_drill', 'c_output'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process', 'c_output'],
-    sorter: ['c_sort'], electrolysis: ['c_split'], greenhouse: ['c_grow', 'c_lamp']
+    sorter: ['c_sort'], electrolysis: ['c_split'], greenhouse: ['c_grow', 'c_lamp'], lab: ['c_research']
   };
   const SENSORS = {
     drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare'],
     drill: ['c_buffer', 'c_deposit', 'c_hp'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_input', 'c_buffer', 'c_hp'],
-    sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_hp']
+    sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
   };
+  const RADIO = ['c_signal', 'c_wait_signal', 'c_got_signal'];
   const COMMON_SENS = ['c_night', 'c_storm', 'c_storm_warn', 'c_power', 'c_stock'];
   const CTRL = ['sw_forever', 'sw_repeat', 'sw_until', 'sw_if', 'sw_if_else', 'sw_wait', 'sw_stop'];
   const LOGIC = ['sw_compare', 'sw_and', 'sw_not'];
@@ -79,9 +85,10 @@
     if (t === 'sw_wait') return { kind: 'block', type: t, fields: { N: 10 } };
     return SW.toolboxBlock(t, fakeLevel);
   };
-  C.toolboxFor = function (kind) {
+  C.toolboxFor = function (kind, col) {
     const groups = [
       [C.KINDS[kind].name, ACTIONS[kind] || []],
+      ['Funk', col && col.has('radio') ? RADIO : []],
       ['Steuerung', CTRL],
       ['Sensoren', (SENSORS[kind] || []).concat(COMMON_SENS)],
       ['Bedingungen', LOGIC],
@@ -99,17 +106,23 @@
   };
 
   // Block → Ausdruck / Befehl (Erweiterung der Systemwerk-Übersetzung)
-  const SENS_ARG = { c_at: 'W', c_stock: 'R', c_input: 'R', c_item_is: 'R' };
+  const SENS_ARG = { c_at: 'W', c_stock: 'R', c_input: 'R', c_item_is: 'R', c_got_signal: 'N' };
   SW.exprHook = function (b) {
-    if (/^c_/.test(b.type) && !ACTIONS_ALL.includes(b.type)) return { type: 'sensor', s: b.type, arg: SENS_ARG[b.type] ? b.getFieldValue(SENS_ARG[b.type]) : undefined };
+    if (/^c_/.test(b.type) && !ACTIONS_ALL.includes(b.type)) {
+      let arg = SENS_ARG[b.type] ? b.getFieldValue(SENS_ARG[b.type]) : undefined;
+      if (b.type === 'c_got_signal') arg = String(arg || '').trim().toLowerCase();
+      return { type: 'sensor', s: b.type, arg };
+    }
     return null;
   };
-  const ACTIONS_ALL = [].concat(...Object.values(ACTIONS));
+  const ACTIONS_ALL = [].concat(...Object.values(ACTIONS), ['c_signal', 'c_wait_signal']);
   SW.nodeHook = function (b, h) {
     const id = b.id;
     switch (b.type) {
       case 'c_fly': return { type: 'c_fly', target: b.getFieldValue('T'), id };
       case 'c_mine': case 'c_pickup': case 'c_unload': case 'c_charge': case 'c_drill': case 'c_output': case 'c_split': case 'c_grow': case 'c_repair': return { type: b.type, id };
+      case 'c_research': return { type: 'c_research', id };
+      case 'c_signal': case 'c_wait_signal': return { type: b.type, name: String(b.getFieldValue('N') || '').trim().toLowerCase(), id };
       case 'c_sort': return { type: 'c_sort', way: b.getFieldValue('W'), id };
       case 'c_lamp': return { type: 'c_lamp', on: b.getFieldValue('ON') === 'on', id };
       case 'c_panels': return { type: 'c_panels', state: b.getFieldValue('STATE'), id };

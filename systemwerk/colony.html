@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Systemwerk – Mars-Kolonie</title>
-<link rel="stylesheet" href="css/style.css?v=20261205g">
-<link rel="stylesheet" href="css/colony.css?v=20261205g">
+<link rel="stylesheet" href="css/style.css?v=20261205i">
+<link rel="stylesheet" href="css/colony.css?v=20261205i">
 </head>
 <body class="colony">
 
@@ -29,10 +29,12 @@
     <button class="btn ghost" data-speed="2">2×</button>
     <button class="btn ghost" data-speed="4">4×</button>
   </div>
+  <button class="btn ghost" id="btnResearch" title="Forschung">🔬 0</button>
   <button class="btn ghost" id="btnMenu" title="Spielstand">💾</button>
 </header>
 
 <!-- Bauleiste -->
+<button class="btn ghost" id="bbToggle" title="Bauleiste ein/aus">🏗</button>
 <nav id="buildbar"></nav>
 
 <!-- Kamera -->
@@ -44,7 +46,7 @@
 
 <!-- Ziele + Protokoll -->
 <aside id="side">
-  <div class="box" id="goalsBox"><div class="box-h" id="goalsHead">🏅 Ziele <span id="goalsCount"></span></div><div id="goals"></div></div>
+  <div class="box" id="goalsBox"><div class="box-h" id="goalsHead"><span id="goalsTitle">🏅 Ziele</span> <span id="goalsCount"></span></div><div id="goals"></div></div>
   <div class="box" id="logBox"><div id="log"></div></div>
 </aside>
 
@@ -63,6 +65,22 @@
 
 <div id="toast"></div>
 
+<div id="story" class="modal">
+  <div class="modal-card">
+    <div class="logo" id="storyTitle" style="font-size:24px"></div>
+    <p id="storyText" style="font-size:16px"></p>
+    <div id="storyMeta"></div>
+    <div class="row"><button class="btn primary" id="btnStoryOk">Los geht's</button></div>
+  </div>
+</div>
+<div id="research" class="modal">
+  <div class="modal-card">
+    <div class="logo" style="font-size:24px">🔬 FORSCHUNG</div>
+    <p class="muted">Forschungspunkte: <b id="rPoints">0</b> – sie entstehen im Labor, wenn Crew da ist.</p>
+    <div id="techs" class="techs"></div>
+    <div class="row"><button class="btn ghost" id="btnResearchClose">Schließen</button></div>
+  </div>
+</div>
 <div id="crisis" class="modal">
   <div class="modal-card">
     <div class="logo" id="crisisTitle">KRISE</div>
@@ -79,6 +97,10 @@
     <p class="muted">Baue eine Kolonie auf dem Mars. Jedes Objekt wird mit Blöcken programmiert – überleben kann sie nur, wenn die Systeme gut zusammenarbeiten.</p>
     <div id="slots"></div>
     <h3>Neue Kolonie</h3>
+    <div class="diff mode">
+      <label><input type="radio" name="mode" value="campaign" checked><b>📖 Kampagne</b><span>5 Kapitel, Schritt für Schritt</span></label>
+      <label><input type="radio" name="mode" value="free"><b>🌍 Freies Spiel</b><span>alles offen, Zufallskatastrophen</span></label>
+    </div>
     <div class="diff" id="diff">
       <label><input type="radio" name="diff" value="entdecker" checked><b>Entdecker</b><span>viel Material, seltene Stürme</span></label>
       <label><input type="radio" name="diff" value="kolonist"><b>Kolonist</b><span>knapper, häufigere Stürme</span></label>
@@ -90,14 +112,14 @@
   </div>
 </div>
 
-<script src="vendor/three.min.js?v=20261205g"></script>
-<script src="vendor/blockly_compressed.js?v=20261205g"></script>
-<script src="vendor/blockly_de.js?v=20261205g"></script>
-<script src="js/engine.js?v=20261205g"></script>
-<script src="js/blocks.js?v=20261205g"></script>
-<script src="js/colony-sim.js?v=20261205g"></script>
-<script src="js/colony-blocks.js?v=20261205g"></script>
-<script src="js/colony-view.js?v=20261205g"></script>
-<script src="js/colony-app.js?v=20261205g"></script>
+<script src="vendor/three.min.js?v=20261205i"></script>
+<script src="vendor/blockly_compressed.js?v=20261205i"></script>
+<script src="vendor/blockly_de.js?v=20261205i"></script>
+<script src="js/engine.js?v=20261205i"></script>
+<script src="js/blocks.js?v=20261205i"></script>
+<script src="js/colony-sim.js?v=20261205i"></script>
+<script src="js/colony-blocks.js?v=20261205i"></script>
+<script src="js/colony-view.js?v=20261205i"></script>
+<script src="js/colony-app.js?v=20261205i"></script>
 </body>
 </html>
