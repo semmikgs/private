@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Vokabeltrainer Englisch</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#1d2433; --muted:#6b7385; --line:#e2e6ee;
+    --acc:#2f6fdb; --acc2:#e8f0fd; --ok:#1f9d55; --okbg:#e3f6ea; --bad:#d64545; --badbg:#fbe6e6; --warn:#c98a00;
+    --r:16px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#12151c; --card:#1b2029; --ink:#e8ebf2; --muted:#9aa2b4; --line:#2b3240;
+      --acc:#6a9cf0; --acc2:#1f2a3d; --ok:#4cc382; --okbg:#173326; --bad:#ef6b6b; --badbg:#3a1d1f; }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  .wrap{max-width:760px;margin:0 auto;padding:18px 16px 40px}
+  h1{font-size:26px;margin:6px 0 14px}
+  h2{font-size:15px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:22px 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .btn{background:var(--acc);color:#fff;border-radius:12px;padding:14px 18px;font-weight:600;width:100%;font-size:18px}
+  .btn:disabled{opacity:.4}
+  .btn.ghost{background:var(--acc2);color:var(--acc)}
+  .row{display:flex;gap:10px;align-items:center}
+  .muted{color:var(--muted)}
+  .small{font-size:14px}
+  /* Kapitel */
+  .chap{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line)}
+  .chap:last-child{border-bottom:0}
+  .chap input{width:24px;height:24px;accent-color:var(--acc);flex:none}
+  .chap .info{flex:1;min-width:0}
+  .chap .t{font-weight:600}
+  .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;display:flex;margin-top:6px}
+  .bar i{display:block;height:100%}
+  .chap .act{color:var(--acc);font-size:14px;padding:8px}
+  /* Segmente */
+  .seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+  .seg button{flex:1;padding:10px 6px;border-radius:9px;font-weight:600;color:var(--muted)}
+  .seg button.on{background:var(--acc);color:#fff}
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .mode{background:var(--card);border:2px solid var(--line);border-radius:var(--r);padding:14px;text-align:left}
+  .mode b{display:block;font-size:17px}
+  .mode span{font-size:13px;color:var(--muted)}
+  .mode.on{border-color:var(--acc);background:var(--acc2)}
+  .toggle{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .switch{width:52px;height:30px;border-radius:15px;background:var(--line);position:relative;flex:none;transition:.2s}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:.2s;box-shadow:0 1px 3px #0003}
+  .switch.on{background:var(--acc)}
+  .switch.on::after{left:25px}
+  /* Fächer */
+  .boxes{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;text-align:center}
+  .boxes div{background:var(--bg);border-radius:10px;padding:8px 2px}
+  .boxes b{display:block;font-size:20px}
+  .boxes span{font-size:11px;color:var(--muted)}
+  /* Übung */
+  .top{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+  .top .x{font-size:26px;padding:4px 10px;color:var(--muted)}
+  .prog{flex:1;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+  .prog i{display:block;height:100%;background:var(--acc);transition:width .3s}
+  .q{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:34px 20px;text-align:center;min-height:180px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:10px}
+  .q .lang{font-size:13px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  .q .w{font-size:34px;font-weight:700;word-break:break-word}
+  .q .a{font-size:26px;font-weight:600;color:var(--acc)}
+  .speak{font-size:22px;padding:4px 10px;border-radius:10px;background:var(--acc2)}
+  .flip{perspective:1000px;cursor:pointer}
+  .opts{display:grid;gap:10px;margin-top:16px}
+  .opt{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px;font-size:20px;font-weight:600;text-align:center}
+  .opt.ok{border-color:var(--ok);background:var(--okbg)}
+  .opt.bad{border-color:var(--bad);background:var(--badbg)}
+  input.type{width:100%;font:inherit;font-size:24px;padding:14px 16px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);margin-top:16px;text-align:center}
+  input.type:focus{outline:none;border-color:var(--acc)}
+  .fb{margin-top:14px;border-radius:14px;padding:14px;text-align:center;font-weight:600;font-size:18px}
+  .fb.ok{background:var(--okbg);color:var(--ok)}
+  .fb.bad{background:var(--badbg);color:var(--bad)}
+  .fb.warn{background:var(--acc2);color:var(--warn)}
+  .fb .sol{display:block;color:var(--ink);font-size:22px;margin-top:4px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .btn.no{background:var(--bad)} .btn.yes{background:var(--ok)}
+  /* Zuordnen */
+  .match{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .match .col{display:grid;gap:10px;align-content:start}
+  .tile{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:16px 10px;font-size:18px;font-weight:600;min-height:64px;transition:opacity .3s}
+  .tile.sel{border-color:var(--acc);background:var(--acc2)}
+  .tile.bad{border-color:var(--bad);background:var(--badbg)}
+  .tile.done{border-color:var(--ok);background:var(--okbg);opacity:.35;pointer-events:none}
+  /* Ergebnis */
+  .big{font-size:48px;font-weight:800;text-align:center;margin:10px 0 0}
+  .list div{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line)}
+  .list div:last-child{border-bottom:0}
+  details summary{cursor:pointer;color:var(--muted);padding:6px 0}
+  .hint{font-size:13px;color:var(--muted);margin-top:6px}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+
+<script src="vokabeln.js"></script>
+<script>
+(() => {
+'use strict';
+const DATA = window.VOKABELN || [];
+const KEY = 'vokabeltrainer_v1';
+const $app = document.getElementById('app');
+
+/* ---------- Speicher ---------- */
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ return {}; } }
+let S = Object.assign({ p:{}, arch:{}, off:[], dir:'ed', mode:'mc', len:20, hard:false }, load());
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+/* ---------- Wörter aufbereiten ---------- */
+function alts(str){
+  const out = [];
+  str.split(';').forEach(part => {
+    part = part.trim(); if(!part) return;
+    if(/\(.*\)/.test(part)){
+      out.push(part.replace(/\(.*?\)/g,'')); out.push(part.replace(/[()]/g,''));
+    } else out.push(part);
+  });
+  return [...new Set(out.map(norm).filter(Boolean))];
+}
+function norm(s){
+  return s.toLowerCase().replace(/[’`´]/g,"'").replace(/[.!?,]/g,' ')
+    .replace(/-\s*$/,'').replace(/-(\s|$)/g,' ')
+    .replace(/^\s*(to|the|a|an|der|die|das|ein|eine)\s+/,'')
+    .replace(/\s+/g,' ').trim();
+}
+const ITEMS = [];
+DATA.forEach(ch => ch.woerter.forEach(([en,de]) => ITEMS.push({ cid:ch.id, en, de, ea:alts(en), da:alts(de), key:ch.id+'|'+en })));
+
+function isArchived(ch){ return (ch.id in S.arch) ? S.arch[ch.id] : !!ch.archiv; }
+function activeChapters(){ return DATA.filter(c => !isArchived(c)); }
+function selectedIds(){
+  return activeChapters().map(c => c.id).filter(id => !S.off.includes(id));
+}
+
+/* Fortschritt: Fach 0 = neu, 1–5 Leitner-Fächer */
+function prog(item, dir){ return S.p[item.key+'|'+dir] || { b:0, w:0, r:0 }; }
+function setProg(item, dir, v){ S.p[item.key+'|'+dir] = v; }
+function grade(item, dir, correct, opts={}){
+  const p = Object.assign({}, prog(item, dir));
+  if(correct){ p.b = opts.keep ? Math.max(1, p.b) : Math.min(5, Math.max(1, p.b) + 1); p.r = (p.r||0) + 1; }
+  else { p.b = 1; p.w = (p.w||0) + 1; }
+  p.t = Date.now();
+  setProg(item, dir, p); save();
+}
+function weight(item, dir){
+  const p = prog(item, dir);
+  if(p.b === 0) return 8;
+  return { 1:16, 2:6, 3:3, 4:1.5, 5:.5 }[p.b];
+}
+
+/* ---------- Frage-/Antwortseite ---------- */
+const promptOf = (it, d) => d === 'ed' ? it.en : it.de;
+const answerOf = (it, d) => d === 'ed' ? it.de : it.en;
+const pAlts = (it, d) => d === 'ed' ? it.ea : it.da;
+const aAlts = (it, d) => d === 'ed' ? it.da : it.ea;
+const overlap = (a, b) => a.some(x => b.includes(x));
+function clash(a, b, d){ return a !== b && (overlap(pAlts(a,d), pAlts(b,d)) || overlap(aAlts(a,d), aAlts(b,d))); }
+function accepted(it, d){
+  // eigene Antworten + Antworten von Wörtern mit gleicher Bedeutung (z. B. sight / attraction)
+  let acc = [...aAlts(it,d)];
+  ITEMS.forEach(o => { if(o !== it && overlap(pAlts(o,d), pAlts(it,d))) acc.push(...aAlts(o,d)); });
+  return [...new Set(acc)];
+}
+
+/* ---------- Hilfen ---------- */
+const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.random()*(i+1)|0; [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function lev(a, b){
+  const m = a.length, n = b.length, d = Array.from({length:m+1}, (_,i) => [i, ...Array(n).fill(0)]);
+  for(let j=1;j<=n;j++) d[0][j] = j;
+  for(let i=1;i<=m;i++) for(let j=1;j<=n;j++)
+    d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1]===b[j-1]?0:1));
+  return d[m][n];
+}
+let voice = null;
+function speak(text){
+  try{
+    const u = new SpeechSynthesisUtterance(text.replace(/\(.*?\)/g,''));
+    u.lang = 'en-GB'; u.rate = .9;
+    if(!voice){ voice = speechSynthesis.getVoices().find(v => /en[-_]GB/i.test(v.lang)) || null; }
+    if(voice) u.voice = voice;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }catch(e){}
+}
+const speakBtn = (it, d, side) => {
+  const showEn = (side === 'p') ? d === 'ed' : d === 'de';
+  return showEn ? `<button class="speak" data-say="${esc(it.en)}" aria-label="vorlesen">🔊</button>` : '';
+};
+$app.addEventListener('click', e => { const b = e.target.closest('[data-say]'); if(b){ e.stopPropagation(); speak(b.dataset.say); } });
+
+/* ---------- Startseite ---------- */
+const MODES = {
+  card:  ['Karteikarte', 'Umdrehen und selbst bewerten'],
+  mc:    ['Auswahl', '4 Antworten, eine stimmt'],
+  type:  ['Eintippen', 'Wort selbst schreiben'],
+  match: ['Zuordnen', '5 Paare verbinden']
+};
+const BOXCOL = ['var(--line)','#d64545','#e8833a','#e2b93b','#7cc36b','#1f9d55'];
+
+function boxCounts(items, dirs){
+  const c = [0,0,0,0,0,0];
+  items.forEach(it => dirs.forEach(d => c[prog(it,d).b]++));
+  return c;
+}
+function barHtml(c){
+  const tot = c.reduce((a,b)=>a+b,0) || 1;
+  return `<div class="bar">${[1,2,3,4,5,0].map(i => `<i style="width:${c[i]/tot*100}%;background:${BOXCOL[i]}"></i>`).join('')}</div>`;
+}
+
+function home(){
+  const act = activeChapters(), arch = DATA.filter(isArchived), sel = selectedIds();
+  const chapRow = (ch, archived) => {
+    const its = ITEMS.filter(i => i.cid === ch.id);
+    const c = boxCounts(its, ['ed','de']);
+    return `<div class="chap">
+      ${archived ? '' : `<input type="checkbox" data-sel="${ch.id}" ${sel.includes(ch.id)?'checked':''}>`}
+      <div class="info"><div class="t">${esc(ch.titel)}</div>
+        <div class="small muted">${its.length} Wörter${ch.quelle ? ' · '+esc(ch.quelle) : ''}</div>${barHtml(c)}</div>
+      <button class="act" data-arch="${ch.id}">${archived ? 'Zurückholen' : 'Archivieren'}</button>
+    </div>`;
+  };
+  const selItems = ITEMS.filter(i => sel.includes(i.cid));
+  const c = boxCounts(selItems, ['ed','de']);
+  const pool = buildPool();
+
+  $app.innerHTML = `
+    <h1>Vokabeltrainer 🇬🇧 ↔ 🇩🇪</h1>
+    <h2>Kapitel</h2>
+    <div class="card">${act.length ? act.map(ch => chapRow(ch,false)).join('') : '<div class="muted">Keine aktiven Kapitel.</div>'}</div>
+    ${arch.length ? `<details class="card" style="margin-top:10px"><summary>Archiv (${arch.length})</summary>${arch.map(ch => chapRow(ch,true)).join('')}</details>` : ''}
+
+    <h2>Richtung</h2>
+    <div class="seg" id="dir">
+      <button data-v="ed" class="${S.dir==='ed'?'on':''}">Englisch → Deutsch</button>
+      <button data-v="de" class="${S.dir==='de'?'on':''}">Deutsch → Englisch</button>
+      <button data-v="mix" class="${S.dir==='mix'?'on':''}">Gemischt</button>
+    </div>
+
+    <h2>Übungsform</h2>
+    <div class="modes">${Object.entries(MODES).map(([k,[t,s]]) => `<button class="mode ${S.mode===k?'on':''}" data-mode="${k}"><b>${t}</b><span>${s}</span></button>`).join('')}</div>
+
+    <h2>Umfang</h2>
+    <div class="seg" id="len">${[10,20,30].map(n => `<button data-v="${n}" class="${S.len===n?'on':''}">${n} Wörter</button>`).join('')}</div>
+    <div class="card toggle" style="margin-top:10px">
+      <div><b>Nur schwierige Wörter</b><div class="small muted">Wörter aus Fach 1 und 2, die schon falsch waren</div></div>
+      <button class="switch ${S.hard?'on':''}" id="hard" aria-label="Nur schwierige Wörter"></button>
+    </div>
+
+    <div style="margin-top:20px"><button class="btn" id="start" ${pool.length?'':'disabled'}>Los geht's${pool.length ? ` (${Math.min(S.len,pool.length)})` : ''}</button></div>
+    ${!pool.length && S.hard ? '<div class="hint" style="text-align:center">Keine schwierigen Wörter in der Auswahl. 👍</div>' : ''}
+
+    <h2>Karteikasten (Auswahl, beide Richtungen)</h2>
+    <div class="card">
+      <div class="boxes">
+        <div><b>${c[0]}</b><span>neu</span></div>
+        ${[1,2,3,4,5].map(i => `<div style="box-shadow:inset 0 -4px 0 ${BOXCOL[i]}"><b>${c[i]}</b><span>Fach ${i}</span></div>`).join('')}
+      </div>
+      <div class="hint">Richtig → ein Fach weiter. Falsch → zurück in Fach 1. Wörter in Fach 1 kommen am häufigsten dran.</div>
+    </div>
+    <details style="margin-top:14px"><summary class="small">Lernstand zurücksetzen</summary>
+      <button class="btn ghost" id="reset" style="margin-top:8px">Gesamten Lernstand löschen</button></details>
+  `;
+
+  $app.querySelectorAll('[data-sel]').forEach(cb => cb.onchange = () => {
+    S.off = S.off.filter(id => id !== cb.dataset.sel);
+    if(!cb.checked) S.off.push(cb.dataset.sel);
+    save(); home();
+  });
+  $app.querySelectorAll('[data-arch]').forEach(b => b.onclick = () => {
+    const ch = DATA.find(c => c.id === b.dataset.arch);
+    S.arch[ch.id] = !isArchived(ch);
+    if(!S.arch[ch.id]) S.off = S.off.filter(id => id !== ch.id);
+    save(); home();
+  });
+  $app.querySelectorAll('#dir button').forEach(b => b.onclick = () => { S.dir = b.dataset.v; save(); home(); });
+  $app.querySelectorAll('#len button').forEach(b => b.onclick = () => { S.len = +b.dataset.v; save(); home(); });
+  $app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { S.mode = b.dataset.mode; save(); home(); });
+  $app.querySelector('#hard').onclick = () => { S.hard = !S.hard; save(); home(); };
+  $app.querySelector('#start').onclick = () => startSession();
+  $app.querySelector('#reset').onclick = () => { if(confirmReset()){ S.p = {}; save(); home(); } };
+}
+let resetArmed = false;
+function confirmReset(){
+  const b = $app.querySelector('#reset');
+  if(!resetArmed){ resetArmed = true; b.textContent = 'Wirklich löschen? Nochmal tippen'; b.style.background = 'var(--badbg)'; b.style.color = 'var(--bad)'; setTimeout(()=>resetArmed=false, 4000); return false; }
+  resetArmed = false; return true;
+}
+
+/* ---------- Sitzung ---------- */
+function buildPool(){
+  const sel = selectedIds();
+  const dirs = S.dir === 'mix' ? ['ed','de'] : [S.dir];
+  let pool = [];
+  ITEMS.filter(i => sel.includes(i.cid)).forEach(it => dirs.forEach(d => pool.push({ it, d })));
+  if(S.hard) pool = pool.filter(q => { const p = prog(q.it,q.d); return p.w > 0 && p.b <= 2; });
+  return pool;
+}
+function weightedPick(pool, n){
+  const rest = pool.slice(), out = [];
+  while(out.length < n && rest.length){
+    const tot = rest.reduce((s,q) => s + weight(q.it,q.d), 0);
+    let r = Math.random() * tot, i = 0;
+    for(; i < rest.length; i++){ r -= weight(rest[i].it, rest[i].d); if(r <= 0) break; }
+    i = Math.min(i, rest.length-1);
+    const q = rest.splice(i,1)[0];
+    // bei "gemischt" nicht dasselbe Wort in beiden Richtungen in einer Runde
+    if(out.some(o => o.it === q.it)) { if(rest.some(x => !out.some(o => o.it === x.it))) continue; }
+    out.push(q);
+  }
+  return shuffle(out);
+}
+
+let SES = null;
+function startSession(fromList){
+  const pool = fromList || buildPool();
+  const queue = fromList ? shuffle(fromList) : weightedPick(pool, S.len);
+  SES = { queue, i:0, total:queue.length, right:0, wrong:[], reask:new Map(), mode:S.mode, firstTry:new Set() };
+  next();
+}
+function requeue(q){
+  const n = SES.reask.get(q) || 0;
+  if(n >= 2) return;
+  SES.reask.set(q, n+1);
+  const pos = SES.mode === 'match' ? SES.queue.length : Math.min(SES.queue.length, SES.i + 4);
+  SES.queue.splice(pos, 0, Object.assign({}, q, { again:true, orig:q }));
+}
+function record(q, ok, opts){
+  const base = q.orig || q;
+  if(!q.again){
+    grade(q.it, q.d, ok, opts);
+    if(ok) SES.right++; else SES.wrong.push(base);
+  }
+  if(!ok) requeue(base);
+}
+function header(){
+  const pct = SES.i / SES.queue.length * 100;
+  return `<div class="top"><button class="x" id="quit" aria-label="Beenden">✕</button><div class="prog"><i style="width:${pct}%"></i></div><span class="small muted">${Math.min(SES.i+1,SES.queue.length)}/${SES.queue.length}</span></div>`;
+}
+function bindQuit(){ $app.querySelector('#quit').onclick = () => { SES = null; home(); }; }
+
+function next(){
+  if(SES.i >= SES.queue.length) return result();
+  const mode = SES.mode;
+  if(mode === 'match') return matchRound();
+  const q = SES.queue[SES.i];
+  ({ card:cardQ, mc:mcQ, type:typeQ })[mode](q);
+}
+function advance(){ SES.i++; next(); }
+
+function qBox(q, extra=''){
+  const lang = q.d === 'ed' ? 'Englisch' : 'Deutsch';
+  return `<div class="q"><div class="lang">${lang}${q.again ? ' · Wiederholung' : ''}</div>
+    <div class="w">${esc(promptOf(q.it,q.d))}</div>${speakBtn(q.it,q.d,'p')}${extra}</div>`;
+}
+
+/* Karteikarte */
+function cardQ(q){
+  $app.innerHTML = header() + `<div class="flip" id="flip">${qBox(q, '<div class="hint">Antippen zum Umdrehen</div>')}</div>
+    <div class="two hidden" id="rate"><button class="btn no" id="no">Nicht gewusst</button><button class="btn yes" id="yes">Gewusst</button></div>`;
+  bindQuit();
+  const flip = $app.querySelector('#flip');
+  flip.onclick = () => {
+    flip.onclick = null;
+    flip.innerHTML = qBox(q, `<div class="a">${esc(answerOf(q.it,q.d))}</div>${speakBtn(q.it,q.d,'a')}`);
+    $app.querySelector('#rate').classList.remove('hidden');
+  };
+  $app.querySelector('#yes').onclick = () => { record(q, true); advance(); };
+  $app.querySelector('#no').onclick = () => { record(q, false); advance(); };
+}
+
+/* Auswahl */
+function mcQ(q){
+  const cands = shuffle(ITEMS.filter(o => o !== q.it && !clash(o, q.it, q.d) && answerOf(o,q.d) !== answerOf(q.it,q.d)));
+  // bevorzugt aus demselben Kapitel
+  cands.sort((a,b) => (b.cid===q.it.cid) - (a.cid===q.it.cid));
+  const dis = [];
+  for(const o of cands){ if(dis.length >= 3) break; if(!dis.some(x => clash(x,o,q.d))) dis.push(o); }
+  const opts = shuffle([q.it, ...dis]);
+  $app.innerHTML = header() + qBox(q) + `<div class="opts">${opts.map((o,i) => `<button class="opt" data-i="${i}">${esc(answerOf(o,q.d))}</button>`).join('')}</div><div id="after"></div>`;
+  bindQuit();
+  let done = false;
+  $app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    if(done) return; done = true;
+    const pick = opts[+b.dataset.i], ok = pick === q.it;
+    $app.querySelectorAll('.opt').forEach(x => { if(opts[+x.dataset.i] === q.it) x.classList.add('ok'); });
+    if(!ok) b.classList.add('bad');
+    record(q, ok);
+    if(ok){ setTimeout(advance, 650); return; }
+    $app.querySelector('#after').innerHTML = `<div style="margin-top:14px"><button class="btn" id="go">Weiter</button></div>`;
+    $app.querySelector('#go').onclick = advance;
+  });
+}
+
+/* Eintippen */
+function typeQ(q){
+  $app.innerHTML = header() + qBox(q) + `
+    <form id="f" autocomplete="off"><input class="type" id="in" placeholder="${q.d==='ed'?'auf Deutsch':'auf Englisch'}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    <div style="margin-top:12px" class="two"><button type="button" class="btn ghost" id="skip">Weiß ich nicht</button><button class="btn" id="chk">Prüfen</button></div></form>
+    <div id="after"></div>`;
+  bindQuit();
+  const inp = $app.querySelector('#in'); setTimeout(() => inp.focus(), 50);
+  let done = false;
+  const finish = (val) => {
+    if(done) return advance();
+    done = true;
+    const acc = accepted(q.it, q.d), n = norm(val || '');
+    let ok = !!n && acc.includes(n), typo = false;
+    if(!ok && n.length >= 4){ typo = acc.some(a => lev(a, n) === 1 && a.length >= 5); }
+    const sol = `<span class="sol">${esc(answerOf(q.it,q.d))}</span>`;
+    let fb;
+    if(ok) fb = `<div class="fb ok">Richtig! ${sol}</div>`;
+    else if(typo) fb = `<div class="fb warn">Fast – achte auf die Schreibweise:${sol}</div>`;
+    else fb = `<div class="fb bad">${n ? 'Leider falsch.' : 'Die Lösung:'}${sol}</div>`;
+    record(q, ok || typo, typo ? { keep:true } : undefined);
+    inp.disabled = true;
+    $app.querySelector('.two').innerHTML = `<button class="btn" style="grid-column:span 2">Weiter</button>`;
+    $app.querySelector('#after').innerHTML = fb + `<div style="text-align:center;margin-top:8px">${speakBtn(q.it,q.d,'a')}</div>`;
+    if(ok) setTimeout(() => { if(SES && SES.queue[SES.i] === q) advance(); }, 900);
+  };
+  $app.querySelector('#f').onsubmit = e => { e.preventDefault(); finish(inp.value); };
+  $app.querySelector('#skip').onclick = () => finish('');
+}
+
+/* Zuordnen */
+function matchRound(){
+  // bis zu 5 Einträge ohne Bedeutungsüberschneidung
+  const rest = SES.queue.slice(SES.i), round = [], others = [];
+  for(const q of rest){
+    if(round.length < 5 && !round.some(r => r.it === q.it || clash(r.it, q.it, 'ed') || clash(r.it, q.it, 'de'))) round.push(q);
+    else others.push(q);
+  }
+  SES.queue.splice(SES.i, rest.length, ...round, ...others);
+  const left = round.map((q,k) => ({ k, txt:promptOf(q.it,q.d) }));
+  const right = shuffle(round.map((q,k) => ({ k, txt:answerOf(q.it,q.d) })));
+  const errs = new Set(); let selL = null, matched = 0;
+  $app.innerHTML = header() + `<div class="hint" style="text-align:center;margin:-4px 0 12px">Tippe links ein Wort und rechts die passende Übersetzung.</div>
+    <div class="match"><div class="col">${left.map(l => `<button class="tile" data-l="${l.k}">${esc(l.txt)}</button>`).join('')}</div>
+    <div class="col">${right.map(r => `<button class="tile" data-r="${r.k}">${esc(r.txt)}</button>`).join('')}</div></div>`;
+  bindQuit();
+  const L = k => $app.querySelector(`[data-l="${k}"]`), R = k => $app.querySelector(`[data-r="${k}"]`);
+  $app.querySelectorAll('[data-l]').forEach(b => b.onclick = () => {
+    $app.querySelectorAll('[data-l]').forEach(x => x.classList.remove('sel'));
+    selL = +b.dataset.l; b.classList.add('sel');
+    const q = round[selL];
+    if(q.d === 'ed') speak(q.it.en);
+  });
+  $app.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+    if(selL === null) return;
+    const k = +b.dataset.r;
+    if(k === selL){
+      L(k).classList.remove('sel'); L(k).classList.add('done'); b.classList.add('done');
+      record(round[k], !errs.has(k)); matched++; selL = null;
+      if(matched === round.length){ SES.i += round.length; setTimeout(next, 450); }
+    } else {
+      errs.add(selL); b.classList.add('bad'); L(selL).classList.add('bad');
+      const s = selL; setTimeout(() => { b.classList.remove('bad'); L(s).classList.remove('bad'); }, 500);
+    }
+  });
+}
+
+/* ---------- Ergebnis ---------- */
+function result(){
+  const tot = SES.total, r = SES.right;
+  const wrongUnique = [...new Map(SES.wrong.map(q => [q.it.key+'|'+q.d, q])).values()];
+  const pct = tot ? Math.round(r/tot*100) : 0;
+  const msg = pct === 100 ? 'Perfekt! 🎉' : pct >= 80 ? 'Sehr gut! 💪' : pct >= 50 ? 'Gut, weiter so!' : 'Dranbleiben – Übung macht den Meister.';
+  $app.innerHTML = `<h1>Ergebnis</h1>
+    <div class="card"><div class="big">${r} / ${tot}</div><div style="text-align:center" class="muted">${msg}</div></div>
+    ${wrongUnique.length ? `<h2>Noch üben (${wrongUnique.length})</h2><div class="card list">${wrongUnique.map(q => `<div><span>${esc(promptOf(q.it,q.d))}</span><b>${esc(answerOf(q.it,q.d))}</b></div>`).join('')}</div>
+      <div style="margin-top:14px"><button class="btn" id="again">Diese Wörter gleich nochmal</button></div>` : ''}
+    <div style="margin-top:10px"><button class="btn ghost" id="home">Zur Übersicht</button></div>`;
+  const a = $app.querySelector('#again');
+  if(a) a.onclick = () => startSession(wrongUnique.map(q => ({ it:q.it, d:q.d })));
+  $app.querySelector('#home').onclick = () => { SES = null; home(); };
+}
+
+if('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { voice = null; };
+home();
+})();
+</script>
+</body>
+</html>
