@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-05T10:31:18+00:00",
+  "generated": "2026-12-05T10:53:16+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -90,9 +90,10 @@
       ],
       "hasIndex": true,
       "files": [
-        "colony.html"
+        "colony.html",
+        "lehrer.html"
       ],
-      "updated": "2026-12-05T11:31:10+01:00"
+      "updated": "2026-12-05T11:53:07+01:00"
     },
     {
       "folder": "trading-strategien",
