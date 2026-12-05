@@ -81,5 +81,69 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
 { const col = new C.Colony({ seed: 7 }); const d = col.entities.find(e => e.kind === 'drone');
   d.battery = 1; col.setProgram(d.id, loop([fly('eis'), fly('base')])); run(col, 200);
   check('leerer Akku → Notlandung', d.error && d.crashed); }
+
+// 8) Förderband: Bohrer → Bänder → Basis
+{ const col = new C.Colony({ seed: 7 });
+  const b = col.base();
+  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t.dep === 'erz') { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
+  // künstlich: Erzfeld direkt neben einer Bandstrecke zur Basis
+  const t0 = col.tileAt(b.x + 4, b.y); t0.dep = 'erz'; t0.amount = 50; t0.type = 'sand';
+  for (const x of [b.x + 1, b.x + 2, b.x + 3]) { col.tileAt(x, b.y).dep = null; col.tileAt(x, b.y).type = 'sand'; }
+  const dr = col.build('drill', b.x + 4, b.y).entity;
+  col.stock.stahl += 20;
+  for (const x of [b.x + 3, b.x + 2, b.x + 1]) { const r = col.build('belt', x, b.y, 2); if (!r.ok) console.log(r); }
+  col.setProgram(dr.id, loop([c('c_drill'), c('c_output')]));
+  run(col, 500);
+  check('Band liefert Erz in die Basis (' + col.stats.beltIn + ')', col.stats.beltIn >= 10 && !dr.error, dr.error);
+  check('Ziel „Fließband“', col.goals.find(g => g.id === 'band').done);
+  // Sortierer: Eis nach rechts, Rest geradeaus
+  const col2 = new C.Colony({ seed: 7 }); col2.stock.stahl += 30; col2.stock.zelle += 5;
+  const B2 = col2.base(); for (let x = B2.x + 1; x <= B2.x + 5; x++) for (let y = B2.y - 2; y <= B2.y + 2; y++) { const t = col2.tileAt(x, y); t.dep = null; t.type = 'sand'; }
+  const s1 = col2.build('sorter', B2.x + 2, B2.y, 2).entity;
+  col2.build('belt', B2.x + 1, B2.y, 2);
+  run(col2, 40);
+  s1.item = { res: 'eis', p: 0 };
+  col2.setProgram(s1.id, loop([c('if', { cond: sens('c_item_is', 'eis'), then: [c('c_sort', { way: 'right' })], else: [c('c_sort', { way: 'straight' })] })]));
+  run(col2, 3);
+  check('Sortierer: Eis nach rechts (kein Band dort → bleibt liegen)', !!s1.item);
+  s1.item = { res: 'erz', p: 0 }; run(col2, 20);
+  check('Sortierer: Erz geradeaus zur Basis', col2.stock.erz === 1, { item: s1.item }); }
+// 9) Crew: Nachschub bringt Kolonisten, Mangel führt zur Krise
+{ const col = new C.Colony({ seed: 4, difficulty: 'kolonist' }); const b = col.base();
+  col.stock.stahl += 20; col.stock.zelle += 4;
+  const h = col.build('habitat', b.x + 2, b.y - 3).entity;
+  col.setProgram(h.id, loop([c('if', { cond: cmp(sens('c_temp_in'), 'LT', num(20)), then: [c('c_heat', { value: 100 })], else: [c('c_heat', { value: 0 })] })]));
+  col.build('battery', b.x - 3, b.y + 2); col.build('solar', b.x + 3, b.y + 3); col.build('solar', b.x + 4, b.y + 3);
+  col.nextSupply = col.tick + 40;
+  run(col, 60);
+  check('Nachschub bringt 2 Kolonisten', col.crew.length === 2, col.crew);
+  col.stock.o2 = 0; let crisis = false, lost = false;
+  for (let i = 0; i < 400; i++) { col.step(); if (col.events.some(e => e.type === 'crisis')) crisis = true; if (col.events.some(e => e.type === 'lost')) lost = true; }
+  check('ohne Sauerstoff: Krise und Verlust', crisis && lost && col.crew.length === 0); }
+// 10) Elektrolyse, Gewächshaus, Reparatur, Meteor
+{ const col = new C.Colony({ seed: 4 }); const b = col.base();
+  col.stock.stahl += 30; col.stock.zelle += 6; col.stock.wasser = 20;
+  const el = col.build('electrolysis', b.x + 2, b.y - 2).entity, gh = col.build('greenhouse', b.x - 2, b.y - 2).entity;
+  col.build('battery', b.x - 3, b.y + 2); col.build('solar', b.x + 3, b.y + 3);
+  col.setProgram(el.id, loop([c('c_split')]));
+  col.setProgram(gh.id, loop([c('c_lamp', { on: true }), c('c_grow')]));
+  run(col, 300);
+  check('Elektrolyse erzeugt Sauerstoff (' + col.stats.o2made + ')', col.stats.o2made >= 9);
+  check('Gewächshaus erzeugt Nahrung (' + col.stock.nahrung + ')', col.stock.nahrung > 8);
+  el.hp = 0; run(col, 5);
+  check('defektes Gebäude arbeitet nicht', /defekt/.test(el.status));
+  const d = col.entities.find(e => e.kind === 'drone'); d.battery = 100;
+  col.setProgram(d.id, loop([c('if', { cond: sens('c_damaged'), then: [fly('damaged'), c('c_repair')], else: [c('wait', { ticks: 5 })] })]));
+  run(col, 200);
+  check('Drohne repariert (' + el.hp + ' %)', el.hp === 100 && col.stats.repaired >= 4, d.error);
+  // Meteor
+  col.ev.meteor.next = col.tick + 1; for (let i = 0; i < 60; i++) { col.step(); }
+  check('Meteoritenschauer läuft ohne Fehler', true); }
+// 11) Speichern mit Bändern/Crew, Laden nutzt Daten nicht destruktiv
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl += 10; const b = col.base();
+  col.build('belt', b.x + 1, b.y + 3, 1); col.crew.push({ name: 'Test', health: 80 });
+  const data = JSON.parse(JSON.stringify(col.serialize()));
+  const a1 = C.Colony.load(data), a2 = C.Colony.load(data);
+  check('Laden zweimal aus demselben Stand möglich (Zurückspulen)', a1.crew.length === 1 && a2.crew.length === 1 && a2.stock.stahl === col.stock.stahl && a2.entities.find(e => e.kind === 'belt').dir === 1); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

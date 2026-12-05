@@ -5,7 +5,7 @@
   const stmt = { previousStatement: null, nextStatement: null };
   const COL = { move: '#0891b2', work: '#c2410c', power: '#ca8a04', heat: '#dc2626', sens: '#15803d' };
   const opts = obj => Object.keys(obj).map(k => [typeof obj[k] === 'string' ? obj[k] : obj[k].name, k]);
-  const RESOPTS = opts({ eis: 'Eis', erz: 'Eisenerz', silizium: 'Silizium', stahl: 'Stahl', wasser: 'Wasser', zelle: 'Solarzellen' });
+  const RESOPTS = opts({ eis: 'Eis', erz: 'Eisenerz', silizium: 'Silizium', stahl: 'Stahl', wasser: 'Wasser', zelle: 'Solarzellen', o2: 'Sauerstoff', nahrung: 'Nahrung' });
 
   const defs = [
     Object.assign({ type: 'c_fly', message0: '🚁  fliege zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Die Drohne fliegt zum Ziel. Kostet Akku (im Sturm doppelt).' }, stmt),
@@ -17,6 +17,20 @@
     Object.assign({ type: 'c_panels', message0: '☀  Solarfeld %1', args0: [{ type: 'field_dropdown', name: 'STATE', options: [['ausklappen', 'out'], ['einklappen', 'in']] }], colour: COL.power, tooltip: 'Eingeklappt erzeugt das Feld keinen Strom, ist aber vor dem Sturm geschützt.' }, stmt),
     Object.assign({ type: 'c_heat', message0: '🔥  Heizung auf %1 %', args0: [{ type: 'input_value', name: 'V', check: 'Number' }], inputsInline: true, colour: COL.heat, tooltip: 'Heizleistung 0–100 %. Mehr Leistung = mehr Strom.' }, stmt),
     Object.assign({ type: 'c_process', message0: '🏭  verarbeite zu %1', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name + ' (' + Object.keys(C.RECIPES[k].input).map(i => C.RECIPES[k].input[i] + ' ' + C.RES[i].name).join(', ') + ')', k]) }], colour: COL.work, tooltip: 'Verarbeitet, wenn genug im Eingang liegt. Sonst passiert nichts.' }, stmt),
+    Object.assign({ type: 'c_output', message0: '📤  gib aus aufs Band', colour: COL.work, tooltip: 'Legt 1 Einheit auf das Förderband daneben, das vom Gebäude wegführt.' }, stmt),
+    Object.assign({ type: 'c_sort', message0: '🔀  schiebe %1', args0: [{ type: 'field_dropdown', name: 'W', options: [['geradeaus', 'straight'], ['nach links', 'left'], ['nach rechts', 'right']] }], colour: COL.work, tooltip: 'Schiebt das Teil auf das Band in diese Richtung (aus Sicht des Pfeils).' }, stmt),
+    Object.assign({ type: 'c_split', message0: '🫧  spalte Wasser', colour: COL.work, tooltip: '1 Wasser aus dem Lager → 3 Sauerstoff. Braucht viel Strom.' }, stmt),
+    Object.assign({ type: 'c_grow', message0: '🌱  lass Pflanzen wachsen', colour: COL.work, tooltip: '1 Wasser + Licht → 2 Nahrung. Dauert 40 Takte.' }, stmt),
+    Object.assign({ type: 'c_lamp', message0: '💡  Pflanzenlampe %1', args0: [{ type: 'field_dropdown', name: 'ON', options: [['an', 'on'], ['aus', 'off']] }], colour: COL.power, tooltip: 'Licht für die Pflanzen in der Nacht – kostet Strom.' }, stmt),
+    Object.assign({ type: 'c_repair', message0: '🔧  repariere', colour: COL.work, tooltip: 'Repariert das Gebäude, an dem die Drohne steht (+25 %, kostet 1 Stahl).' }, stmt),
+    { type: 'c_item', message0: 'Teil da?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_item_is', message0: 'Teil ist %1 ?', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS.slice(0, 6) }], output: 'Boolean', colour: COL.sens },
+    { type: 'c_lamp_on', message0: 'Lampe an?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_meteor_warn', message0: '☄ Meteoritenwarnung?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_flare', message0: '🌞 Sonneneruption?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr kurz vor und während einer Sonneneruption.' },
+    { type: 'c_cold', message0: '🥶 Kältewelle?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_crew', message0: '🧑‍🚀 Crew', output: 'Number', colour: COL.sens, tooltip: 'Anzahl der Kolonisten.' },
+    { type: 'c_damaged', message0: '🛠 Gebäude beschädigt?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, wenn irgendein Gebäude repariert werden muss.' },
     { type: 'c_battery', message0: '🔋 Akku %', output: 'Number', colour: COL.sens },
     { type: 'c_cargo', message0: '📦 Ladung', output: 'Number', colour: COL.sens, tooltip: 'Wie viele Einheiten die Drohne trägt.' },
     { type: 'c_cargo_full', message0: 'Laderaum voll?', output: 'Boolean', colour: COL.sens },
@@ -36,12 +50,14 @@
     { type: 'c_open', message0: 'ausgeklappt?', output: 'Boolean', colour: COL.sens }
   ];
   const ACTIONS = {
-    drone: ['c_fly', 'c_mine', 'c_pickup', 'c_unload', 'c_charge'],
-    drill: ['c_drill'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process']
+    drone: ['c_fly', 'c_mine', 'c_pickup', 'c_unload', 'c_charge', 'c_repair'],
+    drill: ['c_drill', 'c_output'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process', 'c_output'],
+    sorter: ['c_sort'], electrolysis: ['c_split'], greenhouse: ['c_grow', 'c_lamp']
   };
   const SENSORS = {
-    drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at'],
-    drill: ['c_buffer', 'c_deposit'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out'], refinery: ['c_input', 'c_buffer']
+    drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare'],
+    drill: ['c_buffer', 'c_deposit', 'c_hp'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_input', 'c_buffer', 'c_hp'],
+    sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_hp']
   };
   const COMMON_SENS = ['c_night', 'c_storm', 'c_storm_warn', 'c_power', 'c_stock'];
   const CTRL = ['sw_forever', 'sw_repeat', 'sw_until', 'sw_if', 'sw_if_else', 'sw_wait', 'sw_stop'];
@@ -83,7 +99,7 @@
   };
 
   // Block → Ausdruck / Befehl (Erweiterung der Systemwerk-Übersetzung)
-  const SENS_ARG = { c_at: 'W', c_stock: 'R', c_input: 'R' };
+  const SENS_ARG = { c_at: 'W', c_stock: 'R', c_input: 'R', c_item_is: 'R' };
   SW.exprHook = function (b) {
     if (/^c_/.test(b.type) && !ACTIONS_ALL.includes(b.type)) return { type: 'sensor', s: b.type, arg: SENS_ARG[b.type] ? b.getFieldValue(SENS_ARG[b.type]) : undefined };
     return null;
@@ -93,7 +109,9 @@
     const id = b.id;
     switch (b.type) {
       case 'c_fly': return { type: 'c_fly', target: b.getFieldValue('T'), id };
-      case 'c_mine': case 'c_pickup': case 'c_unload': case 'c_charge': case 'c_drill': return { type: b.type, id };
+      case 'c_mine': case 'c_pickup': case 'c_unload': case 'c_charge': case 'c_drill': case 'c_output': case 'c_split': case 'c_grow': case 'c_repair': return { type: b.type, id };
+      case 'c_sort': return { type: 'c_sort', way: b.getFieldValue('W'), id };
+      case 'c_lamp': return { type: 'c_lamp', on: b.getFieldValue('ON') === 'on', id };
       case 'c_panels': return { type: 'c_panels', state: b.getFieldValue('STATE'), id };
       case 'c_heat': return { type: 'c_heat', args: { value: h.exprFrom(b.getInputTargetBlock('V')) }, id };
       case 'c_process': return { type: 'c_process', recipe: b.getFieldValue('R'), id };

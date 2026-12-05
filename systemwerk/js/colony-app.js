@@ -7,7 +7,7 @@
   const SAVE_KEY = n => 'systemwerk-kolonie-' + n;
 
   let col = null, view = null, ws = null;
-  let wsBase = null, selected = null, buildKind = null, speed = 1, acc = 0, lastT = 0, slot = 1, wsFor = null, loadingWs = false, lastSolSaved = 0;
+  let buildDir = 0, lineStart = null, snapshots = [], wsBase = null, selected = null, buildKind = null, speed = 1, acc = 0, lastT = 0, slot = 1, wsFor = null, loadingWs = false, lastSolSaved = 0;
 
   /* ---------- Hilfen ---------- */
   const fmtCost = cost => Object.keys(cost || {}).map(r => cost[r] + ' ' + C.RES[r].name).join(' · ');
@@ -47,7 +47,7 @@
     } else view.setColony(col);
   }
   function newGame(diff, seed) {
-    col = new C.Colony({ seed: seed || 1, difficulty: diff });
+    col = new C.Colony({ seed: seed || 1, difficulty: diff }); snapshots = [];
     selected = null; buildKind = null; closePanel();
     attachView();
     lastSolSaved = col.sol;
@@ -66,7 +66,8 @@
   }
 
   /* ---------- Bauleiste ---------- */
-  const BUILD = ['drone', 'drill', 'solar', 'battery', 'refinery', 'habitat'];
+  const BUILD = ['drone', 'drill', 'belt', 'sorter', 'solar', 'battery', 'refinery', 'habitat', 'electrolysis', 'greenhouse'];
+  const ARROWS = ['→', '↓', '←', '↑'];
   function buildBar() {
     const bb = $('buildbar'); bb.innerHTML = '';
     for (const k of BUILD) {
@@ -75,15 +76,22 @@
       b.innerHTML = '<span class="ic">' + d.icon + '</span><span><span class="nm">' + d.name + '</span><span class="cs">' + fmtCost(d.cost) + '</span></span>';
       b.onclick = () => {
         if (k === 'drone') { if (!col.affordable('drone')) return toast('Nicht genug Material: ' + fmtCost(d.cost)); const r = col.build('drone'); if (r.ok) select(r.entity.id); return; }
-        buildKind = buildKind === k ? null : k; updateBuildBar();
-        if (buildKind) { closePanel(); toast(d.name + ': tippe auf ein freies Feld' + (d.onDeposit ? ' mit Vorkommen' : '')); } else view.setGhost(null);
+        buildKind = buildKind === k ? null : k; lineStart = null; updateBuildBar();
+        if (buildKind) { closePanel(); toast(k === 'belt' ? 'Förderband: Startfeld antippen, dann Endfeld – die Strecke wird gelegt' : d.name + ': tippe auf ein freies Feld' + (d.onDeposit ? ' mit Vorkommen' : '')); } else view.setGhost(null);
       };
       bb.appendChild(b);
     }
+    const r = document.createElement('button');
+    r.className = 'bb tool'; r.id = 'rotBtn'; r.title = 'Richtung für Band/Sortierer drehen (Taste R)';
+    r.onclick = () => { buildDir = (buildDir + 1) % 4; updateBuildBar(); };
+    bb.appendChild(r);
   }
   function updateBuildBar() {
+    const rb = $('rotBtn');
+    if (rb) { rb.style.display = buildKind && C.KINDS[buildKind].directional ? '' : 'none'; rb.textContent = '↻ Richtung ' + ARROWS[buildDir]; }
     for (const b of $('buildbar').children) {
       const k = b.dataset.kind;
+      if (!k) continue;
       b.classList.toggle('on', buildKind === k);
       b.classList.toggle('no', !col.affordable(k));
     }
@@ -96,7 +104,8 @@
       if (!hit) return;
       const tile = hit.tile || (hit.entity != null ? { x: Math.round(col.get(hit.entity).x), y: Math.round(col.get(hit.entity).y) } : null);
       if (!tile) return;
-      const r = col.build(buildKind, tile.x, tile.y);
+      if (buildKind === 'belt') return beltTap(tile);
+      const r = col.build(buildKind, tile.x, tile.y, buildDir);
       if (!r.ok) return toast(r.msg);
       if (!col.affordable(buildKind)) { buildKind = null; view.setGhost(null); }
       updateBuildBar();
@@ -106,12 +115,43 @@
     else if (hit && hit.tile) { const t = col.tileAt(hit.tile.x, hit.tile.y); if (t && t.dep) toast(C.RES[t.dep].name + '-Vorkommen: noch ' + t.amount + ' Einheiten'); closePanel(); }
     else closePanel();
   }
+  // Band-Strecke: erst Start, dann Ende (gerade oder als L), Richtung ergibt sich aus der Strecke
+  function beltPath(a, b) {
+    const pts = [];
+    let x = a.x, y = a.y;
+    pts.push({ x, y });
+    while (x !== b.x) { x += Math.sign(b.x - x); pts.push({ x, y }); }
+    while (y !== b.y) { y += Math.sign(b.y - y); pts.push({ x, y }); }
+    for (let i = 0; i < pts.length; i++) {
+      const n = pts[i + 1] || null, p0 = pts[i - 1] || null;
+      const dx = n ? n.x - pts[i].x : pts[i].x - p0.x, dy = n ? n.y - pts[i].y : pts[i].y - p0.y;
+      pts[i].dir = dx > 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;
+    }
+    return pts;
+  }
+  function beltTap(tile) {
+    if (!lineStart) { lineStart = tile; toast('Jetzt das Endfeld antippen (gleiches Feld = einzelnes Band ' + ARROWS[buildDir] + ')'); return; }
+    const pts = (lineStart.x === tile.x && lineStart.y === tile.y) ? [{ x: tile.x, y: tile.y, dir: buildDir }] : beltPath(lineStart, tile);
+    let n = 0, why = null;
+    for (const p of pts) {
+      const ex = col.entities.find(e => e.kind === 'belt' && e.x === p.x && e.y === p.y);
+      if (ex) { ex.dir = p.dir; continue; }   // vorhandenes Band nur drehen
+      const r = col.build('belt', p.x, p.y, p.dir);
+      if (r.ok) n++; else { why = r.msg; if (r.msg === 'Nicht genug Material') break; }
+    }
+    lineStart = null;
+    if (pts.length === 1 || n === pts.length) buildDir = pts[pts.length - 1].dir;
+    toast(n + ' Förderband' + (n === 1 ? '' : 'stücke') + ' gelegt' + (why ? ' – ' + why : ''));
+    updateBuildBar();
+  }
   function onHover(x, y) {
     if (!buildKind) { view.setGhost(null); return; }
     const hit = view.pick(x, y);
     const tile = hit && (hit.tile || (hit.entity != null ? { x: Math.round(col.get(hit.entity).x), y: Math.round(col.get(hit.entity).y) } : null));
     if (!tile) return view.setGhost(null);
-    view.setGhost(buildKind, tile, !col.canBuild(buildKind, tile.x, tile.y) && col.affordable(buildKind));
+    let dir = buildDir;
+    if (buildKind === 'belt' && lineStart && (lineStart.x !== tile.x || lineStart.y !== tile.y)) { const pts = beltPath(lineStart, tile); dir = pts[pts.length - 1].dir; }
+    view.setGhost(buildKind, tile, !col.canBuild(buildKind, tile.x, tile.y) && col.affordable(buildKind), dir);
   }
 
   /* ---------- Objekt-Panel ---------- */
@@ -177,6 +217,7 @@
       if (col.stock.stahl < 2) return toast('Nicht genug Stahl');
       col.stock.stahl -= 2; e.hp = 100; toast(e.label + ' repariert'); renderTools();
     });
+    if (e.kind === 'belt' || e.kind === 'sorter') btn('↻ Drehen', () => { e.dir = (e.dir + 1) % 4; renderPanel(); });
     if (e.kind !== 'base') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
   }
   function confirmDemolish(e) { return global.confirm(e.label + ' wirklich abbauen?'); }
@@ -194,6 +235,14 @@
     if (e.kind === 'refinery') h += kv('Eingang', 'Erz ' + e.input.erz + ' · Eis ' + e.input.eis + ' · Si ' + e.input.silizium) + kv('Ausgang', e.outN ? e.outN + ' ' + C.RES[e.output].name : 'leer');
     if (e.kind === 'habitat') h += kv('Innen', e.temp.toFixed(1) + ' °C') + kv('Außen', Math.round(col.outsideTemp()) + ' °C') + kv('Heizung', e.heat + ' %') + kv('Zustand', Math.round(e.hp) + ' %');
     if (e.kind === 'battery' || e.kind === 'base') h += kv('Stromspeicher', Math.round(col.grid.stored) + ' / ' + col.grid.cap);
+    if (e.kind === 'belt' || e.kind === 'sorter') h += kv('Richtung', ARROWS[e.dir]) + kv('Teil', e.item ? C.RES[e.item.res].name : '–');
+    if (e.kind === 'electrolysis') h += kv('Wasser im Lager', Math.floor(col.stock.wasser)) + kv('Sauerstoff', Math.floor(col.stock.o2)) + kv('Zustand', Math.round(e.hp) + ' %');
+    if (e.kind === 'greenhouse') h += kv('Lampe', e.lamp ? 'an' : 'aus') + kv('Licht', col.plantLight(e) ? 'genug' : 'zu dunkel') + kv('Nahrung', Math.floor(col.stock.nahrung)) + kv('Zustand', Math.round(e.hp) + ' %');
+    if (e.kind === 'base') {
+      h += kv('Crew', col.crew.length + ' / ' + col.housing() + ' Plätze') + kv('Nachschub in', Math.max(0, Math.ceil((col.nextSupply - col.tick) / C.SOL * 24)) + ' h');
+      for (const p of col.crew) h += kv('🧑‍🚀 ' + p.name, Math.round(p.health) + ' %');
+    }
+    if (['drill', 'refinery', 'solar'].includes(e.kind) && e.hp < 100 && !h.includes('Zustand')) h += kv('Zustand', Math.round(e.hp) + ' %');
     h += '<div class="desc">' + C.KINDS[e.kind].info + '</div>';
     $('pInfo').innerHTML = h;
     const pe = $('pError');
@@ -209,13 +258,15 @@
   /* ---------- Anzeigen ---------- */
   function renderStockBar() {
     const box = $('stock'); box.innerHTML = '';
-    for (const r of ['eis', 'erz', 'silizium', 'stahl', 'zelle', 'wasser']) {
+    for (const r of ['eis', 'erz', 'silizium', 'stahl', 'zelle', 'wasser', 'o2', 'nahrung']) {
       const d = document.createElement('div'); d.className = 'res'; d.title = C.RES[r].name; d.dataset.r = r;
-      d.innerHTML = '<i style="background:' + C.RES[r].color + '"></i><span>' + C.RES[r].name + '</span><b>0</b>';
+      const ICON = { eis: '🧊', erz: '🪨', silizium: '💎', stahl: '🔩', zelle: '🔷', wasser: '💧', o2: '🫁', nahrung: '🥬' };
+      d.innerHTML = ICON[r] + '<span>' + C.RES[r].name + '</span><b>0</b>';
       box.appendChild(d);
     }
   }
   function renderHud() {
+    const th = $('top').offsetHeight + 'px'; if (renderHud.th !== th) { renderHud.th = th; document.documentElement.style.setProperty('--topH', th); }
     const p = col.phase, hh = Math.floor(p * 24), mm = Math.floor((p * 24 - hh) * 60);
     $('tSol').textContent = 'Sol ' + col.sol;
     $('tClock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
@@ -226,6 +277,9 @@
     $('eText').textContent = Math.round(g.stored) + ' / ' + g.cap;
     $('eFlow').textContent = '+' + ((g.lastProd || 0) * TPS).toFixed(1) + ' −' + ((g.lastUse || 0) * TPS).toFixed(1);
     for (const d of $('stock').children) d.querySelector('b').textContent = Math.floor(col.stock[d.dataset.r]);
+    const hp = col.crew.length ? Math.round(col.crew.reduce((a, p) => a + p.health, 0) / col.crew.length) : null;
+    $('crewChip').innerHTML = '🧑‍🚀 ' + col.crew.length + '/' + col.housing() + (hp != null ? ' <span class="' + (hp < 40 ? 'bad' : hp < 70 ? 'warn' : 'ok') + '">♥ ' + hp + '%</span>' : '');
+    $('crewChip').title = 'Crew / Plätze im Habitat' + (col.crewLack && col.crewLack.length ? ' – es fehlt: ' + col.crewLack.map(r => C.RES[r].name).join(', ') : '');
     updateBuildBar();
     // Protokoll
     const log = $('log'), last = col.log.slice(-6);
@@ -302,6 +356,7 @@
       toast('🚀 Gelandet! Wähle die Drohne aus und programmiere sie.');
     };
     $('pClose').onclick = closePanel;
+    $('btnCrisisOk').onclick = () => { $('crisis').classList.remove('show'); setSpeed(1); };
     $('rotL').onclick = () => view.rotate(-1);
     $('rotR').onclick = () => view.rotate(1);
     $('homeCam').onclick = () => { const b = col.base(); view.focus(b.x, b.y); };
@@ -309,6 +364,7 @@
     global.addEventListener('keydown', e => {
       if (e.target.closest && e.target.closest('#cblockly, input')) return;
       if (e.key === 'Escape') { buildKind = null; view.setGhost(null); updateBuildBar(); closePanel(); }
+      if (e.key === 'r' || e.key === 'R') { buildDir = (buildDir + 1) % 4; updateBuildBar(); }
       if (e.key === 'q' || e.key === 'Q') view.rotate(-1);
       if (e.key === 'e' || e.key === 'E') view.rotate(1);
       if (e.key === ' ') { setSpeed(speed ? 0 : 1); e.preventDefault(); }
@@ -319,6 +375,35 @@
     global.addEventListener('beforeunload', () => { storeWs(); save('auto'); });
   }
   function setSpeed(s) { speed = s; for (const b of document.querySelectorAll('.speed .btn')) b.classList.toggle('on', +b.dataset.speed === s); }
+
+  /* ---------- Krise, Zurückspulen, Verlust ---------- */
+  function crisis(ev) {
+    if (col.diffKey === 'hardcore' && !ev.death) { toast('⚠ ' + ev.reason); return; }
+    if (!col.crew.length && !col.diff.rewind) return lost();
+    setSpeed(0);
+    $('crisisTitle').textContent = 'KRISE';
+    $('btnCrisisOk').textContent = 'Weiterspielen';
+    $('btnCrisisOk').onclick = () => { $('crisis').classList.remove('show'); setSpeed(1); };
+    const box = $('crisisText'); box.textContent = ev.reason;
+    const tips = { o2: 'Elektrolyse spaltet Wasser in Sauerstoff.', wasser: 'Eis in der Raffinerie zu Wasser verarbeiten und zur Basis bringen.', nahrung: 'Das Gewächshaus braucht Wasser und Licht.' };
+    $('crisisTip').textContent = (col.crewLack || []).map(r => '💡 ' + tips[r]).join(' ') || '💡 Prüfe Heizung, Strom und die Programme der Versorgung.';
+    const rw = $('btnRewind');
+    const snap = snapshots.length ? snapshots[0] : null;
+    rw.style.display = col.diff.rewind && snap ? '' : 'none';
+    if (snap) { const s0 = JSON.parse(snap); rw.textContent = '⏪ Zurück zu Sol ' + (Math.floor(s0.tick / C.SOL) + 1); rw.onclick = () => { storeWsSoft(); loadGame(s0); snapshots = []; $('crisis').classList.remove('show'); setSpeed(1); toast('⏪ Zurückgespult'); }; }
+    $('crisis').classList.add('show');
+  }
+  function lost() {
+    setSpeed(0);
+    $('crisisTitle').textContent = 'Kolonie verloren';
+    $('crisisText').textContent = 'Die Kolonie hat ' + col.sol + ' Sol durchgehalten. ' + col.stats.died + ' Kolonisten sind gestorben.';
+    $('crisisTip').textContent = 'Im Hardcore-Modus gibt es kein Zurück. Starte eine neue Kolonie – vielleicht mit besseren Programmen für die Lebenserhaltung.';
+    $('btnRewind').style.display = 'none';
+    $('btnCrisisOk').textContent = 'Neue Kolonie';
+    $('btnCrisisOk').onclick = () => { $('crisis').classList.remove('show'); openMenu(); };
+    localStorage.removeItem(SAVE_KEY('auto'));
+    $('crisis').classList.add('show');
+  }
 
   /* ---------- Spielschleife ---------- */
   let uiT = 0;
@@ -335,11 +420,17 @@
           if (ev.type === 'stormWarn') toast('⚠ Sturmwarnung!');
           if (ev.type === 'stormStart') toast('🌪 Staubsturm!');
           if (ev.type === 'fault' && ev.id !== selected) toast('❌ ' + col.get(ev.id).label + ': Fehler im Programm');
+          if (ev.type === 'warn') toast({ meteor: '☄ Meteoritenwarnung!', cold: '🥶 Kältewelle im Anmarsch', flare: '🌞 Sonneneruption droht!' }[ev.kind]);
+          if (ev.type === 'event') toast({ meteor: '☄ Meteoritenschauer!', cold: '🥶 Kältewelle!', flare: '🌞 Sonneneruption!', defect: '⚙ Defekt in der Kolonie!' }[ev.kind]);
+          if (ev.type === 'impact') view.impact(ev.x, ev.y);
+          if (ev.type === 'supply') { view.supply(ev.x, ev.y); toast('🚀 Nachschub gelandet' + (ev.crew ? ' – ' + ev.crew + ' neue Kolonisten!' : '')); }
+          if (ev.type === 'lost' && !col.diff.rewind) { lost(); break; }
+          if (ev.type === 'crisis') { crisis(ev); break; }
         }
       }
       if (acc > 40) acc = 0;
       if (goalHit) renderGoals();
-      if (col.sol !== lastSolSaved) { lastSolSaved = col.sol; storeWsSoft(); save('auto'); }
+      if (col.sol !== lastSolSaved) { lastSolSaved = col.sol; storeWsSoft(); save('auto'); snapshots.push(JSON.stringify(col.serialize())); if (snapshots.length > 3) snapshots.shift(); }
       view.render(dt, selected);
       uiT += dt;
       if (uiT > 0.2) { uiT = 0; renderHud(); if (selected != null) { renderPanel(); if (renderTools.state !== stateKey()) { renderTools.state = stateKey(); renderTools(); } } }

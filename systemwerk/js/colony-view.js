@@ -89,6 +89,47 @@
       parts.inner = at(cyl(0.3, 0.3, 0.25, M.glow.clone(), 12), 0, 0.25, 0); g.add(parts.inner);
       g.add(at(box(0.18, 0.2, 0.25, M.white), 0.55, 0.1, 0));
     }
+    if (kind === 'belt') {
+      g.add(at(box(0.98, 0.06, 0.62, M.dark), 0, 0.03, 0));
+      g.add(at(box(0.98, 0.09, 0.05, M.metal), 0, 0.05, 0.31)); g.add(at(box(0.98, 0.09, 0.05, M.metal), 0, 0.05, -0.31));
+      parts.chev = [];
+      for (let k = 0; k < 2; k++) {
+        const sh = new T.Shape(); sh.moveTo(-0.08, -0.18); sh.lineTo(0.1, 0); sh.lineTo(-0.08, 0.18); sh.lineTo(-0.02, 0); sh.closePath();
+        const m = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.8 }));
+        m.rotation.x = -Math.PI / 2; m.position.y = 0.065; g.add(m); parts.chev.push(m);
+      }
+      parts.item = at(box(0.22, 0.22, 0.22, M.res_erz), 0, 0.18, 0); g.add(parts.item);
+    }
+    if (kind === 'sorter') {
+      g.add(at(box(0.85, 0.22, 0.85, M.grey), 0, 0.11, 0));
+      g.add(at(box(0.87, 0.04, 0.87, mat(0x0891b2, { emissive: 0x0891b2, emissiveIntensity: 0.4 })), 0, 0.23, 0));
+      const sh = new T.Shape(); sh.moveTo(-0.25, -0.12); sh.lineTo(0.1, -0.12); sh.lineTo(0.1, -0.25); sh.lineTo(0.35, 0); sh.lineTo(0.1, 0.25); sh.lineTo(0.1, 0.12); sh.lineTo(-0.25, 0.12); sh.closePath();
+      const ar = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: 0xe0f2fe })); ar.rotation.x = -Math.PI / 2; ar.position.y = 0.26; g.add(ar);
+      parts.item = at(box(0.2, 0.2, 0.2, M.res_erz), 0, 0.38, 0); g.add(parts.item);
+    }
+    if (kind === 'electrolysis') {
+      g.add(at(box(0.8, 0.12, 0.6, M.grey), 0, 0.06, 0));
+      g.add(at(cyl(0.16, 0.16, 0.6, M.white, 12), -0.2, 0.42, 0));
+      g.add(at(cyl(0.16, 0.16, 0.6, mat(0x38bdf8), 12), 0.2, 0.42, 0));
+      g.add(at(box(0.4, 0.05, 0.05, M.metal), 0, 0.62, 0));
+      parts.bub = at(new T.Mesh(new T.SphereGeometry(0.06, 8, 6), mat(0xa5f3fc, { emissive: 0xa5f3fc, emissiveIntensity: 0.8, transparent: true, opacity: 0.8 })), 0.2, 0.8, 0); g.add(parts.bub);
+    }
+    if (kind === 'greenhouse') {
+      g.add(at(box(0.9, 0.06, 0.62, M.white), 0, 0.03, 0));
+      const tun = new T.Mesh(new T.CylinderGeometry(0.3, 0.3, 0.86, 16, 1, false, 0, Math.PI), M.glass); tun.rotation.z = Math.PI / 2; tun.rotation.y = 0; tun.rotation.x = -Math.PI / 2;
+      g.add(at(tun, 0, 0.06, 0));
+      for (let k = 0; k < 5; k++) { const pl = new T.Mesh(new T.ConeGeometry(0.06, 0.18, 6), mat(0x65a30d)); pl.position.set(-0.32 + k * 0.16, 0.15, (k % 2) * 0.12 - 0.06); g.add(pl); }
+      parts.lamp = at(box(0.7, 0.03, 0.05, mat(0xc084fc, { emissive: 0xc084fc, emissiveIntensity: 0 })), 0, 0.32, 0); g.add(parts.lamp);
+    }
+    if (kind === 'rocket') {
+      g.add(at(cyl(0.16, 0.22, 1.2, M.white, 12), 0, 0.6, 0));
+      g.add(at(new T.Mesh(new T.ConeGeometry(0.16, 0.35, 12), M.orange), 0, 1.37, 0));
+      for (let k = 0; k < 3; k++) { const f = box(0.04, 0.3, 0.2, M.orange); const a = k * Math.PI * 2 / 3; f.position.set(Math.cos(a) * 0.2, 0.15, Math.sin(a) * 0.2); f.rotation.y = -a; g.add(f); }
+      parts.flame = at(new T.Mesh(new T.ConeGeometry(0.14, 0.6, 10), new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 })), 0, -0.3, 0); parts.flame.rotation.x = Math.PI; g.add(parts.flame);
+    }
+    // Schaden: Rauch
+    parts.smoke = new T.Group(); parts.smoke.visible = false; g.add(parts.smoke);
+    for (let k = 0; k < 3; k++) parts.smoke.add(new T.Mesh(new T.SphereGeometry(0.08, 6, 4), new T.MeshBasicMaterial({ color: 0x3f3f46, transparent: true, opacity: 0.6, depthWrite: false })));
     // Baugerüst
     parts.scaffold = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(0.85, 0.9, 0.85)), new T.LineBasicMaterial({ color: 0xfbbf24 }));
     parts.scaffold.position.y = 0.45; parts.scaffold.visible = false; g.add(parts.scaffold);
@@ -292,7 +333,7 @@
       const r = this.canvas.getBoundingClientRect();
       return { x: (v.x + 1) / 2 * r.width, y: (1 - v.y) / 2 * r.height, vis: v.z < 1 && v.x > -1.1 && v.x < 1.1 && v.y > -1.1 && v.y < 1.1 };
     }
-    setGhost(kind, tile, ok) {
+    setGhost(kind, tile, ok, dir) {
       if (this.ghost && this.ghost.userData.kind !== kind) { this.scene.remove(this.ghost); this.ghost = null; }
       if (!kind || !tile) { if (this.ghost) this.ghost.visible = false; return; }
       if (!this.ghost) {
@@ -304,6 +345,53 @@
       this.ghost.visible = true;
       this.ghost.traverse(o => { if (o.isMesh) o.material = ok ? M.ghostOk : M.ghostBad; });
       this.ghost.position.set(tile.x, this.tileHeight(tile.x, tile.y), tile.y);
+      this.ghost.rotation.y = -(dir || 0) * Math.PI / 2;
+      if (this.ghost.userData.parts.item) this.ghost.userData.parts.item.visible = false;
+      if (this.ghost.userData.parts.flame) this.ghost.userData.parts.flame.visible = false;
+    }
+    /* --- Effekte: Meteoriteneinschlag, Nachschubrakete --- */
+    impact(x, y) {
+      const h = this.tileHeight(x, y);
+      const streak = new T.Mesh(new T.CylinderGeometry(0.03, 0.12, 3, 6), new T.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.9 }));
+      streak.rotation.z = 0.6;
+      const flash = new T.Mesh(new T.SphereGeometry(0.4, 12, 8), new T.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.9 }));
+      flash.position.set(x, h + 0.2, y); flash.visible = false;
+      const crater = new T.Mesh(new T.CircleGeometry(0.45, 14), new T.MeshBasicMaterial({ color: 0x1c0a04, transparent: true, opacity: 0.7, depthWrite: false }));
+      crater.rotation.x = -Math.PI / 2; crater.position.set(x, h + 0.04, y); crater.visible = false;
+      this.scene.add(streak); this.scene.add(flash); this.scene.add(crater);
+      (this.fx = this.fx || []).push({ t: 0, x, y, h, streak, flash, crater, type: 'impact' });
+    }
+    supply(x, y) {
+      const r = model('rocket');
+      r.userData.parts.scaffold.visible = false;
+      this.scene.add(r);
+      (this.fx = this.fx || []).push({ t: 0, x: x - 2.5, y: y - 2.5, h: this.tileHeight(x - 2, y - 2), rocket: r, type: 'supply' });
+    }
+    updateFx(dt) {
+      if (!this.fx) return;
+      for (const f of this.fx) {
+        f.t += dt;
+        if (f.type === 'impact') {
+          const k = Math.min(1, f.t / 0.6);
+          f.streak.position.set(f.x + (1 - k) * 4, f.h + (1 - k) * 7, f.y);
+          f.streak.visible = k < 1;
+          if (k >= 1) {
+            f.flash.visible = f.t < 1.3; f.crater.visible = true;
+            const q = (f.t - 0.6) / 0.7; f.flash.scale.setScalar(1 + q * 2); f.flash.material.opacity = Math.max(0, 0.9 * (1 - q));
+            f.crater.material.opacity = Math.max(0, 0.7 * (1 - (f.t - 1.3) / 20));
+          }
+          if (f.t > 22) { this.scene.remove(f.streak); this.scene.remove(f.flash); this.scene.remove(f.crater); f.dead = true; }
+        }
+        if (f.type === 'supply') {
+          const t = f.t; let alt;
+          if (t < 3) alt = 12 * Math.pow(1 - t / 3, 2); else if (t < 6) alt = 0; else alt = Math.pow((t - 6) / 2.5, 2) * 12;
+          f.rocket.position.set(f.x, f.h + alt, f.y);
+          f.rocket.userData.parts.flame.visible = t < 3 || t > 6;
+          f.rocket.userData.parts.flame.scale.y = 0.8 + Math.random() * 0.4;
+          if (t > 9) { this.scene.remove(f.rocket); f.dead = true; }
+        }
+      }
+      this.fx = this.fx.filter(f => !f.dead);
     }
     setHover(tile) { if (!tile) { this.hover.visible = false; return; } this.hover.visible = true; this.hover.position.set(tile.x, this.tileHeight(tile.x, tile.y) + 0.05, tile.y); }
 
@@ -375,6 +463,18 @@
           P.inner.material.emissiveIntensity = col.isNight() ? 0.9 : 0.25;
         }
         if (e.kind === 'base') P.light.material.emissiveIntensity = (Math.sin(t * 4) > 0.6) ? 2 : 0.2;
+        if (e.kind === 'belt' || e.kind === 'sorter') {
+          g.rotation.y = -(e.dir || 0) * Math.PI / 2;
+          P.item.visible = !!e.item;
+          if (e.item) { P.item.material = M['res_' + e.item.res]; if (e.kind === 'belt') P.item.position.x = Math.min(1, e.item.p) - 0.5; }
+          if (P.chev) P.chev.forEach((c, i) => { c.position.x = ((t * 0.6 + i * 0.5) % 1) - 0.5; });
+        }
+        if (e.kind === 'electrolysis') { const on = e.action && e.action.type === 'c_split' && e.busy > 0 && e.need; P.bub.visible = !!on; if (on) P.bub.position.y = 0.75 + ((t * 0.8) % 1) * 0.4; }
+        if (e.kind === 'greenhouse') P.lamp.material.emissiveIntensity = e.lamp ? 1.5 : 0;
+        // Schaden
+        const dmg = e.hp < 50 && e.kind !== 'drone' && e.kind !== 'belt';
+        P.smoke.visible = dmg;
+        if (dmg) P.smoke.children.forEach((m, i) => { const k = ((t * 0.5 + i / 3) % 1); m.position.set(0.1 * Math.sin(i * 2 + t), 0.6 + k * 0.9, 0.1 * Math.cos(i * 3)); m.scale.setScalar(0.6 + k * 1.6); m.material.opacity = 0.6 * (1 - k); m.material.color.set(e.hp <= 0 ? 0x18181b : 0x52525b); });
       }
       for (const [id, g] of this.meshes) if (!seen.has(id)) { this.scene.remove(g); this.meshes.delete(id); }
       // Auswahlring
@@ -438,6 +538,7 @@
         this.dust.position.set(this.target.x, this.target.y, this.target.z);
       }
       this.syncEntities(selectedId);
+      this.updateFx(dt);
       this.renderer.render(this.scene, this.camera);
     }
   }

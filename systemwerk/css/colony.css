@@ -65,7 +65,7 @@ body.panel-open #side { right: calc(min(760px, 52vw) + 12px); }
 #cblockly { flex: 1; position: relative; min-height: 200px; }
 #panel.noprog #cblockly { display: none; }
 
-#toast { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: rgba(15,10,8,0.92); border: 1px solid #fb923c; color: #fde68a; padding: 8px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 9; }
+#toast { position: fixed; left: 50%; top: calc(var(--topH, 56px) + 12px); transform: translateX(-50%); background: rgba(15,10,8,0.92); border: 1px solid #fb923c; color: #fde68a; padding: 8px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 9; }
 #toast.show { opacity: 1; }
 
 .modal { position: fixed; inset: 0; background: rgba(5,3,2,0.75); display: none; align-items: center; justify-content: center; z-index: 20; }
@@ -86,6 +86,7 @@ body.panel-open #side { right: calc(min(760px, 52vw) + 12px); }
 .slot .si { flex: 1; font-size: 13px; }
 .slot .si b { font-family: Orbitron, sans-serif; font-size: 12px; }
 
+@media (max-width: 1750px) { .res span { display: none; } }
 /* iPad / kleinere Bildschirme */
 @media (max-width: 1180px) {
   #top .logo, .res span { display: none; }
@@ -101,3 +102,7 @@ body.panel-open #side { right: calc(min(760px, 52vw) + 12px); }
   .bb .nm { display: none; }
   .stock .res { font-size: 11px; padding: 3px 6px; }
 }
+
+#crewChip .ok { color: #6ee7b7; } #crewChip .warn { color: #fbbf24; } #crewChip .bad { color: #f87171; }
+#crisisTitle { color: #f87171; }
+#buildbar { max-height: calc(100vh - var(--topH, 56px) - 80px); overflow-y: auto; }

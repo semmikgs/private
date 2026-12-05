@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Systemwerk – Mars-Kolonie</title>
-<link rel="stylesheet" href="css/style.css?v=20261205d">
-<link rel="stylesheet" href="css/colony.css?v=20261205d">
+<link rel="stylesheet" href="css/style.css?v=20261205g">
+<link rel="stylesheet" href="css/colony.css?v=20261205g">
 </head>
 <body class="colony">
 
@@ -20,6 +20,7 @@
   <div class="chip energy" title="Stromspeicher (Erzeugung / Verbrauch pro Sekunde)">
     <span>⚡</span><div class="ebar"><div id="eFill"></div></div><span id="eText">80 / 100</span><span id="eFlow" class="muted"></span>
   </div>
+  <div class="chip" id="crewChip" title="Crew">🧑‍🚀 0/0</div>
   <div id="stock" class="stock"></div>
   <div class="spacer"></div>
   <div class="speed">
@@ -62,6 +63,15 @@
 
 <div id="toast"></div>
 
+<div id="crisis" class="modal">
+  <div class="modal-card">
+    <div class="logo" id="crisisTitle">KRISE</div>
+    <p id="crisisText" style="font-size:17px"></p>
+    <p id="crisisTip" class="muted"></p>
+    <div class="row"><button class="btn primary" id="btnRewind">⏪ Zurückspulen</button><button class="btn ghost" id="btnCrisisOk">Weiterspielen</button></div>
+  </div>
+</div>
+
 <!-- Start / Spielstand -->
 <div id="menu" class="modal">
   <div class="modal-card">
@@ -80,14 +90,14 @@
   </div>
 </div>
 
-<script src="vendor/three.min.js?v=20261205d"></script>
-<script src="vendor/blockly_compressed.js?v=20261205d"></script>
-<script src="vendor/blockly_de.js?v=20261205d"></script>
-<script src="js/engine.js?v=20261205d"></script>
-<script src="js/blocks.js?v=20261205d"></script>
-<script src="js/colony-sim.js?v=20261205d"></script>
-<script src="js/colony-blocks.js?v=20261205d"></script>
-<script src="js/colony-view.js?v=20261205d"></script>
-<script src="js/colony-app.js?v=20261205d"></script>
+<script src="vendor/three.min.js?v=20261205g"></script>
+<script src="vendor/blockly_compressed.js?v=20261205g"></script>
+<script src="vendor/blockly_de.js?v=20261205g"></script>
+<script src="js/engine.js?v=20261205g"></script>
+<script src="js/blocks.js?v=20261205g"></script>
+<script src="js/colony-sim.js?v=20261205g"></script>
+<script src="js/colony-blocks.js?v=20261205g"></script>
+<script src="js/colony-view.js?v=20261205g"></script>
+<script src="js/colony-app.js?v=20261205g"></script>
 </body>
 </html>
