@@ -1,0 +1,103 @@
+/* Systemwerk – Mars-Kolonie: Blöcke, Werkzeugleisten je Objekt, Übersetzung Block → Programm */
+(function (global) {
+  'use strict';
+  const SW = global.SW, C = SW.Colony, B = global.Blockly;
+  const stmt = { previousStatement: null, nextStatement: null };
+  const COL = { move: '#0891b2', work: '#c2410c', power: '#ca8a04', heat: '#dc2626', sens: '#15803d' };
+  const opts = obj => Object.keys(obj).map(k => [typeof obj[k] === 'string' ? obj[k] : obj[k].name, k]);
+  const RESOPTS = opts({ eis: 'Eis', erz: 'Eisenerz', silizium: 'Silizium', stahl: 'Stahl', wasser: 'Wasser', zelle: 'Solarzellen' });
+
+  const defs = [
+    Object.assign({ type: 'c_fly', message0: '🚁  fliege zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Die Drohne fliegt zum Ziel. Kostet Akku (im Sturm doppelt).' }, stmt),
+    Object.assign({ type: 'c_mine', message0: '⛏  baue ab', colour: COL.work, tooltip: 'Baut 1 Einheit am Vorkommen ab, auf dem die Drohne steht.' }, stmt),
+    Object.assign({ type: 'c_pickup', message0: '📦  nimm auf', colour: COL.work, tooltip: 'Nimmt Material aus dem Bohrer oder dem Ausgang der Raffinerie (max. 5).' }, stmt),
+    Object.assign({ type: 'c_unload', message0: '📥  lade ab', colour: COL.work, tooltip: 'Lädt die Fracht in die Basis (Lager) oder in die Raffinerie.' }, stmt),
+    Object.assign({ type: 'c_charge', message0: '🔌  lade Akku', colour: COL.power, tooltip: 'Lädt den Akku an der Basis voll – kostet Strom aus dem Netz.' }, stmt),
+    Object.assign({ type: 'c_drill', message0: '⛏  bohre', colour: COL.work, tooltip: 'Bohrt 1 Einheit in den Puffer. Braucht Strom.' }, stmt),
+    Object.assign({ type: 'c_panels', message0: '☀  Solarfeld %1', args0: [{ type: 'field_dropdown', name: 'STATE', options: [['ausklappen', 'out'], ['einklappen', 'in']] }], colour: COL.power, tooltip: 'Eingeklappt erzeugt das Feld keinen Strom, ist aber vor dem Sturm geschützt.' }, stmt),
+    Object.assign({ type: 'c_heat', message0: '🔥  Heizung auf %1 %', args0: [{ type: 'input_value', name: 'V', check: 'Number' }], inputsInline: true, colour: COL.heat, tooltip: 'Heizleistung 0–100 %. Mehr Leistung = mehr Strom.' }, stmt),
+    Object.assign({ type: 'c_process', message0: '🏭  verarbeite zu %1', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name + ' (' + Object.keys(C.RECIPES[k].input).map(i => C.RECIPES[k].input[i] + ' ' + C.RES[i].name).join(', ') + ')', k]) }], colour: COL.work, tooltip: 'Verarbeitet, wenn genug im Eingang liegt. Sonst passiert nichts.' }, stmt),
+    { type: 'c_battery', message0: '🔋 Akku %', output: 'Number', colour: COL.sens },
+    { type: 'c_cargo', message0: '📦 Ladung', output: 'Number', colour: COL.sens, tooltip: 'Wie viele Einheiten die Drohne trägt.' },
+    { type: 'c_cargo_full', message0: 'Laderaum voll?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_at', message0: 'bin bei %1 ?', args0: [{ type: 'field_dropdown', name: 'W', options: [['Basis', 'base'], ['Bohrer', 'drill'], ['Raffinerie', 'refinery'], ['Vorkommen', 'deposit']] }], output: 'Boolean', colour: COL.sens },
+    { type: 'c_night', message0: '🌙 Nacht?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_daylight', message0: '☀ Tageslicht %', output: 'Number', colour: COL.sens },
+    { type: 'c_storm', message0: '🌪 Sturm?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_storm_warn', message0: '⚠ Sturmwarnung?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr kurz vor und während eines Sturms.' },
+    { type: 'c_stock', message0: '🏠 Lager %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], output: 'Number', colour: COL.sens },
+    { type: 'c_power', message0: '⚡ Stromspeicher %', output: 'Number', colour: COL.sens },
+    { type: 'c_buffer', message0: '📦 Puffer', output: 'Number', colour: COL.sens, tooltip: 'Bohrer: gebohrtes Material. Raffinerie: fertige Produkte im Ausgang.' },
+    { type: 'c_deposit', message0: '⛰ Vorkommen übrig', output: 'Number', colour: COL.sens },
+    { type: 'c_input', message0: '📥 Eingang %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS.slice(0, 3) }], output: 'Number', colour: COL.sens },
+    { type: 'c_hp', message0: '🛠 Zustand %', output: 'Number', colour: COL.sens },
+    { type: 'c_temp_in', message0: '🌡 Innentemperatur', output: 'Number', colour: COL.sens },
+    { type: 'c_temp_out', message0: '🌡 Außentemperatur', output: 'Number', colour: COL.sens },
+    { type: 'c_open', message0: 'ausgeklappt?', output: 'Boolean', colour: COL.sens }
+  ];
+  const ACTIONS = {
+    drone: ['c_fly', 'c_mine', 'c_pickup', 'c_unload', 'c_charge'],
+    drill: ['c_drill'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process']
+  };
+  const SENSORS = {
+    drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at'],
+    drill: ['c_buffer', 'c_deposit'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out'], refinery: ['c_input', 'c_buffer']
+  };
+  const COMMON_SENS = ['c_night', 'c_storm', 'c_storm_warn', 'c_power', 'c_stock'];
+  const CTRL = ['sw_forever', 'sw_repeat', 'sw_until', 'sw_if', 'sw_if_else', 'sw_wait', 'sw_stop'];
+  const LOGIC = ['sw_compare', 'sw_and', 'sw_not'];
+  const VARS = ['sw_set_var', 'sw_change_var', 'sw_var', 'sw_num', 'sw_arith', 'sw_random'];
+  const FUNCS = ['sw_def', 'sw_call'];
+
+  let ready = false;
+  C.initBlocks = function () {
+    if (ready) return; ready = true;
+    SW.initBlocks();
+    B.defineBlocksWithJsonArray(defs);
+  };
+
+  const fakeLevel = { vars: ['x'], world: 'colony' };
+  const tb = t => {
+    if (t === 'c_heat') return { kind: 'block', type: t, inputs: { V: { shadow: { type: 'sw_num', fields: { N: 100 } } } } };
+    if (t === 'sw_compare') return { kind: 'block', type: t, inputs: { B: { shadow: { type: 'sw_num', fields: { N: 20 } } } } };
+    if (t === 'sw_wait') return { kind: 'block', type: t, fields: { N: 10 } };
+    return SW.toolboxBlock(t, fakeLevel);
+  };
+  C.toolboxFor = function (kind) {
+    const groups = [
+      [C.KINDS[kind].name, ACTIONS[kind] || []],
+      ['Steuerung', CTRL],
+      ['Sensoren', (SENSORS[kind] || []).concat(COMMON_SENS)],
+      ['Bedingungen', LOGIC],
+      ['Variablen & Zahlen', VARS],
+      ['Eigene Blöcke', FUNCS]
+    ];
+    const contents = [];
+    for (const [label, list] of groups) {
+      if (!list.length) continue;
+      contents.push({ kind: 'label', text: label, 'web-class': 'sw-flyout-label' });
+      if (label === 'Variablen & Zahlen') contents.push({ kind: 'button', text: '＋ neue Variable', callbackKey: 'SW_NEW_VAR' });
+      for (const t of list) contents.push(tb(t));
+    }
+    return { kind: 'flyoutToolbox', contents };
+  };
+
+  // Block → Ausdruck / Befehl (Erweiterung der Systemwerk-Übersetzung)
+  const SENS_ARG = { c_at: 'W', c_stock: 'R', c_input: 'R' };
+  SW.exprHook = function (b) {
+    if (/^c_/.test(b.type) && !ACTIONS_ALL.includes(b.type)) return { type: 'sensor', s: b.type, arg: SENS_ARG[b.type] ? b.getFieldValue(SENS_ARG[b.type]) : undefined };
+    return null;
+  };
+  const ACTIONS_ALL = [].concat(...Object.values(ACTIONS));
+  SW.nodeHook = function (b, h) {
+    const id = b.id;
+    switch (b.type) {
+      case 'c_fly': return { type: 'c_fly', target: b.getFieldValue('T'), id };
+      case 'c_mine': case 'c_pickup': case 'c_unload': case 'c_charge': case 'c_drill': return { type: b.type, id };
+      case 'c_panels': return { type: 'c_panels', state: b.getFieldValue('STATE'), id };
+      case 'c_heat': return { type: 'c_heat', args: { value: h.exprFrom(b.getInputTargetBlock('V')) }, id };
+      case 'c_process': return { type: 'c_process', recipe: b.getFieldValue('R'), id };
+      default: return null;
+    }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -455,6 +455,7 @@
   }
 
   // Toolbox für ein Gerät im aktuellen Level (flach, nur erlaubte Blöcke, nach Gruppen)
+  SW.toolboxBlock = toolboxBlock;
   SW.toolboxFor = function (kind, level) {
     const allowed = level.blocks || [];
     const contents = [];
@@ -548,7 +549,7 @@
       case 'sw_compare': return { type: 'cmp', op: b.getFieldValue('OP'), a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
       case 'sw_not': return { type: 'not', a: exprFrom(b.getInputTargetBlock('A')) };
       case 'sw_and': return { type: b.getFieldValue('OP') === 'or' ? 'or' : 'and', a: exprFrom(b.getInputTargetBlock('A')), b: exprFrom(b.getInputTargetBlock('B')) };
-      default: return null;
+      default: return SW.exprHook ? SW.exprHook(b, { exprFrom }) : null;
     }
   }
   // Fehlende Teile in Ausdrücken auf null lassen – die Engine meldet sie beim betroffenen Block
@@ -608,7 +609,7 @@
       case 'sw_stop': return { type: 'stop', id };
       case 'sw_set_var': return { type: 'set', name: varName(b), value: exprFrom(b.getInputTargetBlock('VALUE')), id };
       case 'sw_change_var': return { type: 'change', name: varName(b), value: exprFrom(b.getInputTargetBlock('VALUE')), id };
-      default: return null;
+      default: return SW.nodeHook ? SW.nodeHook(b, { exprFrom, chain, varName }) : null;
     }
   }
   function chain(b) {

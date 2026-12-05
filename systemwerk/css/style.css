@@ -180,3 +180,11 @@ b, strong { font-weight: 600; }
 .buildbar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 10px; border-color: rgba(251,191,36,0.4); }
 .buildbar .bb-title { font-family: Orbitron, sans-serif; font-size: 11px; letter-spacing: .14em; color: var(--amber); margin-right: 6px; }
 .buildbar .btn.active { border-color: var(--amber); background: rgba(251,191,36,0.15); box-shadow: 0 0 10px rgba(251,191,36,0.3); }
+
+/* Link zum freien Spiel */
+.colony-link { display: inline-flex; align-items: center; gap: 12px; margin-top: 14px; padding: 10px 18px; border-radius: 12px; text-decoration: none; color: var(--text);
+  background: linear-gradient(135deg, rgba(194,65,12,0.35), rgba(15,10,8,0.6)); border: 1px solid rgba(251,146,60,0.55); box-shadow: 0 0 18px rgba(251,146,60,0.2); transition: box-shadow .2s, transform .2s; }
+.colony-link:hover { box-shadow: 0 0 28px rgba(251,146,60,0.45); transform: translateY(-1px); }
+.colony-link > span:first-child { font-size: 28px; }
+.colony-link b { display: block; font-family: Orbitron, sans-serif; letter-spacing: .08em; color: #fdba74; }
+.colony-link small { color: var(--muted); font-size: 13px; }

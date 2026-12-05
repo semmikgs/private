@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Systemwerk – Mars-Kolonie</title>
+<link rel="stylesheet" href="css/style.css?v=20261205d">
+<link rel="stylesheet" href="css/colony.css?v=20261205d">
+</head>
+<body class="colony">
+
+<canvas id="view"></canvas>
+<div id="markers"></div>
+
+<!-- obere Leiste -->
+<header id="top">
+  <a class="btn ghost" href="index.html" title="Zur Systemwerk-Startseite">◀</a>
+  <div class="logo small">MARS<span>-KOLONIE</span></div>
+  <div class="chip time"><span id="tSol">Sol 1</span><span id="tClock">06:00</span><span id="tWeather">☀</span></div>
+  <div class="chip energy" title="Stromspeicher (Erzeugung / Verbrauch pro Sekunde)">
+    <span>⚡</span><div class="ebar"><div id="eFill"></div></div><span id="eText">80 / 100</span><span id="eFlow" class="muted"></span>
+  </div>
+  <div id="stock" class="stock"></div>
+  <div class="spacer"></div>
+  <div class="speed">
+    <button class="btn ghost" data-speed="0" title="Pause">⏸</button>
+    <button class="btn ghost" data-speed="1">1×</button>
+    <button class="btn ghost" data-speed="2">2×</button>
+    <button class="btn ghost" data-speed="4">4×</button>
+  </div>
+  <button class="btn ghost" id="btnMenu" title="Spielstand">💾</button>
+</header>
+
+<!-- Bauleiste -->
+<nav id="buildbar"></nav>
+
+<!-- Kamera -->
+<div id="camctl">
+  <button class="btn ghost" id="rotL" title="Ansicht drehen">⟲</button>
+  <button class="btn ghost" id="homeCam" title="Zur Basis">🏠</button>
+  <button class="btn ghost" id="rotR" title="Ansicht drehen">⟳</button>
+</div>
+
+<!-- Ziele + Protokoll -->
+<aside id="side">
+  <div class="box" id="goalsBox"><div class="box-h" id="goalsHead">🏅 Ziele <span id="goalsCount"></span></div><div id="goals"></div></div>
+  <div class="box" id="logBox"><div id="log"></div></div>
+</aside>
+
+<!-- Objekt-Panel mit Editor -->
+<section id="panel">
+  <div class="p-head">
+    <span id="pIcon" class="p-icon"></span>
+    <div class="p-title"><strong id="pName"></strong><span id="pState"></span></div>
+    <button class="btn ghost" id="pClose" title="Schließen">✕</button>
+  </div>
+  <div id="pInfo" class="p-info"></div>
+  <div id="pTools" class="p-tools"></div>
+  <div id="pError" class="p-error"></div>
+  <div id="cblockly"></div>
+</section>
+
+<div id="toast"></div>
+
+<!-- Start / Spielstand -->
+<div id="menu" class="modal">
+  <div class="modal-card">
+    <div class="logo">MARS<span>-KOLONIE</span></div>
+    <p class="muted">Baue eine Kolonie auf dem Mars. Jedes Objekt wird mit Blöcken programmiert – überleben kann sie nur, wenn die Systeme gut zusammenarbeiten.</p>
+    <div id="slots"></div>
+    <h3>Neue Kolonie</h3>
+    <div class="diff" id="diff">
+      <label><input type="radio" name="diff" value="entdecker" checked><b>Entdecker</b><span>viel Material, seltene Stürme</span></label>
+      <label><input type="radio" name="diff" value="kolonist"><b>Kolonist</b><span>knapper, häufigere Stürme</span></label>
+      <label><input type="radio" name="diff" value="hardcore"><b>Hardcore</b><span>wenig Material, harte Stürme</span></label>
+    </div>
+    <div class="row"><label>Karte Nr. <input id="seed" type="number" min="1" max="99999" value="1"></label>
+      <button class="btn primary" id="btnNew">🚀 Landen</button>
+      <button class="btn ghost" id="btnCloseMenu">Weiterspielen</button></div>
+  </div>
+</div>
+
+<script src="vendor/three.min.js?v=20261205d"></script>
+<script src="vendor/blockly_compressed.js?v=20261205d"></script>
+<script src="vendor/blockly_de.js?v=20261205d"></script>
+<script src="js/engine.js?v=20261205d"></script>
+<script src="js/blocks.js?v=20261205d"></script>
+<script src="js/colony-sim.js?v=20261205d"></script>
+<script src="js/colony-blocks.js?v=20261205d"></script>
+<script src="js/colony-view.js?v=20261205d"></script>
+<script src="js/colony-app.js?v=20261205d"></script>
+</body>
+</html>

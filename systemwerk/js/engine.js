@@ -1655,6 +1655,8 @@
   SW.buildLevel = buildLevel;
   SW.buildCount = buildCount;
   SW.World = World;
+  SW.runList = runList;
+  SW.evalExpr = evalExpr;
   SW.SWError = SWError;
   SW.DIRS = DIRS;
   SW.DUR = DUR;

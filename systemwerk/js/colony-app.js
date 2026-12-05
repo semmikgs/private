@@ -1,0 +1,354 @@
+/* Systemwerk – Mars-Kolonie: Oberfläche, Spielschleife, Speichern */
+(function (global) {
+  'use strict';
+  const SW = global.SW, C = SW.Colony, B = global.Blockly;
+  const $ = id => document.getElementById(id);
+  const TPS = 5;
+  const SAVE_KEY = n => 'systemwerk-kolonie-' + n;
+
+  let col = null, view = null, ws = null;
+  let wsBase = null, selected = null, buildKind = null, speed = 1, acc = 0, lastT = 0, slot = 1, wsFor = null, loadingWs = false, lastSolSaved = 0;
+
+  /* ---------- Hilfen ---------- */
+  const fmtCost = cost => Object.keys(cost || {}).map(r => cost[r] + ' ' + C.RES[r].name).join(' · ');
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); }
+  const compile = state => SW.programFromState(state);
+
+  /* ---------- Start ---------- */
+  function init() {
+    C.initBlocks();
+    ws = B.inject('cblockly', {
+      toolbox: C.toolboxFor('drone'), media: 'vendor/media/', renderer: 'zelos', theme: SW.theme, trashcan: true, sounds: false,
+      zoom: { controls: true, wheel: true, startScale: 0.8, maxScale: 1.6, minScale: 0.4 }, move: { scrollbars: true, drag: true, wheel: false }
+    });
+    SW.registerWorkspaceButtons(ws);
+    ws.addChangeListener(ev => {
+      if (loadingWs || ev.isUiEvent || !wsFor) return;
+      const e = col && col.get(wsFor); if (!e) return;
+      const st = B.serialization.workspaces.save(ws);
+      const dirty = JSON.stringify(st) !== JSON.stringify(wsBase);
+      if (dirty === !!e.dirty && !dirty) return;
+      e.draft = dirty ? st : null; e.dirty = dirty;
+      renderTools();
+    });
+    buildBar();
+    bindUi();
+    const auto = localStorage.getItem(SAVE_KEY('auto'));
+    if (auto) { try { loadGame(JSON.parse(auto)); toast('Willkommen zurück auf dem Mars!'); } catch (err) { console.warn(err); newGame('entdecker', 1); openMenu(); } }
+    else { newGame('entdecker', 1); openMenu(); }
+    requestAnimationFrame(frame);
+  }
+
+  function attachView() {
+    if (!view) {
+      view = new C.View($('view'), col);
+      view.onTap = onTap;
+      view.onHover = onHover;
+    } else view.setColony(col);
+  }
+  function newGame(diff, seed) {
+    col = new C.Colony({ seed: seed || 1, difficulty: diff });
+    selected = null; buildKind = null; closePanel();
+    attachView();
+    lastSolSaved = col.sol;
+    renderGoals(); renderStockBar();
+  }
+  function loadGame(data) {
+    col = C.Colony.load(data, compile);
+    selected = null; buildKind = null; closePanel();
+    attachView();
+    lastSolSaved = col.sol;
+    renderGoals(); renderStockBar();
+  }
+  function save(which) {
+    try { localStorage.setItem(SAVE_KEY(which || 'auto'), JSON.stringify(Object.assign(col.serialize(), { savedAt: Date.now() }))); return true; }
+    catch (err) { toast('Speichern fehlgeschlagen'); return false; }
+  }
+
+  /* ---------- Bauleiste ---------- */
+  const BUILD = ['drone', 'drill', 'solar', 'battery', 'refinery', 'habitat'];
+  function buildBar() {
+    const bb = $('buildbar'); bb.innerHTML = '';
+    for (const k of BUILD) {
+      const d = C.KINDS[k], b = document.createElement('button');
+      b.className = 'bb'; b.dataset.kind = k; b.title = d.info;
+      b.innerHTML = '<span class="ic">' + d.icon + '</span><span><span class="nm">' + d.name + '</span><span class="cs">' + fmtCost(d.cost) + '</span></span>';
+      b.onclick = () => {
+        if (k === 'drone') { if (!col.affordable('drone')) return toast('Nicht genug Material: ' + fmtCost(d.cost)); const r = col.build('drone'); if (r.ok) select(r.entity.id); return; }
+        buildKind = buildKind === k ? null : k; updateBuildBar();
+        if (buildKind) { closePanel(); toast(d.name + ': tippe auf ein freies Feld' + (d.onDeposit ? ' mit Vorkommen' : '')); } else view.setGhost(null);
+      };
+      bb.appendChild(b);
+    }
+  }
+  function updateBuildBar() {
+    for (const b of $('buildbar').children) {
+      const k = b.dataset.kind;
+      b.classList.toggle('on', buildKind === k);
+      b.classList.toggle('no', !col.affordable(k));
+    }
+  }
+
+  /* ---------- Karte antippen ---------- */
+  function onTap(x, y) {
+    const hit = view.pick(x, y);
+    if (buildKind) {
+      if (!hit) return;
+      const tile = hit.tile || (hit.entity != null ? { x: Math.round(col.get(hit.entity).x), y: Math.round(col.get(hit.entity).y) } : null);
+      if (!tile) return;
+      const r = col.build(buildKind, tile.x, tile.y);
+      if (!r.ok) return toast(r.msg);
+      if (!col.affordable(buildKind)) { buildKind = null; view.setGhost(null); }
+      updateBuildBar();
+      return;
+    }
+    if (hit && hit.entity != null) select(hit.entity);
+    else if (hit && hit.tile) { const t = col.tileAt(hit.tile.x, hit.tile.y); if (t && t.dep) toast(C.RES[t.dep].name + '-Vorkommen: noch ' + t.amount + ' Einheiten'); closePanel(); }
+    else closePanel();
+  }
+  function onHover(x, y) {
+    if (!buildKind) { view.setGhost(null); return; }
+    const hit = view.pick(x, y);
+    const tile = hit && (hit.tile || (hit.entity != null ? { x: Math.round(col.get(hit.entity).x), y: Math.round(col.get(hit.entity).y) } : null));
+    if (!tile) return view.setGhost(null);
+    view.setGhost(buildKind, tile, !col.canBuild(buildKind, tile.x, tile.y) && col.affordable(buildKind));
+  }
+
+  /* ---------- Objekt-Panel ---------- */
+  function select(id) {
+    const e = col.get(id); if (!e) return;
+    buildKind = null; updateBuildBar(); view.setGhost(null);
+    storeWs();
+    selected = id;
+    const k = C.KINDS[e.kind];
+    $('pIcon').textContent = k.icon; $('pName').textContent = e.label;
+    $('panel').classList.add('open'); document.body.classList.add('panel-open');
+    $('panel').classList.toggle('noprog', !k.programmable);
+    if (k.programmable) {
+      loadingWs = true;
+      ws.updateToolbox(C.toolboxFor(e.kind));
+      ws.clear();
+      B.serialization.workspaces.load(e.state || SW.emptyState(e.label), ws);
+      wsBase = B.serialization.workspaces.save(ws);
+      if (e.draft) B.serialization.workspaces.load(e.draft, ws);
+      loadingWs = false;
+      wsFor = id;
+      setTimeout(() => { B.svgResize(ws); ws.scrollCenter(); }, 280);
+    } else wsFor = null;
+    renderPanel(); renderTools();
+    view.focus(e.x, e.y, 0.25);
+  }
+  function storeWs() {
+    if (wsFor == null) return;
+    const e = col.get(wsFor);
+    if (e && e.dirty) e.draft = B.serialization.workspaces.save(ws);
+    wsFor = null;
+  }
+  function closePanel() {
+    storeWs();
+    selected = null;
+    $('panel').classList.remove('open'); document.body.classList.remove('panel-open');
+  }
+  function apply() {
+    const e = col.get(selected); if (!e) return;
+    const state = B.serialization.workspaces.save(ws);
+    let prog;
+    try { prog = SW.programFromWorkspace(ws); } catch (err) { return toast('Programm fehlerhaft'); }
+    e.state = state; e.draft = null; e.dirty = false; wsBase = state;
+    col.setProgram(e.id, prog, state);
+    toast('▶ ' + e.label + ': Programm läuft');
+    renderTools();
+  }
+  function renderTools() {
+    const e = col.get(selected), box = $('pTools');
+    if (!e) return;
+    box.innerHTML = '';
+    const btn = (txt, fn, cls, title) => { const b = document.createElement('button'); b.className = 'btn ' + (cls || 'ghost'); b.textContent = txt; b.onclick = fn; if (title) b.title = title; box.appendChild(b); return b; };
+    const k = C.KINDS[e.kind];
+    if (k.programmable) {
+      btn(e.dirty ? '▶ Übernehmen & starten' : (e.running ? '↻ Neu starten' : '▶ Starten'), apply, e.dirty ? 'dirty' : 'primary', 'Programm übernehmen und von vorn starten');
+      if (e.running) btn('■ Stopp', () => { col.stopProgram(e); renderTools(); });
+    }
+    if (e.kind === 'drone' && e.crashed) btn('🛟 Bergen (2 Stahl)', () => {
+      if (col.stock.stahl < 2) return toast('Nicht genug Stahl');
+      col.stock.stahl -= 2; const b = col.base(); Object.assign(e, { x: b.x + 1, y: b.y + 1, battery: 30, crashed: false, cargo: null, error: null }); renderTools();
+    });
+    if (e.hp < 100 && e.kind !== 'drone') btn('🔧 Reparieren (2 Stahl)', () => {
+      if (col.stock.stahl < 2) return toast('Nicht genug Stahl');
+      col.stock.stahl -= 2; e.hp = 100; toast(e.label + ' repariert'); renderTools();
+    });
+    if (e.kind !== 'base') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
+  }
+  function confirmDemolish(e) { return global.confirm(e.label + ' wirklich abbauen?'); }
+
+  function renderPanel() {
+    const e = col.get(selected);
+    if (!e) { closePanel(); return; }
+    const kv = (k, v) => '<div class="kv"><span>' + k + '</span>' + v + '</div>';
+    let h = '';
+    const st = e.building ? '🏗 im Bau' : e.error ? '❌ Fehler' : e.noPower ? '⚡ kein Strom' : e.status ? '⏳ ' + e.status : e.running ? '▶ läuft' : C.KINDS[e.kind].programmable ? '⏸ kein Programm aktiv' : '';
+    $('pState').textContent = st;
+    if (e.kind === 'drone') h += kv('Akku', Math.round(e.battery) + ' %') + kv('Ladung', e.cargo ? e.cargo.n + ' ' + C.RES[e.cargo.res].name : 'leer');
+    if (e.kind === 'drill') h += kv('Rohstoff', e.res ? C.RES[e.res].name : '–') + kv('Puffer', e.buffer + ' / 10') + kv('Vorkommen', (col.tileAt(e.x, e.y) || {}).amount);
+    if (e.kind === 'solar') h += kv('Zustand', Math.round(e.hp) + ' %') + kv('Stellung', e.open ? 'ausgeklappt' : 'eingeklappt') + kv('Tageslicht', Math.round(col.daylight() * 100) + ' %');
+    if (e.kind === 'refinery') h += kv('Eingang', 'Erz ' + e.input.erz + ' · Eis ' + e.input.eis + ' · Si ' + e.input.silizium) + kv('Ausgang', e.outN ? e.outN + ' ' + C.RES[e.output].name : 'leer');
+    if (e.kind === 'habitat') h += kv('Innen', e.temp.toFixed(1) + ' °C') + kv('Außen', Math.round(col.outsideTemp()) + ' °C') + kv('Heizung', e.heat + ' %') + kv('Zustand', Math.round(e.hp) + ' %');
+    if (e.kind === 'battery' || e.kind === 'base') h += kv('Stromspeicher', Math.round(col.grid.stored) + ' / ' + col.grid.cap);
+    h += '<div class="desc">' + C.KINDS[e.kind].info + '</div>';
+    $('pInfo').innerHTML = h;
+    const pe = $('pError');
+    pe.classList.toggle('show', !!e.error);
+    pe.textContent = e.error ? '❌ ' + e.error.msg : '';
+    // laufenden Block hervorheben
+    if (wsFor === e.id && !e.dirty) {
+      const id = e.error ? e.error.blockId : e.blockId;
+      if (id !== ws.__hl) { try { ws.highlightBlock(id && ws.getBlockById(id) ? id : null); } catch (_) {} ws.__hl = id; }
+    }
+  }
+
+  /* ---------- Anzeigen ---------- */
+  function renderStockBar() {
+    const box = $('stock'); box.innerHTML = '';
+    for (const r of ['eis', 'erz', 'silizium', 'stahl', 'zelle', 'wasser']) {
+      const d = document.createElement('div'); d.className = 'res'; d.title = C.RES[r].name; d.dataset.r = r;
+      d.innerHTML = '<i style="background:' + C.RES[r].color + '"></i><span>' + C.RES[r].name + '</span><b>0</b>';
+      box.appendChild(d);
+    }
+  }
+  function renderHud() {
+    const p = col.phase, hh = Math.floor(p * 24), mm = Math.floor((p * 24 - hh) * 60);
+    $('tSol').textContent = 'Sol ' + col.sol;
+    $('tClock').textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0');
+    $('tWeather').textContent = col.stormActive() ? '🌪 Sturm' : col.stormWarning() ? '⚠ Sturmwarnung' : col.isNight() ? '🌙 ' + Math.round(col.outsideTemp()) + '°C' : '☀ ' + Math.round(col.outsideTemp()) + '°C';
+    const g = col.grid, k = g.stored / g.cap;
+    $('eFill').style.width = Math.round(k * 100) + '%';
+    $('eFill').classList.toggle('low', k < 0.15);
+    $('eText').textContent = Math.round(g.stored) + ' / ' + g.cap;
+    $('eFlow').textContent = '+' + ((g.lastProd || 0) * TPS).toFixed(1) + ' −' + ((g.lastUse || 0) * TPS).toFixed(1);
+    for (const d of $('stock').children) d.querySelector('b').textContent = Math.floor(col.stock[d.dataset.r]);
+    updateBuildBar();
+    // Protokoll
+    const log = $('log'), last = col.log.slice(-6);
+    const key = last.length + ':' + (last.length ? last[last.length - 1].tick + last[last.length - 1].msg : '');
+    if (log.dataset.k !== key) { log.dataset.k = key; log.innerHTML = last.map(l => '<div class="l ' + l.kind + '">' + l.msg + '</div>').join(''); }
+  }
+  function renderGoals() {
+    const box = $('goals'); box.innerHTML = '';
+    let done = 0;
+    for (const g of col.goals) {
+      const def = C.GOALS.find(x => x.id === g.id); if (!def) continue;
+      if (g.done) done++;
+      const open = col.goals.filter(x => !x.done).indexOf(g);
+      const d = document.createElement('div'); d.className = 'g' + (g.done ? ' done' : open >= 2 ? ' later' : '');
+      d.innerHTML = '<b>' + def.title + '</b>' + (g.done ? '' : def.text + '<div class="hint">💡 ' + def.hint + '</div>');
+      d.onclick = () => d.classList.toggle('open');
+      box.appendChild(d);
+    }
+    $('goalsCount').textContent = done + ' / ' + col.goals.length;
+    box.classList.add('collapsed');
+  }
+  const markers = new Map();
+  function renderMarkers() {
+    const host = $('markers'), seen = new Set();
+    for (const e of col.entities) {
+      let txt = null, cls = 'mk';
+      if (e.error) { txt = '!'; cls += ' err'; }
+      else if (e.building) txt = '🏗';
+      else if (e.noPower) txt = '⚡';
+      else if (e.kind === 'drone' && e.battery < 20) txt = '🪫';
+      else if (e.kind === 'solar' && e.hp <= 0) txt = '💥';
+      else if (e.kind === 'habitat') { txt = e.temp.toFixed(0) + ' °C'; cls += ' lbl'; }
+      else if (e.status) txt = '⏳';
+      if (!txt) continue;
+      const p = view.screenPos(e.x, e.y, e.kind === 'drone' ? 1.5 : 1.4);
+      if (!p.vis) continue;
+      seen.add(e.id);
+      let m = markers.get(e.id);
+      if (!m) { m = document.createElement('div'); host.appendChild(m); markers.set(e.id, m); }
+      m.className = cls; m.textContent = txt;
+      m.style.left = p.x + 'px'; m.style.top = p.y + 'px';
+    }
+    for (const [id, m] of markers) if (!seen.has(id)) { m.remove(); markers.delete(id); }
+  }
+
+  /* ---------- Menü / Spielstände ---------- */
+  function openMenu() {
+    const box = $('slots'); box.innerHTML = '<h3>Spielstände</h3>';
+    for (const n of ['auto', 1, 2, 3]) {
+      const raw = localStorage.getItem(SAVE_KEY(n));
+      const d = document.createElement('div'); d.className = 'slot';
+      let info = '<b>' + (n === 'auto' ? 'Automatisch' : 'Platz ' + n) + '</b> – ';
+      if (raw) { try { const s = JSON.parse(raw); info += 'Sol ' + (Math.floor(s.tick / C.SOL) + 1) + ' · ' + C.DIFF[s.difficulty].name + ' · Karte ' + s.seed + ' · ' + new Date(s.savedAt || 0).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }); } catch (_) { info += 'beschädigt'; } }
+      else info += 'leer';
+      d.innerHTML = '<div class="si">' + info + '</div>';
+      const b = (t, fn) => { const x = document.createElement('button'); x.className = 'btn ghost'; x.textContent = t; x.onclick = fn; d.appendChild(x); };
+      if (n !== 'auto') b('Speichern', () => { if (save(n)) { toast('Gespeichert auf Platz ' + n); openMenu(); } });
+      if (raw) b('Laden', () => { try { loadGame(JSON.parse(raw)); $('menu').classList.remove('show'); toast('Spielstand geladen'); } catch (err) { toast('Laden fehlgeschlagen'); } });
+      box.appendChild(d);
+    }
+    $('menu').classList.add('show');
+  }
+
+  function bindUi() {
+    for (const b of document.querySelectorAll('.speed .btn')) b.onclick = () => setSpeed(+b.dataset.speed);
+    setSpeed(1);
+    $('btnMenu').onclick = () => { setSpeed(0); openMenu(); };
+    $('btnCloseMenu').onclick = () => { $('menu').classList.remove('show'); setSpeed(1); };
+    $('btnNew').onclick = () => {
+      const diff = document.querySelector('input[name=diff]:checked').value, seed = Math.max(1, Math.min(99999, +$('seed').value || 1));
+      if (col && col.tick > C.SOL * 0.3 && !global.confirm('Neue Kolonie starten? Der automatische Spielstand wird überschrieben.')) return;
+      newGame(diff, seed); save('auto');
+      $('menu').classList.remove('show'); setSpeed(1);
+      toast('🚀 Gelandet! Wähle die Drohne aus und programmiere sie.');
+    };
+    $('pClose').onclick = closePanel;
+    $('rotL').onclick = () => view.rotate(-1);
+    $('rotR').onclick = () => view.rotate(1);
+    $('homeCam').onclick = () => { const b = col.base(); view.focus(b.x, b.y); };
+    $('goalsHead').onclick = () => $('goals').classList.toggle('collapsed');
+    global.addEventListener('keydown', e => {
+      if (e.target.closest && e.target.closest('#cblockly, input')) return;
+      if (e.key === 'Escape') { buildKind = null; view.setGhost(null); updateBuildBar(); closePanel(); }
+      if (e.key === 'q' || e.key === 'Q') view.rotate(-1);
+      if (e.key === 'e' || e.key === 'E') view.rotate(1);
+      if (e.key === ' ') { setSpeed(speed ? 0 : 1); e.preventDefault(); }
+    });
+    const topH = () => document.documentElement.style.setProperty('--topH', $('top').offsetHeight + 'px');
+    topH();
+    global.addEventListener('resize', () => { topH(); if (ws) B.svgResize(ws); });
+    global.addEventListener('beforeunload', () => { storeWs(); save('auto'); });
+  }
+  function setSpeed(s) { speed = s; for (const b of document.querySelectorAll('.speed .btn')) b.classList.toggle('on', +b.dataset.speed === s); }
+
+  /* ---------- Spielschleife ---------- */
+  let uiT = 0;
+  function frame(t) {
+    requestAnimationFrame(frame);
+    try {
+      const dt = Math.min(0.1, (t - (lastT || t)) / 1000); lastT = t;
+      acc += dt * TPS * speed;
+      let n = 0, goalHit = false;
+      while (acc >= 1 && n < 40) {
+        col.step(); acc -= 1; n++;
+        for (const ev of col.events) {
+          if (ev.type === 'goal') { goalHit = true; const d = C.GOALS.find(g => g.id === ev.id); toast('🏅 Ziel erreicht: ' + d.title); }
+          if (ev.type === 'stormWarn') toast('⚠ Sturmwarnung!');
+          if (ev.type === 'stormStart') toast('🌪 Staubsturm!');
+          if (ev.type === 'fault' && ev.id !== selected) toast('❌ ' + col.get(ev.id).label + ': Fehler im Programm');
+        }
+      }
+      if (acc > 40) acc = 0;
+      if (goalHit) renderGoals();
+      if (col.sol !== lastSolSaved) { lastSolSaved = col.sol; storeWsSoft(); save('auto'); }
+      view.render(dt, selected);
+      uiT += dt;
+      if (uiT > 0.2) { uiT = 0; renderHud(); if (selected != null) { renderPanel(); if (renderTools.state !== stateKey()) { renderTools.state = stateKey(); renderTools(); } } }
+      renderMarkers();
+    } catch (err) { console.error(err); }
+  }
+  function stateKey() { const e = col.get(selected); return e ? [e.running, e.dirty, e.crashed, e.hp < 100, !!e.error].join() : ''; }
+  function storeWsSoft() { if (wsFor != null) { const e = col.get(wsFor); if (e && e.dirty) e.draft = B.serialization.workspaces.save(ws); } }
+
+  global.__colony = { col: () => col, view: () => view, ws: () => ws, select, setSpeed };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})(window);
