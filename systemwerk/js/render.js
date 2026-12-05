@@ -149,6 +149,7 @@
       // Kacheln
       for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) this.drawTile(x, y, w.tile(x, y), t);
       if (w.markers && w.markers.size) this.drawMarkers(w);
+      for (let y = 0; y < w.h; y++) for (let x = 0; x < w.w; x++) { const tt = w.tile(x, y); if ((tt.type === 'source' || tt.type === 'sink') && tt.road && tt.kind === 'gast') this.drawTaxiSign(w, x, y, tt); }
       if (w.routes) this.drawRoutes(w);
       if (w.fires && w.fires.size) this.drawFires(w);
       // Teile
@@ -883,6 +884,7 @@
 
       if (ROADS[t.type] || t.road) this.drawRoad(x, y, px, py, s, t);
       if (t.type === 'belt') this.drawBelt(px, py, s, t.dir, time);
+      else if ((t.type === 'source' || t.type === 'sink') && t.road && t.kind === 'gast') this.drawTaxiZone(x, y, px, py, s, t);
       else if (t.type === 'source') this.drawSource(px, py, s, t);
       else if (t.type === 'sink') this.drawSink(px, py, s, t);
       else if (t.type === 'machine') this.drawMachine(px, py, s, t);
@@ -961,6 +963,72 @@
       if (t.total !== Infinity) this.cornerBadge(px, py, s, (t.total - t.emitted) + '', C.cyan);
       if (t.out != null) this.outArrow(px, py, s, t.out, C.cyan);
       ctx.restore();
+    }
+
+    /* Robotaxi: Haltestellen deutlich markieren */
+    taxiState(w) {
+      const car = w.agents.find(a => a.kind === 'car');
+      return { car, loaded: !!(car && car.carry && car.carry.kind === 'gast') };
+    }
+    drawTaxiZone(x, y, px, py, s, t) {
+      const ctx = this.ctx, pick = t.type === 'source';
+      const col = pick ? '#f472b6' : '#34d399';
+      const st = this.taxiState(this.world), active = pick ? !st.loaded : st.loaded;
+      const pulse = active ? 0.5 + 0.5 * Math.sin(this.time * 5) : 0;
+      ctx.save();
+      ctx.fillStyle = pick ? 'rgba(244,114,182,' + (0.22 + 0.25 * pulse) + ')' : 'rgba(52,211,153,' + (0.22 + 0.25 * pulse) + ')';
+      ctx.fillRect(px + 2, py + 2, s - 4, s - 4);
+      ctx.strokeStyle = col; ctx.lineWidth = active ? 3 : 2;
+      ctx.setLineDash([6, 4]); ctx.lineDashOffset = -this.time * 12;
+      ctx.strokeRect(px + 3, py + 3, s - 6, s - 6);
+      ctx.setLineDash([]);
+      // Buchstabe auf der Fahrbahn
+      ctx.font = '800 ' + Math.round(s * 0.42) + 'px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(255,255,255,' + (0.35 + 0.4 * pulse) + ')';
+      ctx.fillText((t.name || '').slice(-1), px + s / 2, py + s / 2 + 1);
+      ctx.restore();
+    }
+    drawTaxiSign(w, x, y, t) {
+      const ctx = this.ctx, s = this.cell, pick = t.type === 'source';
+      const col = pick ? '#f472b6' : '#34d399';
+      // Schild auf einem Nachbarfeld neben der Straße (bevorzugt außen)
+      const sides = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+      let side = sides.find(([dx, dy]) => { const n = w.tile(x + dx, y + dy); return n.type !== 'wall' && !this.isRoadTile(x + dx, y + dy); }) || sides.find(([dx, dy]) => !this.isRoadTile(x + dx, y + dy)) || [0, -1];
+      const cx = this.ox + (x + 0.5 + side[0] * 0.78) * s, cy = this.oy + (y + 0.5 + side[1] * 0.78) * s;
+      const st = this.taxiState(w), active = pick ? !st.loaded : st.loaded;
+      const R = s * 0.3;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(226,232,240,0.6)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(this.ox + (x + 0.5 + side[0] * 0.45) * s, this.oy + (y + 0.5 + side[1] * 0.45) * s); ctx.stroke();
+      ctx.fillStyle = '#0b1322'; ctx.strokeStyle = col; ctx.lineWidth = 3;
+      if (active) { ctx.shadowColor = col; ctx.shadowBlur = 12 + 10 * Math.sin(this.time * 5); }
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = col; ctx.font = '800 ' + Math.round(R * 1.1) + 'px Orbitron, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText((t.name || '').slice(-1), cx, cy + 1);
+      // Beschriftung
+      const lbl = pick ? '⬆ EINSTEIGEN' : '⬇ AUSSTEIGEN';
+      ctx.font = '700 ' + Math.max(9, Math.round(s * 0.15)) + 'px "Exo 2", sans-serif';
+      const ly = cy + (side[1] < 0 ? -R - s * 0.12 : R + s * 0.16);
+      const tw = ctx.measureText(lbl).width + 10;
+      ctx.fillStyle = 'rgba(11,19,34,0.85)'; roundRect(ctx, cx - tw / 2, ly - s * 0.1, tw, s * 0.2, 5); ctx.fill();
+      ctx.fillStyle = col; ctx.fillText(lbl, cx, ly + 1);
+      // wartende Fahrgäste an A
+      if (pick && w.items.has(x + ',' + y)) {
+        const fx = cx + side[1] * 0 + (side[0] === 0 ? R + s * 0.18 : 0), fy = cy + (side[0] !== 0 ? R + s * 0.2 : 0);
+        this.drawPerson(fx, fy, s * 0.22, col);
+      }
+      ctx.restore();
+    }
+    drawPerson(cx, cy, h, col) {
+      const ctx = this.ctx;
+      ctx.fillStyle = col; ctx.strokeStyle = col; ctx.lineWidth = Math.max(2, h * 0.14); ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.arc(cx, cy - h * 0.55, h * 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(cx, cy - h * 0.32); ctx.lineTo(cx, cy + h * 0.15);
+      ctx.moveTo(cx, cy + h * 0.15); ctx.lineTo(cx - h * 0.18, cy + h * 0.5); ctx.moveTo(cx, cy + h * 0.15); ctx.lineTo(cx + h * 0.18, cy + h * 0.5);
+      ctx.moveTo(cx - h * 0.25, cy - h * 0.12); ctx.lineTo(cx + h * 0.25, cy - h * 0.12); ctx.stroke();
+      const b = 0.5 + 0.5 * Math.sin(this.time * 4);
+      ctx.globalAlpha = 0.6 + 0.4 * b; ctx.font = '700 ' + Math.round(h * 0.6) + 'px sans-serif'; ctx.fillText('!', cx + h * 0.4, cy - h * 0.7); ctx.globalAlpha = 1;
     }
 
     drawSink(px, py, s, t) {

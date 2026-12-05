@@ -266,6 +266,7 @@
       story: 'C1 wird Robotaxi: Fahrgäste an Haltestelle A abholen, an Haltestelle B absetzen. Mit Ampel, Zebrastreifen und einem Linienbus auf derselben Strecke.',
       goal: 'Bringe 3 Fahrgäste von A nach B – sicher und regelkonform.',
       info: [
+        '<b>Haltestelle A</b> (pink, „Einsteigen“): mit <b>nimm auf</b> steigt ein Fahrgast ein. <b>Haltestelle B</b> (grün, „Aussteigen“): mit <b>lege ab</b> steigt er aus. Das Ziel, das gerade dran ist, blinkt.',
         'Hier kommt alles zusammen: Spur halten, Ampel, Fußgänger, Abstand und ein Zustand (Fahrgast an Bord?).',
         'Der Bus hält manchmal an – mindestens ein Feld Abstand ist Pflicht.',
         'Es gibt viele Lösungen. Baue dein Programm Schritt für Schritt auf und teste oft.'
