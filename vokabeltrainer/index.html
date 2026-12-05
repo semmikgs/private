@@ -118,9 +118,14 @@ function alts(str){
   const out = [];
   str.split(';').forEach(part => {
     part = part.trim(); if(!part) return;
-    if(/\(.*\)/.test(part)){
-      out.push(part.replace(/\(.*?\)/g,'')); out.push(part.replace(/[()]/g,''));
-    } else out.push(part);
+    let vs = [part];
+    if(/\(.*\)/.test(part)) vs = [part.replace(/\(.*?\)/g,''), part.replace(/[()]/g,'')];
+    vs.forEach(v => {
+      v = v.replace(/^\s*hier:\s*/i,'');
+      if(/\/-in\b/.test(v)){ out.push(v.replace(/\/-in\b/,'')); out.push(v.replace(/\/-in\b/,'in')); }
+      else out.push(v);
+      if(/^\s*sich\s+/i.test(v)) out.push(v.replace(/^\s*sich\s+/i,''));
+    });
   });
   return [...new Set(out.map(norm).filter(Boolean))];
 }
