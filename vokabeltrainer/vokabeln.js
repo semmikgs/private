@@ -197,3 +197,64 @@ window.VOKABELN = [
     ]
   }
 ];
+
+// Probearbeiten (je 10 Minuten). Vokabeln über das englische Wort, Grammatik über den kompletten englischen Satz (ohne Klammern).
+window.PROBEARBEITEN = [
+  {
+    id: "pa1", titel: "Probearbeit 1", minuten: 10,
+    teile: [
+      { typ: "ed", liste: ["famous", "wedding", "cheap", "building", "skyscraper", "still"] },
+      { typ: "de", liste: ["bridge", "century", "stairs", "air", "to travel", "harbour"] },
+      { typ: "gap", liste: [
+        "He is going to play football tomorrow.",
+        "Where are we going to meet them?",
+        "We aren't going to visit the London Eye.",
+        "I am going to tidy my room.",
+        "Look at the clouds! It is going to rain."
+      ] },
+      { typ: "trans", liste: [
+        "She is going to take a taxi.",
+        "Are you going to book a guided tour?",
+        "I am not going to watch TV tonight."
+      ] }
+    ]
+  },
+  {
+    id: "pa2", titel: "Probearbeit 2", minuten: 10,
+    teile: [
+      { typ: "ed", liste: ["neighbourhood", "royal", "selfish", "access", "journey", "beautiful"] },
+      { typ: "de", liste: ["culture", "driver", "castle", "credit", "ferry", "cathedral"] },
+      { typ: "gap", liste: [
+        "Lily is going to meet her friends in Covent Garden.",
+        "What are you going to do in the holidays?",
+        "The bus driver isn't going to stop.",
+        "Is it going to snow today?",
+        "We are going to have a picnic in the park."
+      ] },
+      { typ: "trans", liste: [
+        "We are going to take the stairs.",
+        "Are they going to explore the castle?",
+        "My brother isn't going to go to school today."
+      ] }
+    ]
+  },
+  {
+    id: "pa3", titel: "Probearbeit 3", minuten: 10,
+    teile: [
+      { typ: "ed", liste: ["battle", "tight", "passenger", "sightseeing", "business", "admission"] },
+      { typ: "de", liste: ["city", "column", "ramp", "train", "airport", "both"] },
+      { typ: "gap", liste: [
+        "I am going to use my wheelchair all day today.",
+        "You aren't going to fight today.",
+        "When are you going to go home?",
+        "Sophie is going to help her mum.",
+        "He isn't going to take the lift."
+      ] },
+      { typ: "trans", liste: [
+        "I am going to top up my smartcard.",
+        "Is Tom going to take the train?",
+        "I am not going to eat pizza."
+      ] }
+    ]
+  }
+];

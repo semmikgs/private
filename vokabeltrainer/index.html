@@ -111,6 +111,27 @@
   .rule td:first-child{font-weight:700;width:28px;color:var(--acc)}
   .rule .ex{background:var(--acc2);border-radius:10px;padding:8px 12px;margin:6px 0}
   .rulebtn{width:100%;margin-top:10px}
+  .pacard{display:flex;align-items:center;gap:14px;padding:14px;border-bottom:1px solid var(--line)}
+  .pacard:last-child{border-bottom:0}
+  .pacard .info{flex:1}
+  .pacard .note{font-size:28px;font-weight:800;width:54px;text-align:center}
+  .pabar{position:sticky;top:0;z-index:5;background:var(--bg);padding:10px 0;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);margin-bottom:10px}
+  .timer{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;flex:1;text-align:center}
+  .timer.low{color:var(--bad)}
+  .pabar .btn{width:auto;padding:10px 16px;font-size:16px}
+  .task{display:grid;grid-template-columns:28px 1fr;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+  .task:last-child{border-bottom:0}
+  .task .nr{color:var(--muted);font-weight:700}
+  .task .pr{font-weight:600}
+  .task input{grid-column:2;font:inherit;font-size:19px;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+  .task input:focus{outline:none;border-color:var(--acc)}
+  .parthead{display:flex;justify-content:space-between;align-items:baseline}
+  .notebig{font-size:72px;font-weight:900;text-align:center;line-height:1;margin-top:6px}
+  .err{padding:10px 2px;border-bottom:1px solid var(--line)}
+  .err:last-child{border-bottom:0}
+  .err .yours{color:var(--bad);text-decoration:line-through}
+  .err .right{color:var(--ok);font-weight:700}
+  .tips li{margin:6px 0}
 </style>
 </head>
 <body>
@@ -126,7 +147,7 @@ const $app = document.getElementById('app');
 
 /* ---------- Speicher ---------- */
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || {}; }catch(e){ return {}; } }
-let S = Object.assign({ p:{}, arch:{}, off:[], dir:'ed', mode:'mc', len:20, hard:false, tab:'vok', gmode:'gap' }, load());
+let S = Object.assign({ p:{}, arch:{}, off:[], dir:'ed', mode:'mc', len:20, hard:false, tab:'vok', gmode:'gap', pa:{} }, load());
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 
 /* ---------- Wörter aufbereiten ---------- */
@@ -205,7 +226,8 @@ function lev(a, b){
   const m = a.length, n = b.length, d = Array.from({length:m+1}, (_,i) => [i, ...Array(n).fill(0)]);
   for(let j=1;j<=n;j++) d[0][j] = j;
   for(let i=1;i<=m;i++) for(let j=1;j<=n;j++)
-    d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1]===b[j-1]?0:1));
+  { d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1] + (a[i-1]===b[j-1]?0:1));
+    if(i>1 && j>1 && a[i-1]===b[j-2] && a[i-2]===b[j-1]) d[i][j] = Math.min(d[i][j], d[i-2][j-2]+1); }
   return d[m][n];
 }
 let voice = null;
@@ -249,7 +271,12 @@ const MODES_G = {
   gmc:   ['Übersetzen: Auswahl', 'Richtigen Satz wählen'],
   trans: ['Übersetzen: Eintippen', 'Ganzen Satz schreiben']
 };
+function tabsHtml(){
+  return `<div class="seg tabs" id="tab">${[['vok','Vokabeln'],['gram','Grammatik'],['pa','Probearbeit']].map(([k,t]) => `<button data-v="${k}" class="${S.tab===k?'on':''}">${t}</button>`).join('')}</div>`;
+}
+function bindTabs(){ $app.querySelectorAll('#tab button').forEach(b => b.onclick = () => { S.tab = b.dataset.v; save(); home(); }); }
 function home(){
+  if(S.tab === 'pa') return paHome();
   const gram = S.tab === 'gram';
   const act = activeChapters(), arch = tabChapters().filter(isArchived), sel = selectedIds();
   const all = gram ? GITEMS : ITEMS, dirs = gram ? ['g'] : ['ed','de'];
@@ -271,10 +298,7 @@ function home(){
 
   $app.innerHTML = `
     <h1>Englisch-Trainer 🇬🇧 ↔ 🇩🇪</h1>
-    <div class="seg tabs" id="tab">
-      <button data-v="vok" class="${!gram?'on':''}">Vokabeln</button>
-      <button data-v="gram" class="${gram?'on':''}">Grammatik</button>
-    </div>
+    ${tabsHtml()}
     <h2>Kapitel</h2>
     <div class="card">${act.length ? act.map(ch => chapRow(ch,false)).join('') : '<div class="muted">Keine aktiven Kapitel.</div>'}</div>
     ${arch.length ? `<details class="card" style="margin-top:10px"><summary>Archiv (${arch.length})</summary>${arch.map(ch => chapRow(ch,true)).join('')}</details>` : ''}
@@ -323,7 +347,7 @@ function home(){
     if(!S.arch[ch.id]) S.off = S.off.filter(id => id !== ch.id);
     save(); home();
   });
-  $app.querySelectorAll('#tab button').forEach(b => b.onclick = () => { S.tab = b.dataset.v; save(); home(); });
+  bindTabs();
   $app.querySelectorAll('#dir button').forEach(b => b.onclick = () => { S.dir = b.dataset.v; save(); home(); });
   $app.querySelectorAll('#len button').forEach(b => b.onclick = () => { S.len = +b.dataset.v; save(); home(); });
   $app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if(gram) S.gmode = b.dataset.mode; else S.mode = b.dataset.mode; save(); home(); });
@@ -373,10 +397,11 @@ function weightedPick(pool, n){
 }
 
 let SES = null;
-function startSession(fromList){
+function startSession(fromList, opts){
   const pool = fromList || buildPool();
   const queue = fromList ? shuffle(fromList) : weightedPick(pool, S.len);
-  SES = { queue, i:0, total:queue.length, right:0, wrong:[], reask:new Map(), mode:(S.tab === 'gram' ? S.gmode : S.mode), gram:S.tab === 'gram', firstTry:new Set() };
+  const gram = opts ? opts.gram : S.tab === 'gram';
+  SES = { queue, i:0, total:queue.length, right:0, wrong:[], reask:new Map(), mode:(opts ? opts.mode : gram ? S.gmode : S.mode), gram, firstTry:new Set() };
   next();
 }
 function requeue(q){
@@ -564,12 +589,12 @@ function gapQ(q){
   const it = q.it;
   const shown = esc(it.en).replace(/\[.*?\]/, `<span class="gap">&nbsp;</span> <span class="muted">(${esc(it.hint)})</span>`);
   const box = `<div class="q"><div class="lang">Lückensatz${q.again ? ' · Wiederholung' : ''}</div><div class="s">${shown}</div><div class="small muted">${esc(it.de)}</div></div>`;
-  typedTask(q, box, 'Lücke ausfüllen', val => sentenceCheck(val, [it.gap]), boldGap(it));
+  typedTask(q, box, 'Lücke ausfüllen', val => { const k = sentenceCheck(val, [it.gap]); return k === 'typo' && diag({ kind:'gap', it }, val).length ? 'bad' : k; }, boldGap(it));
 }
 function transQ(q){
   const it = q.it;
   const box = `<div class="q"><div class="lang">Übersetze ins Englische${q.again ? ' · Wiederholung' : ''}</div><div class="s">${esc(it.de)}</div></div>`;
-  typedTask(q, box, 'englischer Satz', val => sentenceCheck(val, [it.full, ...it.alt]), boldGap(it));
+  typedTask(q, box, 'englischer Satz', val => { const k = sentenceCheck(val, [it.full, ...it.alt]); return k === 'typo' && diag({ kind:'trans', it }, val).length ? 'bad' : k; }, boldGap(it));
 }
 function mutations(it){
   const BE = { am:'is', is:'are', are:'is', "isn't":"aren't", "aren't":"isn't" };
@@ -645,6 +670,177 @@ function buildQ(q){
   render();
 }
 
+/* ---------- Probearbeit ---------- */
+const PAS = window.PROBEARBEITEN || [];
+const PARTNAMES = { ed:'Übersetze ins Deutsche', de:'Übersetze ins Englische', gap:'Setze die going to-Form ein', trans:'Übersetze ins Englische (going to)' };
+const PTS = { ed:1, de:1, gap:2, trans:3 };
+function noteOf(pct){ return pct >= 87 ? 1 : pct >= 73 ? 2 : pct >= 59 ? 3 : pct >= 45 ? 4 : pct >= 18 ? 5 : 6; }
+const NOTECOL = ['', '#1f9d55', '#5cae4a', '#c9a000', '#e8833a', '#d64545', '#a82d2d'];
+function paTasks(pa){
+  const tasks = [];
+  pa.teile.forEach(t => (t.liste || []).forEach(k => {
+    const it = (t.typ === 'ed' || t.typ === 'de') ? ITEMS.find(i => i.en === k) : GITEMS.find(i => i.full === k);
+    if(it) tasks.push({ kind:t.typ, it, max:PTS[t.typ] });
+  }));
+  return tasks;
+}
+function paHome(){
+  $app.innerHTML = `<h1>Englisch-Trainer 🇬🇧 ↔ 🇩🇪</h1>${tabsHtml()}
+    <h2>Probearbeiten (je ${PAS[0] ? PAS[0].minuten : 10} Minuten)</h2>
+    <div class="card" style="padding:0 14px">${PAS.map(pa => {
+      const r = S.pa[pa.id], ts = paTasks(pa), max = ts.reduce((a,t) => a + t.max, 0);
+      return `<div class="pacard"><div class="info"><div style="font-weight:700">${esc(pa.titel)}</div>
+        <div class="small muted">${ts.length} Aufgaben · ${max} Punkte${r ? ` · zuletzt ${r.pts}/${r.max} P. am ${new Date(r.t).toLocaleDateString('de-DE')}` : ' · noch nicht geschrieben'}</div></div>
+        ${r ? `<div class="note" style="color:${NOTECOL[r.note]}">${r.note}</div>` : ''}
+        <button class="btn" style="width:auto;padding:10px 16px" data-pa="${pa.id}">Starten</button></div>`;
+    }).join('')}</div>
+    <div class="hint">Wie eine echte Arbeit: Du siehst die Lösungen erst nach der Abgabe. Nach Ablauf der Zeit wird automatisch abgegeben. Falsche Antworten kommen danach im Trainer häufiger dran.</div>`;
+  bindTabs();
+  $app.querySelectorAll('[data-pa]').forEach(b => b.onclick = () => paRun(PAS.find(p => p.id === b.dataset.pa)));
+}
+let PATIMER = null;
+function paRun(pa){
+  const tasks = paTasks(pa), answers = tasks.map(() => '');
+  let left = pa.minuten * 60, nr = 0, armed = { quit:false, done:false };
+  const parts = [];
+  tasks.forEach((t,i) => { let p = parts.find(x => x.kind === t.kind); if(!p){ p = { kind:t.kind, idx:[] }; parts.push(p); } p.idx.push(i); });
+  const prompt = t => t.kind === 'ed' ? esc(t.it.en) : t.kind === 'de' ? esc(t.it.de)
+    : t.kind === 'gap' ? esc(t.it.en).replace(/\[.*?\]/, `<span class="gap">&nbsp;</span> <span class="muted">(${esc(t.it.hint)})</span>`) : esc(t.it.de);
+  $app.innerHTML = `<div class="pabar"><button class="x" id="quit" style="font-size:26px;padding:4px 10px;color:var(--muted)">✕</button>
+      <div class="timer" id="timer">${pa.minuten}:00</div><button class="btn" id="submit">Abgeben</button></div>
+    <h1 style="margin-top:4px">${esc(pa.titel)}</h1>
+    ${parts.map((p,pi) => `<h2 class="parthead"><span>${pi+1}. ${PARTNAMES[p.kind]}</span><span>${p.idx.reduce((a,i) => a + tasks[i].max, 0)} P.</span></h2>
+      <div class="card">${p.idx.map(i => `<div class="task"><span class="nr">${++nr}</span><span class="pr ${p.kind==='gap'||p.kind==='trans' ? '' : ''}">${prompt(tasks[i])}</span>
+        <input data-a="${i}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${p.kind==='ed' ? 'auf Deutsch' : p.kind==='gap' ? 'Lücke' : 'auf Englisch'}"></div>`).join('')}</div>`).join('')}
+    <div style="margin-top:20px"><button class="btn" id="submit2">Abgeben</button></div>`;
+  window.scrollTo(0,0);
+  $app.querySelectorAll('[data-a]').forEach(inp => {
+    inp.oninput = () => { answers[+inp.dataset.a] = inp.value; };
+    inp.onkeydown = e => { if(e.key === 'Enter'){ e.preventDefault(); const n = $app.querySelector(`[data-a="${+inp.dataset.a + 1}"]`); if(n) n.focus(); else inp.blur(); } };
+  });
+  const tEl = $app.querySelector('#timer');
+  const tick = () => {
+    left--;
+    tEl.textContent = `${Math.max(0,left/60|0)}:${String(Math.max(0,left%60)).padStart(2,'0')}`;
+    tEl.classList.toggle('low', left <= 60);
+    if(left <= 0) finish();
+  };
+  clearInterval(PATIMER); PATIMER = setInterval(tick, 1000);
+  const finish = () => { clearInterval(PATIMER); PATIMER = null; paResult(pa, tasks, answers, left <= 0); };
+  const confirmBtn = (b, key, label, action) => {
+    if(armed[key]) return action();
+    armed[key] = true; const old = b.textContent; b.textContent = label;
+    setTimeout(() => { armed[key] = false; b.textContent = old; }, 3000);
+  };
+  $app.querySelector('#quit').onclick = e => confirmBtn(e.currentTarget, 'quit', '✕?', () => { clearInterval(PATIMER); home(); });
+  ['#submit','#submit2'].forEach(sel => $app.querySelector(sel).onclick = e => confirmBtn(e.currentTarget, 'done', 'Sicher? Nochmal tippen', finish));
+}
+const GOING_RE = /\b(am|is|are)\b( not)?( \S+)? going to \S+( up)?/;
+function paScore(t, ans){
+  const a = (ans || '').trim();
+  if(!a) return 0;
+  if(t.kind === 'ed' || t.kind === 'de'){
+    const acc = accepted(t.it, t.kind), n = norm(a);
+    if(acc.includes(n)) return 1;
+    if(n.length >= 4 && acc.some(x => x.length >= 5 && lev(x, n) === 1)) return .5;
+    return 0;
+  }
+  if(t.kind === 'gap'){
+    const n = gnorm(a), g = gnorm(t.it.gap);
+    if(n === g) return 2;
+    if(g.length > 8 && lev(n, g) === 1 && !diag(t, a).length) return 1;
+    return 0;
+  }
+  const n = gnorm(a), cands = [t.it.full, ...t.it.alt].map(gnorm);
+  if(cands.includes(n)) return 3;
+  const forms = cands.map(c => (c.match(GOING_RE) || [''])[0]).filter(Boolean);
+  const formOk = forms.some(f => n.includes(f));
+  if(formOk && cands.some(c => lev(c, n) <= 4)) return 2;
+  if(cands.some(c => c.length > 10 && lev(c, n) === 1)) return 2;
+  if(formOk) return 1.5;
+  return 0;
+}
+const TIPS = {
+  going:  '„going to“ fehlt. Zukunft mit Plan: <b>am/is/are + going to + Verb</b>.',
+  to:     'Nach „going“ kommt immer <b>„to“</b>: going <b>to</b> play.',
+  be:     'Vergiss <b>am / is / are</b> nicht: She <b>is</b> going to …',
+  beform: 'Achte auf die richtige Form: <b>I am</b> – <b>he/she/it is</b> – <b>we/you/they are</b>.',
+  verb:   'Nach „going to“ steht die <b>Grundform</b> – ohne -s und ohne -ing.',
+  order:  'Fragen: <b>Am/Is/Are</b> steht vor dem Subjekt: <b>Are you</b> going to …?',
+  neg:    'Verneinung: <b>am not / isn’t / aren’t</b> + going to.'
+};
+function diag(t, ans){
+  const n = gnorm(ans || ''); if(!n) return [];
+  const ref = gnorm(t.kind === 'gap' ? t.it.gap : (t.it.full.match(/.*/)[0]));
+  const out = [];
+  const exp = (gnorm(t.it.gap).match(/\b(am|is|are)\b/) || [])[1];
+  if(!/\bgoing\b/.test(n)) return ['going'];
+  if(!/\bgoing to\b/.test(n)) out.push('to');
+  const found = (n.match(/\b(am|is|are)\b/) || [])[1];
+  if(!found) out.push('be'); else if(exp && found !== exp) out.push('beform');
+  const gv = (gnorm(t.it.gap).match(/going to (\S+)/) || [])[1], av = (n.match(/going (?:to )?(\S+)/) || [])[1];
+  if(gv && av && av !== gv && (av === gv+'s' || av === gv+'es' || /ing$/.test(av) || av === gv.replace(/e$/,'')+'ing')) out.push('verb');
+  if(/^(am|is|are)\b/.test(gnorm(t.it.gap)) && t.kind === 'gap' && found && !/^(am|is|are)\b/.test(n)) out.push('order');
+  if(t.kind === 'trans' && /\?$/.test(t.it.full) && found && !/^(\w+ )?(am|is|are)\b/.test(n)) out.push('order');
+  if(/\bnot\b/.test(gnorm(t.it.gap)) && !/\bnot\b/.test(n)) out.push('neg');
+  return out;
+}
+function paResult(pa, tasks, answers, timeout){
+  const res = tasks.map((t,i) => ({ t, ans:answers[i], pts:paScore(t, answers[i]) }));
+  const pts = res.reduce((a,r) => a + r.pts, 0), max = tasks.reduce((a,t) => a + t.max, 0);
+  const pct = max ? pts / max * 100 : 0, note = noteOf(pct);
+  // in den Karteikasten übernehmen
+  res.forEach(r => grade(r.t.it, (r.t.kind === 'ed' || r.t.kind === 'de') ? r.t.kind : 'g', r.pts === r.t.max));
+  S.pa[pa.id] = { pts, max, note, t:Date.now() }; save();
+
+  const wrong = res.filter(r => r.pts < r.t.max);
+  const tipCount = {};
+  wrong.filter(r => r.t.kind === 'gap' || r.t.kind === 'trans').forEach(r => diag(r.t, r.ans).forEach(k => tipCount[k] = (tipCount[k]||0) + 1));
+  const tips = Object.entries(tipCount).sort((a,b) => b[1]-a[1]).map(([k,c]) => `<li>${TIPS[k]} <span class="muted small">(${c}×)</span></li>`);
+  const vw = wrong.filter(r => r.t.kind === 'ed' || r.t.kind === 'de');
+  const byCh = {};
+  vw.forEach(r => { const ch = DATA.find(c => c.id === r.t.it.cid); byCh[ch.titel] = (byCh[ch.titel]||0) + 1; });
+  Object.entries(byCh).sort((a,b) => b[1]-a[1]).forEach(([t,c]) => tips.push(`<li>Vokabeln aus <b>${esc(t)}</b> wiederholen <span class="muted small">(${c} Fehler)</span></li>`));
+  const half = vw.filter(r => r.pts > 0).length;
+  if(half) tips.push(`<li>Auf die <b>Schreibweise</b> achten – ${half}× gab es wegen eines Tippfehlers nur einen halben Punkt.</li>`);
+  const edW = vw.filter(r => r.t.kind === 'ed').length, deW = vw.filter(r => r.t.kind === 'de').length;
+  if(deW >= 2 && deW > edW) tips.push('<li>Die Richtung <b>Deutsch → Englisch</b> ist noch schwierig – übe sie mit „Eintippen“.</li>');
+  const empty = res.filter(r => !(r.ans||'').trim()).length;
+  if(empty >= 3) tips.push(`<li>${empty} Aufgaben waren leer. ${timeout ? 'Die Zeit war zu knapp – zuerst die leichten Aufgaben erledigen.' : 'Lieber etwas hinschreiben als nichts.'}</li>`);
+
+  const partSum = Object.keys(PARTNAMES).map(k => {
+    const rs = res.filter(r => r.t.kind === k); if(!rs.length) return '';
+    const p = rs.reduce((a,r) => a + r.pts, 0), m = rs.reduce((a,r) => a + r.t.max, 0);
+    return `<div style="margin:8px 0"><div class="row small"><span style="flex:1">${PARTNAMES[k]}</span><b>${fmt(p)} / ${m}</b></div>
+      <div class="bar" style="height:8px"><i style="width:${p/m*100}%;background:${p/m >= .73 ? 'var(--ok)' : p/m >= .45 ? '#e2b93b' : 'var(--bad)'}"></i></div></div>`;
+  }).join('');
+  const sol = r => r.t.kind === 'ed' ? esc(r.t.it.de) : r.t.kind === 'de' ? esc(r.t.it.en) : boldGap(r.t.it);
+  const q = r => r.t.kind === 'ed' ? esc(r.t.it.en) : r.t.kind === 'de' ? esc(r.t.it.de) : r.t.kind === 'gap' ? esc(r.t.it.en).replace(/\[.*?\]/, '___') : esc(r.t.it.de);
+  const vocList = vw.map(r => ({ it:r.t.it, d:r.t.kind }));
+  const gramList = wrong.filter(r => r.t.kind === 'gap' || r.t.kind === 'trans').map(r => ({ it:r.t.it, d:'g' }));
+
+  $app.innerHTML = `<h1>Auswertung: ${esc(pa.titel)}</h1>
+    ${timeout ? '<div class="fb warn" style="margin-bottom:10px">Die Zeit ist abgelaufen – die Arbeit wurde automatisch abgegeben.</div>' : ''}
+    <div class="card"><div class="notebig" style="color:${NOTECOL[note]}">${note}</div>
+      <div style="text-align:center;margin-top:6px"><b>${fmt(pts)} von ${max} Punkten</b> <span class="muted">(${Math.round(pct)} %)</span></div>
+      <div style="margin-top:10px">${partSum}</div>
+      <div class="hint">Notenschlüssel: 1 ab 87 %, 2 ab 73 %, 3 ab 59 %, 4 ab 45 %, 5 ab 18 %</div></div>
+    <h2>Das solltest du üben</h2>
+    <div class="card">${tips.length ? `<ul class="tips" style="margin:0;padding-left:20px">${tips.join('')}</ul>` : 'Alles richtig – super! 🎉'}</div>
+    ${vocList.length || gramList.length ? `<div class="two">
+      ${vocList.length ? `<button class="btn" id="pv">Vokabelfehler üben (${vocList.length})</button>` : '<span></span>'}
+      ${gramList.length ? `<button class="btn" id="pg">Grammatikfehler üben (${gramList.length})</button>` : '<span></span>'}</div>` : ''}
+    ${wrong.length ? `<h2>Deine Fehler (${wrong.length})</h2><div class="card">${wrong.map(r => `<div class="err">
+      <div class="small muted">${q(r)} · ${fmt(r.pts)}/${r.t.max} P.</div>
+      <div>${(r.ans||'').trim() ? `<span class="yours">${esc(r.ans)}</span> → ` : '<span class="muted">(leer)</span> → '}<span class="right">${sol(r)}</span></div></div>`).join('')}</div>` : ''}
+    <div style="margin-top:14px"><button class="btn ghost" id="home">Zur Übersicht</button></div>`;
+  window.scrollTo(0,0);
+  const pv = $app.querySelector('#pv'); if(pv) pv.onclick = () => startSession(vocList, { mode:'type', gram:false });
+  const pg = $app.querySelector('#pg'); if(pg) pg.onclick = () => startSession(gramList, { mode:'gap', gram:true });
+  $app.querySelector('#home').onclick = () => home();
+}
+const fmt = x => String(x).replace('.', ',');
+
 /* ---------- Ergebnis ---------- */
 function result(){
   const tot = SES.total, r = SES.right;
@@ -657,7 +853,7 @@ function result(){
       <div style="margin-top:14px"><button class="btn" id="again">Diese Wörter gleich nochmal</button></div>` : ''}
     <div style="margin-top:10px"><button class="btn ghost" id="home">Zur Übersicht</button></div>`;
   const a = $app.querySelector('#again');
-  if(a) a.onclick = () => startSession(wrongUnique.map(q => ({ it:q.it, d:q.d })));
+  if(a) a.onclick = () => startSession(wrongUnique.map(q => ({ it:q.it, d:q.d })), { mode:SES.mode, gram:SES.gram });
   $app.querySelector('#home').onclick = () => { SES = null; home(); };
 }
 
