@@ -1,6 +1,11 @@
 {
-  "title": "Vokabeltrainer Englisch",
-  "description": "Englisch ↔ Deutsch üben mit Karteikarte, Auswahl, Eintippen und Zuordnen. Karteikasten mit 5 Fächern: falsche Wörter kommen öfter dran. Kapitel lassen sich archivieren, Lernstand bleibt auf dem iPad.",
+  "title": "Englisch-Trainer (Vokabeln & Grammatik)",
+  "description": "Englisch ↔ Deutsch: Vokabeln mit Karteikarte, Auswahl, Eintippen und Zuordnen; Grammatik (going to-future) mit Lückensatz, Satz bauen und Übersetzen. Karteikasten mit 5 Fächern, Kapitel archivierbar, Lernstand bleibt auf dem iPad.",
   "icon": "🇬🇧",
-  "tags": ["Englisch", "Vokabeln", "Übungs-App"]
+  "tags": [
+    "Englisch",
+    "Vokabeln",
+    "Grammatik",
+    "Übungs-App"
+  ]
 }
