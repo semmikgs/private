@@ -411,7 +411,7 @@
       const x0 = (W - cw * n) / 2, base = H - 70;
       const gx = x => x0 + (x + 0.5) * cw;
       const gy = h => base - h * unit;
-      const heightAt = x => { const i = Math.max(0, Math.min(n - 1, Math.floor(x + 0.5))); return r.ground[i] || 0; };
+      const heightAt = x => { const i = Math.max(0, Math.min(n - 1, Math.floor(x + 0.5))); return (r.ground[i] || 0) + (r.obstacles[i] || 0); };
       // Boden
       ctx.save();
       for (let i = 0; i < n; i++) {
@@ -426,10 +426,10 @@
       }
       // Hindernisse
       for (const k in r.obstacles) {
-        const i = +k, oh = r.obstacles[k], px = x0 + i * cw + cw * 0.18, top = gy((r.ground[i] || 0) + oh);
+        const i = +k, oh = r.obstacles[k], bw = cw * 0.86, px = x0 + i * cw + (cw - bw) / 2, top = gy((r.ground[i] || 0) + oh);
         ctx.fillStyle = '#7c2d12'; ctx.strokeStyle = '#fb923c'; ctx.lineWidth = 1.5;
-        ctx.fillRect(px, top, cw * 0.64, oh * unit); ctx.strokeRect(px, top, cw * 0.64, oh * unit);
-        ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px + cw * 0.64, top + oh * unit); ctx.moveTo(px + cw * 0.64, top); ctx.lineTo(px, top + oh * unit); ctx.stroke();
+        ctx.fillRect(px, top, bw, oh * unit); ctx.strokeRect(px, top, bw, oh * unit);
+        ctx.beginPath(); ctx.moveTo(px, top); ctx.lineTo(px + bw, top + oh * unit); ctx.moveTo(px + bw, top); ctx.lineTo(px, top + oh * unit); ctx.stroke();
       }
       const lvlY = (i, lvl) => gy(r.ground[i] || 0) - (lvl === 'unten' ? 0.3 : lvl === 'mitte' ? 2.2 : 3.6) * unit;
       // Regale
@@ -477,13 +477,22 @@
       const an = a.anim, p = an ? Math.max(0, Math.min(1, (t - an.start) / an.dur)) : 1;
       const foot = side => {
         let x = a.feet[side], lift = 0;
-        if (an && an.leg === side && p < 1) { x = an.from + (an.to - an.from) * p; lift = Math.sin(p * Math.PI) * (an.h + 0.6) * unit; }
+        if (an && an.leg === side && p < 1) {
+          x = an.from + (an.to - an.from) * p;
+          const h0 = heightAt(an.from), h1 = heightAt(an.to);
+          // Fuß hebt sich über die höhere der beiden Stellen und setzt dann auf dem Zielfeld auf
+          const top = Math.max(h0, h1) + 0.6;
+          const hy = p < 0.5 ? h0 + (top - h0) * Math.sin(p * Math.PI) : h1 + (top - h1) * Math.sin(p * Math.PI);
+          return { x: gx(x), y: gy(hy), gx: x };
+        }
         else if (a.pendingLeg && a.pendingLeg.side === side) x = a.pendingLeg.to;
         return { x: gx(x), y: gy(heightAt(x)) - lift, gx: x };
       };
       const L = foot('L'), R = foot('R');
       const legLen = unit * 2.4, torso = unit * 2.4;
-      const hipX = (L.x + R.x) / 2, hipY = Math.min(gy(heightAt(L.gx)), gy(heightAt(R.gx))) - legLen;
+      // Hüfte: zwischen den Standhöhen beider Füße (ein Fuß auf der Kiste, einer am Boden)
+      const standH = side => (an && an.leg === side && p < 1) ? heightAt(an.from) + (heightAt(an.to) - heightAt(an.from)) * p : heightAt(a.pendingLeg && a.pendingLeg.side === side ? a.pendingLeg.to : a.feet[side]);
+      const hipX = (L.x + R.x) / 2, hipY = gy((standH('L') + standH('R')) / 2 + 0.3 * Math.abs(standH('L') - standH('R'))) - legLen;
       const joint = j => (an && an.joint === j && p < 1) ? an.jFrom + (an.jTo - an.jFrom) * p : a.joints[j];
       const sh = joint('schulter'), el = joint('ellbogen');
       ctx.save();
