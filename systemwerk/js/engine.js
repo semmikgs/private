@@ -106,7 +106,7 @@
       }
       case 'shift': {
         const l = String(evalExpr(e.a, ctx, id)), k = evalExpr(e.b, ctx, id);
-        if (l.length !== 1 || ALPHA.indexOf(l) < 0) throw new SWError('„' + (l === ' ' ? 'Leerzeichen' : l) + '“ ist kein Buchstabe von A bis Z und kann nicht verschoben werden.', ctx.agentId, id);
+        if (l.length !== 1 || ALPHA.indexOf(l) < 0) throw new SWError('„' + (l === ' ' ? 'Leerzeichen' : l) + '“ ist kein Buchstabe von A bis Z und kann nicht verschoben werden.' + (l !== ' ' && l.length === 1 ? ' Tipp: Prüfe mit „ist Buchstabe?“ – dann sind Leerzeichen und alle Satzzeichen auf einmal erledigt.' : ''), ctx.agentId, id);
         if (typeof k !== 'number') throw new SWError('Die Verschiebung muss eine Zahl sein.', ctx.agentId, id);
         if (ctx.world.cipher) ctx.world.cipher.lastShift = k;
         return ALPHA[(((ALPHA.indexOf(l) + Math.round(k)) % 26) + 26) % 26];

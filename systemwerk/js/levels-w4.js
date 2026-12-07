@@ -62,7 +62,7 @@
       goal: 'Verschlüssele jede Nachricht mit der Caesar-Verschiebung 3.',
       info: [
         '<b>verschiebe … um 3</b> macht aus einem Buchstaben den Buchstaben 3 Stellen weiter. Nach Z geht es wieder bei A los.',
-        'Achtung: Leerzeichen und Satzzeichen kann man nicht verschieben – sie bleiben, wie sie sind.',
+        'Achtung: Leerzeichen und Satzzeichen (z. B. „!“) kann man nicht verschieben – sie bleiben, wie sie sind. Eine Testkarte enthält ein Ausrufezeichen.',
         'Mit <b>falls … ist Buchstabe?</b> unterscheidest du die beiden Fälle.'
       ],
       variants: cards(P2.map(p => [p, caesar(p, 3)])),
