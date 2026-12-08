@@ -149,6 +149,13 @@
     // Schaden: Rauch
     parts.smoke = new T.Group(); parts.smoke.visible = false; g.add(parts.smoke);
     for (let k = 0; k < 3; k++) parts.smoke.add(new T.Mesh(new T.SphereGeometry(0.08, 6, 4), new T.MeshBasicMaterial({ color: 0x3f3f46, transparent: true, opacity: 0.6, depthWrite: false })));
+    // unsichtbarer Trefferkörper für die Auswahl (so groß wie das Feld)
+    const HB = { drone: [0.8, 0.6, 0.8], belt: [0.98, 0.35, 0.98], radio: [0.7, 1.6, 0.7], drill: [0.9, 1.2, 0.9] };
+    const hb = HB[kind] || [0.95, 0.9, 0.95];
+    parts.hit = new T.Mesh(new T.BoxGeometry(hb[0], hb[1], hb[2]), new T.MeshBasicMaterial({ visible: false }));
+    parts.hit.position.y = hb[1] / 2;
+    (kind === 'drone' ? parts.body : g).add(parts.hit);
+    if (kind === 'drone') parts.hit.position.y = -0.1;
     // Baugerüst
     parts.scaffold = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(0.85, 0.9, 0.85)), new T.LineBasicMaterial({ color: 0xfbbf24 }));
     parts.scaffold.position.y = 0.45; parts.scaffold.visible = false; g.add(parts.scaffold);
@@ -167,14 +174,14 @@
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = T.PCFSoftShadowMap;
       this.scene = new T.Scene();
-      this.scene.fog = new T.Fog(0x2a1408, 30, 90);
+      this.scene.fog = new T.Fog(0x2a1408, 50, 140);
       this.camera = new T.OrthographicCamera(-10, 10, 10, -10, -100, 200);
       this.yaw = Math.PI / 4; this.yawTarget = this.yaw; this.pitch = 0.62; this.zoom = 5.5;
       this.target = new T.Vector3();
       this.hemi = new T.HemisphereLight(0xffe4c4, 0x3b1d0e, 0.6); this.scene.add(this.hemi);
       this.sun = new T.DirectionalLight(0xfff1e0, 1.6);
       this.sun.castShadow = true; this.sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
-      const sc = this.sun.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 80;
+      const sc = this.sun.shadow.camera; sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 80;
       this.sun.shadow.bias = -0.0008;
       this.scene.add(this.sun); this.scene.add(this.sun.target);
       this.meshes = new Map();
@@ -207,7 +214,16 @@
       const v = (h(ix, iy) * (1 - fx) + h(ix + 1, iy) * fx) * (1 - fy) + (h(ix, iy + 1) * (1 - fx) + h(ix + 1, iy + 1) * fx) * fy;
       return v * HS;
     }
-    tileHeight(x, y) { const t = this.col.tileAt(x, y); return t ? t.h * HS : 0; }
+    cornerH(cx, cy) {   // Ecke zwischen Feldern: Mittel der vier Nachbarfelder (wie im Geländenetz)
+      let h = 0, n = 0;
+      for (const a of [cx - 1, cx]) for (const b of [cy - 1, cy]) { const t = this.col.tileAt(a, b); if (t) { h += t.h; n++; } }
+      return n ? h / n : 0;
+    }
+    tileHeight(x, y) {
+      x = Math.round(x); y = Math.round(y);
+      const t = this.col.tileAt(x, y); if (!t) return 0;
+      return Math.max(this.cornerH(x, y), this.cornerH(x + 1, y), this.cornerH(x, y + 1), this.cornerH(x + 1, y + 1)) * HS;
+    }
 
     buildTerrain() {
       const col = this.col, N = col.size;
@@ -216,7 +232,8 @@
       geo.rotateX(-Math.PI / 2);
       geo.translate(N / 2 - 0.5, 0, N / 2 - 0.5);
       const pos = geo.attributes.position, colors = [];
-      const cA = new T.Color(0xd2601a), cB = new T.Color(0xa8441a), cR = new T.Color(0x4a1c0b), cD = new T.Color(0x6b2a10), tmp = new T.Color();
+      const cA = new T.Color(0xd2601a), cB = new T.Color(0xa8441a), cR = new T.Color(0x4a1c0b), cD = new T.Color(0x6b2a10), cEdge = new T.Color(0x7a3412), tmp = new T.Color();
+      const EDGE_H = 0.35 * HS;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i), z = pos.getZ(i);
         // Ecke: Mittel der vier Nachbarfelder
@@ -228,13 +245,24 @@
         const noise = (Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
         tmp.copy(cA).lerp(cB, Math.abs(noise) * 0.6).lerp(cD, Math.max(0, 0.5 - h) * 0.8);
         if (rock) tmp.lerp(cR, rock / 4 * 0.8);
+        // Rand weich in den Boden außen übergehen lassen
+        const edge = Math.min(x + 0.5, z + 0.5, N - 0.5 - x, N - 0.5 - z);
+        if (edge < 5) { const k = 1 - edge / 5; tmp.lerp(cEdge, k * 0.85); pos.setY(i, pos.getY(i) * (1 - k) + EDGE_H * k); }
         colors.push(tmp.r, tmp.g, tmp.b);
       }
+      this.baseColors = Float32Array.from(colors);
       geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
       geo.computeVertexNormals();
       this.terrain = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }));
       this.terrain.receiveShadow = true;
       this.scene.add(this.terrain);
+      // weite Ebene um die Karte – kein harter Rand
+      if (!this.outer) {
+        this.outer = new T.Mesh(new T.PlaneGeometry(600, 600), new T.MeshStandardMaterial({ color: 0x7a3412, roughness: 1 }));
+        this.outer.rotation.x = -Math.PI / 2; this.outer.receiveShadow = true; this.scene.add(this.outer);
+      }
+      this.outer.position.set(N / 2, 0.35 * HS - 0.02, N / 2);
+      this.fogVersion = -1;
       // Felsen
       this.rocks = new T.Group();
       const rockGeo = new T.DodecahedronGeometry(0.35, 0);
@@ -244,7 +272,7 @@
         const r = new T.Mesh(rockGeo, M.rock); r.castShadow = true; r.receiveShadow = true;
         const s = 0.6 + ((x * 7 + y * 13) % 5) / 6;
         r.scale.set(s, s * 0.8, s); r.rotation.set(x, y, x + y);
-        r.position.set(x, t.h * HS + 0.1, y); this.rocks.add(r);
+        r.position.set(x, this.tileHeight(x, y) - 0.05, y); r.userData.tile = { x, y }; this.rocks.add(r);
       }
       this.scene.add(this.rocks);
       // Vorkommen
@@ -253,7 +281,7 @@
       for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
         const t = col.map.tiles[y * N + x];
         if (!t.dep) continue;
-        const grp = new T.Group(); grp.position.set(x, t.h * HS, y);
+        const grp = new T.Group(); grp.position.set(x, this.tileHeight(x, y), y);
         for (let k = 0; k < 4; k++) {
           const m = new T.Mesh(geos[t.dep], M[t.dep === 'eis' ? 'ice' : t.dep]); m.castShadow = true;
           const a = k * 1.7 + x, r = 0.12 + (k % 2) * 0.16;
@@ -263,7 +291,7 @@
         }
         const disc = new T.Mesh(new T.CircleGeometry(0.45, 12), new T.MeshBasicMaterial({ color: new T.Color(C.RES[t.dep].color), transparent: true, opacity: 0.18, depthWrite: false }));
         disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; grp.add(disc);
-        grp.userData = { tile: t, last: -1 };
+        grp.userData = { tile: t, last: -1, x, y };
         this.deposits.add(grp); this.depMeshes.push(grp);
       }
       this.scene.add(this.deposits);
@@ -295,7 +323,7 @@
         if (ptrs.size === 2 && pinch) {
           const [a, b] = [...ptrs.values()];
           const d = Math.hypot(a.x - b.x, a.y - b.y), ang = Math.atan2(b.y - a.y, b.x - a.x);
-          this.zoom = Math.max(3, Math.min(22, pinch.zoom * pinch.d / Math.max(20, d)));
+          this.zoom = Math.max(3, Math.min(30, pinch.zoom * pinch.d / Math.max(20, d)));
           this.yawTarget = pinch.yaw - (ang - pinch.ang); this.yaw = this.yawTarget;
           return;
         }
@@ -315,7 +343,7 @@
         if (ptrs.size === 0) last = null;
       };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
-      cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom = Math.max(3, Math.min(22, this.zoom * (e.deltaY > 0 ? 1.12 : 0.89))); }, { passive: false });
+      cv.addEventListener('wheel', e => { e.preventDefault(); this.zoom = Math.max(3, Math.min(30, this.zoom * (e.deltaY > 0 ? 1.12 : 0.89))); }, { passive: false });
     }
     rotate(dir) { this.yawTarget += dir * Math.PI / 2; }
     pan(dx, dy) {
@@ -341,8 +369,8 @@
     ndc(cx, cy) { const r = this.canvas.getBoundingClientRect(); return new T.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); }
     pick(cx, cy) {
       this.raycaster.setFromCamera(this.ndc(cx, cy), this.camera);
-      const objs = [...this.meshes.values()];
-      const hit = this.raycaster.intersectObjects(objs, true)[0];
+      const hits = [...this.meshes.values()].map(g => g.userData.parts.hit).filter(Boolean);
+      const hit = this.raycaster.intersectObjects(hits, false)[0];
       if (hit) { let o = hit.object; while (o && o.userData.id == null) o = o.parent; if (o) return { entity: o.userData.id }; }
       const th = this.raycaster.intersectObject(this.terrain)[0];
       if (th) return { tile: { x: Math.round(th.point.x), y: Math.round(th.point.z) } };
@@ -507,14 +535,30 @@
         this.ring.position.set(g.position.x, g.position.y + 0.04, g.position.z);
         const s = 1 + Math.sin(this.time * 4) * 0.05; this.ring.scale.set(s, s, s);
       } else this.ring.visible = false;
+      // Unerforschtes abdunkeln
+      if (col.exploredVersion !== this.fogVersion) {
+        this.fogVersion = col.exploredVersion;
+        const pos = this.terrain.geometry.attributes.position, colA = this.terrain.geometry.attributes.color, N = col.size;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), z = pos.getZ(i);
+          let seen = 0;
+          for (const a of [Math.floor(x), Math.ceil(x)]) for (const b of [Math.floor(z), Math.ceil(z)]) if (col.isExplored(a, b)) seen++;
+          const k = seen ? 1 : 0.16;
+          colA.setXYZ(i, this.baseColors[i * 3] * k, this.baseColors[i * 3 + 1] * k, this.baseColors[i * 3 + 2] * k * (seen ? 1 : 1.6));
+        }
+        colA.needsUpdate = true;
+        for (const r of this.rocks.children) r.visible = col.isExplored(r.userData.tile.x, r.userData.tile.y);
+        for (const d of this.depMeshes) d.userData.last = -1;
+      }
       // Vorkommen schrumpfen
       for (const d of this.depMeshes) {
         const t = d.userData.tile;
         if (t.amount === d.userData.last) continue;
+        if (!col.isExplored(d.userData.x, d.userData.y)) { d.visible = false; d.userData.last = t.amount; continue; }
         d.userData.last = t.amount;
-        const k = t.amount <= 0 ? 0 : 0.45 + Math.min(1, t.amount / 60) * 0.65;
+        const k = t.amount <= 0 ? 0 : 0.45 + Math.min(1, t.amount / 200) * 0.65;
         d.visible = t.amount > 0;
-        d.children.forEach((m, i) => { if (m.geometry.type !== 'CircleGeometry') m.scale.setScalar(k * (i < Math.ceil(t.amount / 20) ? 1 : 0.4)); });
+        d.children.forEach((m, i) => { if (m.geometry.type !== 'CircleGeometry') m.scale.setScalar(k * (i < Math.ceil(t.amount / 60) ? 1 : 0.4)); });
       }
     }
     render(dt, selectedId) {
@@ -545,7 +589,7 @@
       const sky = new T.Color().setHSL(light > 0.02 ? 0.06 : 0.65, 0.5 - 0.2 * stormK, 0.04 + 0.22 * light).lerp(new T.Color(0x7c4a22), stormK * 0.6);
       this.scene.background = sky;
       this.scene.fog.color.copy(sky);
-      this.scene.fog.near = 45 - stormK * 40; this.scene.fog.far = 130 - stormK * 110;
+      this.scene.fog.near = 60 - stormK * 55; this.scene.fog.far = 160 - stormK * 140;
       // Staub
       this.dust.material.opacity = 0.7 * stormK;
       this.dust.visible = stormK > 0.02;

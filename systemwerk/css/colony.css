@@ -65,7 +65,7 @@ body.panel-open #side { right: calc(min(760px, 52vw) + 12px); }
 #cblockly { flex: 1; position: relative; min-height: 200px; }
 #panel.noprog #cblockly { display: none; }
 
-#toast { position: fixed; left: 50%; top: calc(var(--topH, 56px) + 12px); transform: translateX(-50%); background: rgba(15,10,8,0.92); border: 1px solid #fb923c; color: #fde68a; padding: 8px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 9; }
+#toast { position: fixed; left: 35%; top: calc(var(--topH, 56px) + 12px); transform: translateX(-50%); background: rgba(15,10,8,0.92); border: 1px solid #fb923c; color: #fde68a; padding: 8px 16px; border-radius: 10px; font-weight: 600; opacity: 0; transition: opacity .25s; pointer-events: none; z-index: 9; }
 #toast.show { opacity: 1; }
 
 .modal { position: fixed; inset: 0; background: rgba(5,3,2,0.75); display: none; align-items: center; justify-content: center; z-index: 20; }
@@ -123,3 +123,12 @@ body.panel-open #side { right: calc(min(760px, 52vw) + 12px); }
 #buildbar { top: calc(var(--topH, 56px) + 50px); }
 body.bb-hidden #buildbar { display: none; }
 @media (max-width: 700px) { .techs { grid-template-columns: 1fr; } }
+
+.p-tools .share { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); cursor: pointer; margin-right: 10px; }
+.p-tools .share input { width: 16px; height: 16px; }
+#warnBar { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--topH, 56px) + 52px); display: none; gap: 8px; z-index: 8; flex-wrap: wrap; justify-content: center; pointer-events: none; }
+#warnBar.show { display: flex; }
+#warnBar span { background: rgba(120,53,15,0.92); border: 1px solid #fbbf24; color: #fde68a; padding: 6px 12px; border-radius: 10px; font-weight: 700; font-size: 14px; }
+#warnBar span.bad { background: rgba(127,29,29,0.95); border-color: #f87171; color: #fff; animation: warnPulse 1s infinite; }
+@keyframes warnPulse { 50% { box-shadow: 0 0 18px rgba(248,113,113,0.8); } }
+.res.low { border-color: #f87171; background: rgba(127,29,29,0.7); animation: warnPulse 1s infinite; }

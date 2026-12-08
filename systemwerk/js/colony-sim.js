@@ -42,7 +42,7 @@
     hardcore: { name: 'Hardcore', stock: { stahl: 16, zelle: 4, wasser: 2, o2: 4, nahrung: 3 }, stormEvery: [1.5, 3], stormLen: [60, 110], damage: 1.2, rewind: false, events: 1.6, crew: 1.4, supply: { stahl: 4, zelle: 1, nahrung: 1 } }
   };
   const TARGETS = {
-    base: 'Basis', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', habitat: 'Habitat', damaged: 'beschädigtes Gebäude',
+    base: 'Basis', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', habitat: 'Habitat', damaged: 'beschädigtes Gebäude', unexplored: 'unerforschtes Gebiet',
     eis: 'nächstes Eis-Vorkommen', erz: 'nächstes Erz-Vorkommen', silizium: 'nächstes Silizium-Vorkommen'
   };
   const DIRS = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }];   // O, S, W, N
@@ -113,7 +113,7 @@
       tiles.push({ h, type: h > 0.86 ? 'rock' : 'sand', dep: null, amount: 0 });
     }
     // Krater
-    for (let k = 0; k < 6; k++) {
+    for (let k = 0; k < Math.round(6 * N * N / 1600); k++) {
       const kx = 4 + rnd() * (N - 8), ky = 4 + rnd() * (N - 8), r = 2 + rnd() * 3;
       if (Math.hypot(kx - c, ky - c) < 9) continue;
       for (let y = Math.floor(ky - r - 1); y <= ky + r + 1; y++) for (let x = Math.floor(kx - r - 1); x <= kx + r + 1; x++) {
@@ -136,11 +136,12 @@
           const x = clamp(cx + Math.round((rnd() - 0.5) * 3), 1, N - 2), y = clamp(cy + Math.round((rnd() - 0.5) * 3), 1, N - 2);
           const t = tiles[y * N + x];
           if (Math.hypot(x - c, y - c) < 3) continue;
-          t.type = 'sand'; t.dep = dep; t.amount = 40 + Math.floor(rnd() * 40);
+          t.type = 'sand'; t.dep = dep; t.amount = 200 + Math.floor(rnd() * 200);
         }
       }
     };
-    place('eis', 4, true); place('erz', 4, true); place('silizium', 3, true);
+    const m = Math.max(1, Math.round(N / 40));
+    place('eis', 4 * m, true); place('erz', 4 * m, true); place('silizium', 3 * m, true);
     return { size: N, tiles };
   }
 
@@ -149,7 +150,7 @@
     constructor(opts) {
       opts = opts || {};
       this.seed = opts.seed || 1234;
-      this.size = opts.size || 40;
+      this.size = opts.size || 64;
       this.diffKey = opts.difficulty || 'entdecker';
       this.mode = opts.mode || 'free';
       this.chapter = 0;
@@ -174,12 +175,15 @@
       this.ev = {};
       for (const k in EVENTS) this.ev[k] = { next: this.tick + this.rollEvent(k) + SOL, active: null };
       this.crisisCool = 0;
+      this.shared = {};
+      this.explored = new Uint8Array(this.size * this.size);
       this.goals = C.GOALS ? C.GOALS.map(g => ({ id: g.id, done: false, progress: 0 })) : [];
       if (this.mode === 'campaign') this.nextStorm = this.tick + 99 * SOL;
       const c = Math.floor(this.size / 2);
       this.add('base', c, c);
       this.add('drone', c + 1.5, c + 0.5);
       this.add('solar', c - 2, c + 1);
+      this.reveal(c, c, 10);
     }
 
     /* --- Freischaltungen, Forschung, Kapitel --- */
@@ -233,8 +237,9 @@
     canBuild(kind, x, y) {
       const t = this.tileAt(x, y), k = KINDS[kind];
       if (!this.unlocked(kind)) return KINDS[kind].name + ' ist noch nicht freigeschaltet';
-      if (!t) return 'außerhalb der Karte';
       if (kind === 'drone') return null;
+      if (!t) return 'außerhalb der Karte';
+      if (this.explored && !this.isExplored(x, y)) return 'Dieses Gebiet ist noch nicht erkundet';
       if (t.type === 'rock') return 'Felsen – hier kann nicht gebaut werden';
       if (this.entityAt(x, y)) return 'Feld ist belegt';
       if (k.onDeposit && !t.dep) return 'Ein Bohrer muss auf einem Vorkommen stehen';
@@ -251,7 +256,8 @@
       let e;
       if (kind === 'drone') { const b = this.base(); e = this.add('drone', b.x + 1.2 + this.rng() * 0.6, b.y + 1.2 + this.rng() * 0.6); }
       else { e = this.add(kind, Math.round(x), Math.round(y), KINDS[kind].directional ? { dir: dir || 0 } : null); e.building = kind === 'belt' ? 3 : 30; }
-      this.note('🛠 ' + e.label + ' gebaut.');
+      if (!e.own && this.shared[kind] && this.shared[kind].state && this.compile) { try { this.setProgram(e.id, this.compile(this.shared[kind].state), this.shared[kind].state); } catch (err) { /* */ } }
+      this.note('🛠 ' + e.label + ' gebaut.' + (this.shared[kind] && !e.own ? ' Es übernimmt das gemeinsame Programm.' : ''));
       this.emit('build', { id: e.id });
       return { ok: true, entity: e };
     }
@@ -351,6 +357,11 @@
     }
 
     /* --- Programme --- */
+    // Programm für alle Objekte dieser Art (außer denen mit eigenem Programm)
+    setSharedProgram(kind, program, state) {
+      this.shared[kind] = { state };
+      for (const e of this.entities) if (e.kind === kind && !e.own) { e.draft = null; e.dirty = false; this.setProgram(e.id, program, state); }
+    }
     setProgram(id, program, state) {
       const e = this.get(id); if (!e) return;
       e.program = program || []; if (state !== undefined) e.state = state;
@@ -400,16 +411,47 @@
       if (t === 'drill_full') return list.filter(x => x.kind === 'drill').sort((a, b) => b.buffer - a.buffer || dist(e, a) - dist(e, b))[0] || null;
       if (t === 'refinery') return nearest(list.filter(x => x.kind === 'refinery'));
       if (t === 'habitat') return nearest(list.filter(x => x.kind === 'habitat'));
+      if (t === 'unexplored') {
+        // nächstes unerforschtes Feld (in Ringen um die Drohne)
+        const N = this.size;
+        for (let r = 2; r < N; r++) {
+          let best = null, bd = 1e9;
+          for (let k = 0; k < 24; k++) {
+            const a = k / 24 * Math.PI * 2, x = Math.round(e.x + Math.cos(a) * r), y = Math.round(e.y + Math.sin(a) * r);
+            if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1 || this.explored[y * N + x]) continue;
+            const d = Math.hypot(x - this.base().x, y - this.base().y); if (d < bd) { bd = d; best = { x, y }; }
+          }
+          if (best) return best;
+        }
+        return null;
+      }
       if (t === 'damaged') return list.filter(x => x.kind !== 'drone' && x.kind !== 'belt' && x.hp < 100).sort((a, b) => a.hp - b.hp || dist(e, a) - dist(e, b))[0] || null;
       if (RAW.includes(t)) {
         let best = null, bd = 1e9;
         for (let y = 0; y < this.size; y++) for (let x = 0; x < this.size; x++) {
           const tile = this.map.tiles[y * this.size + x];
-          if (tile.dep === t && tile.amount > 0 && !this.entityAt(x, y)) { const d = Math.hypot(x - e.x, y - e.y); if (d < bd) { bd = d; best = { x, y, deposit: true }; } }
+          if (tile.dep === t && tile.amount > 0 && this.explored[y * this.size + x] && !this.entityAt(x, y)) { const d = Math.hypot(x - e.x, y - e.y); if (d < bd) { bd = d; best = { x, y, deposit: true }; } }
         }
         return best;
       }
       return null;
+    }
+    /* --- Erkundung --- */
+    isExplored(x, y) { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < this.size && y < this.size && !!this.explored[y * this.size + x]; }
+    reveal(cx, cy, r) {
+      const N = this.size; let n = 0;
+      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(N - 1, Math.ceil(cy + r)); y++)
+        for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(N - 1, Math.ceil(cx + r)); x++)
+          if (!this.explored[y * N + x] && Math.hypot(x - cx, y - cy) <= r) { this.explored[y * N + x] = 1; n++; }
+      if (n) { this.exploredVersion = (this.exploredVersion || 0) + 1; this.stats.explored = (this.stats.explored || 0) + n; }
+    }
+    updateReveal() {
+      if (this.tick % 2) return;
+      for (const e of this.entities) {
+        if (e.building) continue;
+        const r = e.kind === 'base' ? 10 : e.kind === 'drone' ? 3.5 : e.kind === 'radio' ? 8 : 2.5;
+        this.reveal(e.x, e.y, r);
+      }
     }
     // Gebäude, an dem die Drohne gerade steht
     hereBuilding(e) { return this.entities.find(x => x.kind !== 'drone' && !x.building && Math.hypot(x.x - e.x, x.y - e.y) < 0.7) || null; }
@@ -881,6 +923,7 @@
       this.updateSupply();
       this.updateEnergy();
       this.updateBelts();
+      this.updateReveal();
       for (const e of this.entities) {
         if (e.building) { e.building--; if (!e.building) { this.recalcCap(); this.emit('built', { id: e.id }); } continue; }
         e.noPower = false;
@@ -900,15 +943,16 @@
         v: 1, seed: this.seed, size: this.size, difficulty: this.diffKey, tick: this.tick, stock: this.stock, grid: { stored: this.grid.stored },
         nextId: this.nextId, storm: this.storm, nextStorm: this.nextStorm, crew: this.crew, nextSupply: this.nextSupply, ev: this.ev, mode: this.mode, chapter: this.chapter, research: this.research, signals: this.signals, track: this.track || null, stats: this.stats, goals: this.goals, log: this.log.slice(-40),
         deposits: this.map.tiles.map(t => t.dep ? t.amount : null),
+        shared: this.shared, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
           const o = { id: e.id, kind: e.kind, x: e.x, y: e.y, label: e.label, hp: e.hp, state: e.state, building: e.building };
-          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp']) if (e[k] !== undefined) o[k] = e[k];
+          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own']) if (e[k] !== undefined) o[k] = e[k];
           return o;
         })
       };
     }
     static load(data, compile) {
-      const c = new Colony({ seed: data.seed, size: data.size, difficulty: data.difficulty, mode: data.mode });
+      const c = new Colony({ seed: data.seed, size: data.size || 40, difficulty: data.difficulty, mode: data.mode });
       if (data.chapter != null) c.chapter = data.chapter;
       if (data.research) c.research = JSON.parse(JSON.stringify(data.research));
       if (data.signals) c.signals = JSON.parse(JSON.stringify(data.signals));
@@ -920,6 +964,10 @@
       Object.assign(c.stock, data.stock);
       Object.assign(c, { tick: data.tick, storm: data.storm, nextStorm: data.nextStorm, stats: data.stats, goals: data.goals || c.goals, log: data.log || [] });
       data.deposits.forEach((a, i) => { if (a != null) c.map.tiles[i].amount = a; });
+      c.shared = JSON.parse(JSON.stringify(data.shared || {}));
+      c.compile = compile;
+      if (data.explored && data.explored.length === c.explored.length) for (let i = 0; i < c.explored.length; i++) c.explored[i] = data.explored.charCodeAt(i) === 49 ? 1 : 0;
+      else c.explored.fill(1);   // alte Spielstände: alles sichtbar
       for (const o of data.entities) {
         const e = c.add(o.kind, o.x, o.y);
         Object.assign(e, o);

@@ -177,5 +177,26 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   run(col, 60);
   check('Signale kommen an (' + (col.stats.signalsGot || 0) + ')', (col.stats.signalsGot || 0) >= 3 && !d.error && !sol.error, d.error || sol.error);
   check('Große Laderäume', col.buyTech('cargo') === null || col.research.points < 12 || col.cargoCap() === 8); }
+
+// 14) Drohnen nachbauen, gemeinsame Programme, Erkundung
+{ const col = new C.Colony({ seed: 7 }); col.compile = st => st.__prog; col.stock.stahl += 30; col.stock.zelle += 10;
+  const r1 = col.build('drone'), r2 = col.build('drone');
+  check('mehrere Drohnen baubar', r1.ok && r2.ok && col.entities.filter(e => e.kind === 'drone').length === 3, r1);
+  const b = col.base();
+  const s2 = col.build('solar', b.x + 2, b.y + 2).entity;
+  const prog = loop([c('if', { cond: sens('c_storm_warn'), then: [c('c_panels', { state: 'in' })], else: [c('c_panels', { state: 'out' })] })]);
+  col.setSharedProgram('solar', prog, { __prog: prog });
+  check('gemeinsames Programm auf allen Solarfeldern', col.entities.filter(e => e.kind === 'solar').every(e => e.running));
+  const s3 = col.build('solar', b.x + 3, b.y + 2).entity;
+  check('neues Solarfeld übernimmt das Programm', s3.running && s3.program === prog);
+  s2.own = true; col.setSharedProgram('solar', [c('stop')], { __prog: [c('stop')] });
+  check('eigenes Programm bleibt bei Änderung unberührt', s2.program === prog);
+  check('Ferne ist unerforscht, Nähe erforscht', !col.isExplored(2, 2) && col.isExplored(b.x + 5, b.y));
+  check('Bauen im Unerforschten verboten', /erkundet/.test(col.canBuild('solar', 2, 2) || ''));
+  const d = col.entities.find(e => e.kind === 'drone');
+  col.setProgram(d.id, loop([fly('unexplored'), fly('base'), c('c_charge')]));
+  const before = col.stats.explored || 0; run(col, 300);
+  check('Drohne erkundet (' + ((col.stats.explored || 0) - before) + ' Felder)', (col.stats.explored || 0) - before > 20 && !d.error, d.error);
+  check('Vorkommen sind ergiebig', col.map.tiles.filter(t => t.dep).every(t => t.amount >= 150)); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

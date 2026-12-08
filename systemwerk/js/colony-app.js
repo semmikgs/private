@@ -3,7 +3,7 @@
   'use strict';
   const SW = global.SW, C = SW.Colony, B = global.Blockly;
   const $ = id => document.getElementById(id);
-  const TPS = 5;
+  const TPS = 2;   // 1× = 2 Takte pro Sekunde (1 Sol ≈ 2,5 Minuten)
   const SAVE_KEY = n => 'systemwerk-kolonie-' + n;
 
   let col = null, view = null, ws = null;
@@ -56,6 +56,7 @@
   }
   function newGame(diff, seed, mode) {
     col = new C.Colony({ seed: seed || 1, difficulty: diff, mode: mode || 'free' }); snapshots = [];
+    col.compile = compile;
     selected = null; buildKind = null; closePanel();
     attachView();
     lastSolSaved = col.sol;
@@ -198,7 +199,11 @@
     } else wsFor = null;
     renderPanel(); renderTools();
     view.focus(e.x, e.y, 0.25);
+    if (k.programmable && autoPause() && speed > 0) { resumeSpeed = speed; setSpeed(0); toast('⏸ Pause, solange du programmierst'); }
   }
+  let resumeSpeed = 0;
+  const autoPause = () => localStorage.getItem('systemwerk-kolonie-autopause') !== '0';
+  function resume() { if (resumeSpeed) { setSpeed(resumeSpeed); resumeSpeed = 0; } }
   function storeWs() {
     if (wsFor == null) return;
     const e = col.get(wsFor);
@@ -208,6 +213,7 @@
   function closePanel() {
     storeWs();
     selected = null;
+    resume();
     $('panel').classList.remove('open'); document.body.classList.remove('panel-open');
   }
   function apply() {
@@ -216,10 +222,21 @@
     let prog;
     try { prog = SW.programFromWorkspace(ws); } catch (err) { return toast('Programm fehlerhaft'); }
     e.state = state; e.draft = null; e.dirty = false; wsBase = state;
-    col.setProgram(e.id, prog, state);
-    toast('▶ ' + e.label + ': Programm läuft');
+    const same = col.entities.filter(x => x.kind === e.kind && !x.own);
+    if (!e.own && same.length > 1) {
+      col.setSharedProgram(e.kind, prog, state);
+      for (const x of same) x.state = state;
+      toast('▶ Programm läuft auf allen ' + same.length + ' ' + pluralOf(e.kind) + ' 🔗');
+    } else {
+      if (!e.own) col.shared[e.kind] = { state };
+      col.setProgram(e.id, prog, state);
+      toast('▶ ' + e.label + ': Programm läuft');
+    }
     renderTools();
+    resume();
   }
+  const PLURAL = { drone: 'Drohnen', drill: 'Bohrern', solar: 'Solarfeldern', habitat: 'Habitaten', refinery: 'Raffinerien', sorter: 'Sortierern', electrolysis: 'Elektrolysen', greenhouse: 'Gewächshäusern', lab: 'Laboren' };
+  const pluralOf = k => PLURAL[k] || C.KINDS[k].name;
   function renderTools() {
     const e = col.get(selected), box = $('pTools');
     if (!e) return;
@@ -229,11 +246,30 @@
     if (k.programmable) {
       btn(e.dirty ? '▶ Übernehmen & starten' : (e.running ? '↻ Neu starten' : '▶ Starten'), apply, e.dirty ? 'dirty' : 'primary', 'Programm übernehmen und von vorn starten');
       if (e.running) btn('■ Stopp', () => { col.stopProgram(e); renderTools(); });
+      // gemeinsames Programm für alle Objekte dieser Art
+      const lab = document.createElement('label'); lab.className = 'share';
+      lab.innerHTML = '<input type="checkbox"' + (e.own ? '' : ' checked') + '> 🔗 gleiches Programm für alle ' + pluralOf(e.kind);
+      lab.title = 'An: Übernehmen gilt für alle ' + pluralOf(e.kind) + ' ohne eigenes Programm – auch für neu gebaute. Aus: nur für dieses Objekt.';
+      lab.querySelector('input').onchange = ev => {
+        e.own = !ev.target.checked;
+        if (!e.own && col.shared[e.kind] && col.shared[e.kind].state) {
+          const st = col.shared[e.kind].state;
+          try { col.setProgram(e.id, compile(st), st); } catch (err) { /* */ }
+          e.draft = null; e.dirty = false; select(e.id);
+          toast('🔗 ' + e.label + ' übernimmt das gemeinsame Programm');
+        } else toast(e.own ? '✎ ' + e.label + ' bekommt ein eigenes Programm' : '🔗 gemeinsames Programm');
+        renderTools();
+      };
+      box.appendChild(lab);
+      const ap = document.createElement('label'); ap.className = 'share';
+      ap.innerHTML = '<input type="checkbox"' + (autoPause() ? ' checked' : '') + '> ⏸ beim Programmieren pausieren';
+      ap.querySelector('input').onchange = ev => localStorage.setItem('systemwerk-kolonie-autopause', ev.target.checked ? '1' : '0');
+      box.appendChild(ap);
     }
-    if (e.kind === 'drone' && e.crashed) btn('🛟 Bergen (2 Stahl)', () => {
-      if (col.stock.stahl < 2) return toast('Nicht genug Stahl');
-      col.stock.stahl -= 2; const b = col.base(); Object.assign(e, { x: b.x + 1, y: b.y + 1, battery: 30, crashed: false, cargo: null, error: null }); renderTools();
-    });
+    if (e.kind === 'drone' && (e.crashed || e.battery < 5)) btn('🛟 Bergen', () => {
+      const b = col.base(); Object.assign(e, { x: b.x + 1, y: b.y + 1, battery: 40, crashed: false, cargo: null, error: null, target: null });
+      col.restart(e); toast('🛟 ' + e.label + ' ist zurück an der Basis (Akku 40 %)'); renderTools();
+    }, 'primary', 'Holt die Drohne kostenlos zur Basis zurück – die Ladung geht verloren.');
     if (e.hp < 100 && e.kind !== 'drone') btn('🔧 Reparieren (2 Stahl)', () => {
       if (col.stock.stahl < 2) return toast('Nicht genug Stahl');
       col.stock.stahl -= 2; e.hp = 100; toast(e.label + ' repariert'); renderTools();
@@ -288,7 +324,27 @@
       box.appendChild(d);
     }
   }
+  // Vorräte der Crew: reichen sie noch einen Sol?
+  const warned = {};
+  function supplyWarnings() {
+    const out = [], n = col.crew.length;
+    const need = { o2: 0.01, wasser: col.has('recycle') ? 0.003 : 0.005, nahrung: 0.004 };
+    if (n) for (const r in need) {
+      const sols = col.stock[r] / (need[r] * n * C.SOL);
+      if (sols < 1) out.push({ r, txt: (C.RES[r].name) + (col.stock[r] < 0.5 ? ' ist AUS!' : ' reicht nur noch ' + (sols * 24).toFixed(0) + ' h'), bad: sols < 0.35 });
+    }
+    const e = col.grid.stored / col.grid.cap;
+    if (e < 0.15) out.push({ r: 'strom', txt: 'Strom fast leer (' + Math.round(e * 100) + ' %)', bad: e < 0.05 });
+    if (col.crew.some(p => p.health < 50)) out.push({ r: 'crew', txt: 'Crew geschwächt (♥ ' + Math.round(Math.min(...col.crew.map(p => p.health))) + ' %)', bad: true });
+    for (const w of out) if (!warned[w.r + w.bad]) { warned[w.r + w.bad] = true; toast('⚠ ' + w.txt); }
+    for (const k in warned) if (!out.some(w => k === w.r + w.bad)) delete warned[k];
+    const bar = $('warnBar');
+    bar.innerHTML = out.map(w => '<span class="' + (w.bad ? 'bad' : '') + '">⚠ ' + w.txt + '</span>').join('');
+    bar.classList.toggle('show', out.length > 0);
+    for (const d of $('stock').children) d.classList.toggle('low', out.some(w => w.r === d.dataset.r));
+  }
   function renderHud() {
+    supplyWarnings();
     const th = $('top').offsetHeight + 'px'; if (renderHud.th !== th) { renderHud.th = th; document.documentElement.style.setProperty('--topH', th); }
     const p = col.phase, hh = Math.floor(p * 24), mm = Math.floor((p * 24 - hh) * 60);
     $('tSol').textContent = 'Sol ' + col.sol;
