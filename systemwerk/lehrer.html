@@ -13,7 +13,7 @@
 <section id="anmeldung" class="l-karte l-schmal">
   <div class="logo">SYSTEM<span>WERK</span></div>
   <h2>Lehrerbereich</h2>
-  <p class="muted">Anmeldung mit deinem Lehrerkonto – dasselbe wie im Zahlenwerk.</p>
+  <p class="muted">Anmeldung mit deinem lehrkram-Konto – dasselbe für alle Tools. Noch keins? <a href="/konto/">Hier registrieren</a>.</p>
   <label class="feld"><span>E-Mail</span><input id="inMail" type="email" autocomplete="username"></label>
   <label class="feld"><span>Passwort</span><input id="inPw" type="password" autocomplete="current-password"></label>
   <p id="anmFehler" class="fehler" hidden></p>
@@ -26,7 +26,7 @@
   <header class="l-kopf">
     <div class="logo small">SYSTEM<span>WERK</span></div>
     <span class="muted">Lehrerbereich</span>
-    <label class="feld-inline">Klasse <select id="klasseWahl"></select></label>
+    <label class="feld-inline">Lerngruppe <select id="klasseWahl"></select></label>
     <nav class="l-tabs">
       <button data-blatt="uebersicht" class="on">Übersicht</button>
       <button data-blatt="kolonie">Mars-Kolonie</button>
@@ -53,37 +53,12 @@
   </div>
 
   <div class="blatt" id="blatt-zugaenge" hidden>
-    <h2>Neue Zugänge anlegen</h2>
-    <p class="muted">Namen einfügen – einen je Zeile. Für jeden entsteht ein Konto mit eigenem Code.
-      In der Datenbank steht <b>nur der Code</b>. Die Zuordnung Name ↔ Code bleibt in diesem Browser gespeichert
-      (für die Übersicht) – und du kannst sie als Datei sichern.</p>
-    <div class="l-grid">
-      <label class="feld"><span>Namen</span><textarea id="inNamen" placeholder="Lena Ahrens&#10;Jonas Beckmann&#10;Mia Cordes"></textarea></label>
-      <div>
-        <label class="feld"><span>Klasse</span><input id="inKlasse" placeholder="9a"></label>
-        <label class="zeile"><input type="checkbox" id="qrDirekt"> <span><b>QR-Code meldet direkt an</b><br><small class="muted">Scannen genügt – wer den Streifen findet, kommt aber auch ins Konto.</small></span></label>
-        <button class="btn primary" id="btnAnlegen">Zugänge erzeugen</button>
-        <p id="zugFehler" class="fehler" hidden></p>
-        <p id="zugStand" class="muted"></p>
-      </div>
-    </div>
-
-    <div id="codeliste" hidden>
-      <h1 id="codelisteTitel">Systemwerk – Zugangscodes</h1>
-      <div class="knopfreihe nicht-drucken">
-        <button class="btn primary" id="btnDrucken">Drucken / als PDF</button>
-        <button class="btn ghost" id="btnSichern">Zuordnung als Datei sichern</button>
-      </div>
-      <div class="streifen" id="streifen"></div>
-    </div>
-
-    <h2>Konten der Klasse</h2>
+    <h2>Zugänge</h2>
+    <p class="muted">Lerngruppen, Namen und Codes verwaltest du zentral unter
+      <a href="/konto/" target="_blank"><b>Konto → Lerngruppen</b></a> – dort auch Codes erzeugen und Streifen mit QR drucken.
+      Hier kannst du einzelne Zugänge sperren, neu vergeben oder löschen.</p>
+    <h2>Zugänge der Lerngruppe</h2>
     <div class="l-scroll"><table class="liste" id="kontenTab"></table></div>
-
-    <h2>Namen zuordnen</h2>
-    <p class="muted">Gesicherte Zuordnung (Zeilen „CODE;Name“) hier einfügen – z. B. auf einem anderen Rechner. Bleibt nur in diesem Browser.</p>
-    <textarea id="inZuordnung" class="breit" placeholder="ACDE4679;Lena Ahrens"></textarea>
-    <div class="knopfreihe"><button class="btn ghost" id="btnZuordnen">Übernehmen</button><button class="btn ghost" id="btnStreifenNeu">Streifen aus Zuordnung drucken</button></div>
   </div>
 </section>
 
@@ -111,8 +86,9 @@
 <script src="js/levels-w7.js?v=20261205d"></script>
 <script src="js/levels-w8.js?v=20261205d"></script>
 <script src="js/levels-w9.js?v=20261205d"></script>
-<script src="js/cloud.js?v=20261205d"></script>
+<script src="/lib/lehrkram.js?v=1"></script>
+<script src="js/cloud.js?v=lk1"></script>
 <script src="js/blocks.js?v=20261205d"></script>
-<script src="js/lehrer.js?v=20261205d"></script>
+<script src="js/lehrer.js?v=lk1"></script>
 </body>
 </html>

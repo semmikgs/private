@@ -7,7 +7,7 @@
   const NKEY = 'systemwerk.namen';
   const namen = (() => { try { return JSON.parse(localStorage.getItem(NKEY) || '{}'); } catch (e) { return {}; } })();
   const namenSpeichern = () => { try { localStorage.setItem(NKEY, JSON.stringify(namen)); } catch (e) { /* */ } };
-  const nameVon = p => namen[p.code] || p.code;
+  const nameVon = p => p.name || namen[p.code] || p.code;
   const LEVELS = SW.LEVELS.slice().sort((a, b) => SW.WORLDS.findIndex(w => w.id === a.world) - SW.WORLDS.findIndex(w => w.id === b.world) || a.nr - b.nr);
   const levelById = id => LEVELS.find(l => l.id === id);
   const z = { profile: [], klasse: '', loesungen: [], versuche: [], kolonien: [], letzteCodes: [] };
@@ -34,10 +34,10 @@
   async function profileLaden(klasseWunsch) {
     status('Lade …');
     try {
-      z.profile = await Cloud.rest('profil?rolle=eq.schueler&select=id,code,klasse,aktiv,erstellt&order=code');
+      z.profile = await Cloud.profile();
     } catch (e) {
-      if (/^401/.test(e.message)) { Cloud.lehrerAbmelden(); $('haupt').hidden = true; $('anmeldung').hidden = false; return; }
-      status('Fehler beim Laden: ' + e.message + ' – ist das Schema „systemwerk“ unter Exposed schemas eingetragen und das SQL ausgeführt?', true); return;
+      if (/^401|JWT|anmelden/i.test(e.message)) { Cloud.lehrerAbmelden(); $('haupt').hidden = true; $('anmeldung').hidden = false; return; }
+      status('Fehler beim Laden: ' + e.message, true); return;
     }
     const klassen = [...new Set(z.profile.map(p => p.klasse))].sort((a, b) => a.localeCompare(b, 'de', { numeric: true }));
     z.klasse = klasseWunsch || z.klasse || klassen[0] || '';
@@ -47,7 +47,7 @@
   const klassenProfile = () => z.profile.filter(p => p.klasse === z.klasse);
   async function klasseLaden() {
     const ps = klassenProfile();
-    if (!ps.length) { z.loesungen = []; z.versuche = []; z.kolonien = []; alleZeichnen(); status(z.profile.length ? '' : 'Noch keine Schülerzugänge – lege unter „Zugänge“ welche an.'); return; }
+    if (!ps.length) { z.loesungen = []; z.versuche = []; z.kolonien = []; alleZeichnen(); status(z.profile.length ? '' : 'Noch keine Systemwerk-Zugänge – unter /konto/ eine Lerngruppe anlegen und Codes für Systemwerk erzeugen.'); return; }
     const ids = 'in.(' + ps.map(p => p.id).join(',') + ')';
     try {
       [z.loesungen, z.versuche, z.kolonien] = await Promise.all([
@@ -55,7 +55,7 @@
         Cloud.rest('versuch?nutzer=' + ids + '&select=nutzer,level,geschafft,meldung,erstellt&order=erstellt.desc&limit=20000'),
         Cloud.rest('kolonie?nutzer=' + ids + '&select=nutzer,modus,schwierigkeit,kapitel,sol,crew,ziele,ziele_gesamt,forschung,objekte,aktualisiert')
       ]);
-      status('Klasse ' + z.klasse + ': ' + ps.length + ' Zugänge · Stand ' + new Date().toLocaleTimeString('de-DE'));
+      status(z.klasse + ': ' + ps.length + ' Zugänge · Stand ' + new Date().toLocaleTimeString('de-DE'));
     } catch (e) { status('Fehler: ' + e.message, true); }
     alleZeichnen();
   }
@@ -169,69 +169,11 @@
     $('fehlerTab').innerHTML = h + '</tbody>';
   }
 
-  /* ---------- Zugänge ---------- */
-  const SPIEL = location.href.replace(/lehrer\.html.*$/, '');
-  function qrSvg(text) {
-    const q = window.qrcode(0, 'M'); q.addData(text); q.make();
-    const n = q.getModuleCount(); let d = '';
-    for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + c + ' ' + r + 'h1v1h-1z';
-    return '<svg viewBox="-2 -2 ' + (n + 4) + ' ' + (n + 4) + '" width="86" height="86" shape-rendering="crispEdges"><rect x="-2" y="-2" width="' + (n + 4) + '" height="' + (n + 4) + '" fill="#fff"/><path d="' + d + '" fill="#0b1322"/></svg>';
-  }
-  function streifen(klasse, liste) {
-    const direkt = $('qrDirekt').checked;
-    $('codeliste').hidden = false;
-    $('codelisteTitel').textContent = 'Systemwerk – Zugangscodes ' + klasse;
-    $('streifen').innerHTML = liste.map(s => s.code
-      ? '<div><span class="st-text"><b>' + esc(s.name) + '</b><span class="code">' + esc(s.code) + '</span><small>' + esc(SPIEL.replace(/^https?:\/\//, '')) + '</small></span><span class="st-qr">' + qrSvg(direkt ? SPIEL + '?code=' + s.code : SPIEL) + '</span></div>'
-      : '<div><span class="st-text" style="color:#b91c1c"><b>' + esc(s.name) + '</b>' + esc(s.fehler || 'fehlgeschlagen') + '</span></div>').join('');
-    $('codeliste').scrollIntoView({ behavior: 'smooth' });
-  }
-  $('qrDirekt').onchange = () => { if (z.letzteCodes.length) streifen($('inKlasse').value.trim() || z.klasse, z.letzteCodes); };
-  $('btnAnlegen').onclick = async () => {
-    const liste = $('inNamen').value.split(/[\n,;\t]+/).map(s => s.trim()).filter(Boolean);
-    const klasse = $('inKlasse').value.trim();
-    const f = $('zugFehler'); f.hidden = true;
-    if (!klasse) { f.textContent = 'Es fehlt die Klasse.'; f.hidden = false; return; }
-    if (!liste.length) { f.textContent = 'Es fehlen die Namen.'; f.hidden = false; return; }
-    if (liste.length > 40) { f.textContent = 'Höchstens 40 auf einmal.'; f.hidden = false; return; }
-    if (!confirm(liste.length + ' Zugänge für die Klasse ' + klasse + ' anlegen?')) return;
-    $('btnAnlegen').disabled = true; $('zugStand').textContent = 'Konten werden angelegt …';
-    try {
-      const r = await Cloud.funktion({ aktion: 'anlegen', klasse, namen: liste });
-      z.letzteCodes = r.schueler;
-      for (const s of r.schueler) if (s.code) namen[s.code] = s.name;
-      namenSpeichern();
-      streifen(klasse, r.schueler);
-      $('zugStand').textContent = r.schueler.filter(s => s.code).length + ' Zugänge angelegt.';
-      $('inNamen').value = '';
-      await profileLaden(klasse);
-    } catch (e) { f.textContent = e.message; f.hidden = false; $('zugStand').textContent = ''; }
-    $('btnAnlegen').disabled = false;
-  };
-  $('btnDrucken').onclick = () => window.print();
-  $('btnSichern').onclick = () => {
-    const klasse = $('inKlasse').value.trim() || z.klasse;
-    const liste = z.letzteCodes.length ? z.letzteCodes : klassenProfile().map(p => ({ code: p.code, name: nameVon(p) }));
-    const txt = '# Systemwerk – Zuordnung Klasse ' + klasse + ', ' + new Date().toLocaleDateString('de-DE') + '\n' + liste.filter(s => s.code).map(s => s.code + ';' + s.name).join('\n') + '\n';
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/plain' }));
-    a.download = 'systemwerk-zuordnung-' + klasse + '.txt'; a.click();
-  };
-  $('btnZuordnen').onclick = () => {
-    let n = 0;
-    for (const zeile of $('inZuordnung').value.split('\n')) {
-      const m = /^\s*([A-Z0-9]{6,12})\s*[;,\t]\s*(.+?)\s*$/i.exec(zeile);
-      if (m) { namen[m[1].toUpperCase()] = m[2]; n++; }
-    }
-    namenSpeichern(); alleZeichnen(); status(n + ' Namen zugeordnet (nur in diesem Browser).');
-  };
-  $('btnStreifenNeu').onclick = () => {
-    const liste = klassenProfile().map(p => ({ code: p.code, name: nameVon(p) }));
-    z.letzteCodes = liste; streifen(z.klasse, liste);
-  };
+  /* ---------- Zugänge (Verwaltung unter /konto/) ---------- */
   function kontenZeichnen() {
     const ps = klassenProfile();
-    let h = '<thead><tr><th>Name (nur hier)</th><th>Code</th><th>angelegt</th><th>Status</th><th></th></tr></thead><tbody>';
-    for (const p of ps) h += '<tr' + (p.aktiv ? '' : ' class="inaktiv"') + '><td>' + esc(namen[p.code] || '–') + '</td><td class="code">' + esc(p.code) + '</td><td class="klein">' + datum(p.erstellt) + '</td><td>' + (p.aktiv ? 'aktiv' : 'gesperrt') + '</td><td class="knopfreihe">' +
+    let h = '<thead><tr><th>Name</th><th>Code</th><th>angelegt</th><th>Status</th><th></th></tr></thead><tbody>';
+    for (const p of ps) h += '<tr' + (p.aktiv ? '' : ' class="inaktiv"') + '><td>' + esc(p.name || namen[p.code] || '–') + '</td><td class="code">' + esc(p.code) + '</td><td class="klein">' + datum(p.erstellt) + '</td><td>' + (p.aktiv ? 'aktiv' : 'gesperrt') + '</td><td class="knopfreihe">' +
       '<button class="btn ghost" data-a="neu" data-id="' + p.id + '">Neuer Code</button><button class="btn ghost" data-a="sperre" data-id="' + p.id + '">' + (p.aktiv ? 'Sperren' : 'Freigeben') + '</button><button class="btn ghost" data-a="weg" data-id="' + p.id + '">Löschen</button></td></tr>';
     $('kontenTab').innerHTML = h + '</tbody>';
     for (const b of $('kontenTab').querySelectorAll('button')) b.onclick = () => kontoAktion(b.dataset.a, b.dataset.id);
@@ -241,14 +183,13 @@
     try {
       if (a === 'neu') {
         if (!confirm('Neuen Code für ' + nameVon(p) + ' erzeugen? Der alte Code funktioniert danach nicht mehr. Der Fortschritt bleibt.')) return;
-        const r = await Cloud.funktion({ aktion: 'code_neu', id });
-        if (namen[p.code]) { namen[r.code] = namen[p.code]; delete namen[p.code]; namenSpeichern(); }
+        const r = await Cloud.codeNeu(id);
         status('Neuer Code: ' + r.code);
       }
-      if (a === 'sperre') await Cloud.rest('profil?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ aktiv: !p.aktiv }) });
+      if (a === 'sperre') await Cloud.sperren(id, !p.aktiv);
       if (a === 'weg') {
         if (!confirm('Konto ' + p.code + ' (' + nameVon(p) + ') endgültig löschen – mit allen Ergebnissen?')) return;
-        await Cloud.funktion({ aktion: 'entfernen', id });
+        await Cloud.entfernen(id);
       }
       await profileLaden(z.klasse);
     } catch (e) { status('Fehler: ' + e.message, true); }
