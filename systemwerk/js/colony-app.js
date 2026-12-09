@@ -52,6 +52,10 @@
       view = new C.View($('view'), col);
       view.onTap = onTap;
       view.onHover = onHover;
+      view.onCancel = () => {
+        if (buildKind) { buildKind = null; lineStart = null; view.setGhost(null); updateBuildBar(); toast('Bauen beendet'); }
+        else closePanel();
+      };
     } else view.setColony(col);
   }
   function newGame(diff, seed, mode) {
@@ -121,7 +125,7 @@
 
   /* ---------- Karte antippen ---------- */
   function onTap(x, y) {
-    const hit = view.pick(x, y);
+    const hit = view.pick(x, y, buildKind ? null : selected);
     if (buildKind) {
       if (!hit) return;
       const tile = hit.tile || (hit.entity != null ? { x: Math.round(col.get(hit.entity).x), y: Math.round(col.get(hit.entity).y) } : null);

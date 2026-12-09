@@ -336,10 +336,13 @@
         this.onHover && this.onHover(e.clientX, e.clientY);
       });
       const up = e => {
-        const was = ptrs.has(e.pointerId);
+        const pp = ptrs.get(e.pointerId), was = !!pp;
         ptrs.delete(e.pointerId);
         if (ptrs.size < 2) pinch = null;
-        if (was && ptrs.size === 0 && moved <= 6 && performance.now() - downAt < 500 && this.onTap) this.onTap(e.clientX, e.clientY);
+        const click = was && ptrs.size === 0 && moved <= 6 && performance.now() - downAt < 500;
+        // Rechtsklick: Bauen/Auswahl abbrechen – nie bauen
+        if (click && pp.b === 2) { if (this.onCancel) this.onCancel(); }
+        else if (click && this.onTap) this.onTap(e.clientX, e.clientY);
         if (ptrs.size === 0) last = null;
       };
       cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
@@ -367,11 +370,22 @@
 
     /* --- Auswahl --- */
     ndc(cx, cy) { const r = this.canvas.getBoundingClientRect(); return new T.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); }
-    pick(cx, cy) {
+    pick(cx, cy, current) {
       this.raycaster.setFromCamera(this.ndc(cx, cy), this.camera);
       const hits = [...this.meshes.values()].map(g => g.userData.parts.hit).filter(Boolean);
-      const hit = this.raycaster.intersectObjects(hits, false)[0];
-      if (hit) { let o = hit.object; while (o && o.userData.id == null) o = o.parent; if (o) return { entity: o.userData.id }; }
+      // alle getroffenen Objekte (vorne zuerst); Drohnen haben Vorrang, weil sie klein sind und über Gebäuden schweben
+      const ids = [];
+      for (const h of this.raycaster.intersectObjects(hits, false)) {
+        let o = h.object; while (o && o.userData.id == null) o = o.parent;
+        if (o && !ids.includes(o.userData.id)) ids.push(o.userData.id);
+      }
+      if (ids.length) {
+        const isDrone = id => { const e = this.col.get(id); return e && e.kind === 'drone'; };
+        ids.sort((a, b) => isDrone(b) - isDrone(a));
+        // erneuter Klick auf dieselbe Stelle wählt das Objekt dahinter
+        const i = ids.indexOf(current);
+        return { entity: i >= 0 ? ids[(i + 1) % ids.length] : ids[0] };
+      }
       const th = this.raycaster.intersectObject(this.terrain)[0];
       if (th) return { tile: { x: Math.round(th.point.x), y: Math.round(th.point.z) } };
       return null;
