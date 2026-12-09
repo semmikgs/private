@@ -32,6 +32,7 @@
       ice: mat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.35, roughness: 0.2 }), erz: mat(0x6b6461, { emissive: 0x3f3a37, emissiveIntensity: 0.3, roughness: 0.5, metalness: 0.7 }),
       silizium: mat(0xa78bfa, { emissive: 0x6d28d9, emissiveIntensity: 0.3, metalness: 0.4 }), rock: mat(0x7c2d12, { roughness: 1 }),
       ghostOk: new T.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.35 }), ghostBad: new T.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 }),
+      wood: mat(0xb7791f, { roughness: 0.8 }), mechBody: mat(0xd6d3d1, { roughness: 0.45, metalness: 0.35 }), mechAccent: mat(0x0f766e, { roughness: 0.5, metalness: 0.3 }),
       ring: new T.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.9 }), errRing: new T.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.9 })
     });
     for (const r in C.RES) M['res_' + r] = mat(new T.Color(C.RES[r].color).getHex(), { emissive: new T.Color(C.RES[r].color).getHex(), emissiveIntensity: 0.25 });
@@ -39,6 +40,23 @@
   const box = (w, h, d, m) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.castShadow = true; o.receiveShadow = true; return o; };
   const cyl = (rt, rb, h, m, seg) => { const o = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg || 12), m); o.castShadow = true; o.receiveShadow = true; return o; };
   const at = (o, x, y, z) => { o.position.set(x, y, z); return o; };
+
+  // Kiste mit farbigem Band für die Ressource
+  function crate(res, s) {
+    const c = new T.Group();
+    c.add(box(s, s, s, M.wood));
+    c.add(box(s * 1.02, s * 0.25, s * 1.02, M['res_' + res] || M.orange));
+    return c;
+  }
+  // n Kisten (je 5 Teile eine Kiste) zu einem Stapel ordnen
+  function fillCrates(grp, res, n, s, cols, rows) {
+    const key = res + ':' + n; if (grp.userData.key === key) return; grp.userData.key = key;
+    grp.clear();
+    for (let i = 0; i < n; i++) {
+      const lay = Math.floor(i / (cols * rows)), j = i % (cols * rows), cx = j % cols, cz = Math.floor(j / cols);
+      grp.add(at(crate(res, s), (cx - (cols - 1) / 2) * s * 1.1, s / 2 + lay * s * 1.02, (cz - (rows - 1) / 2) * s * 1.1));
+    }
+  }
 
   /* ---------- Modelle ---------- */
   function model(kind) {
@@ -65,6 +83,39 @@
       }
       parts.cargo = at(box(0.16, 0.16, 0.16, M.res_eis), 0, -0.14, 0); body.add(parts.cargo);
       parts.light = at(new T.Mesh(new T.SphereGeometry(0.03, 6, 4), M.green.clone()), 0, -0.03, 0.14); body.add(parts.light);
+    }
+    if (kind === 'mech') {
+      // zweibeiniger Lastenmech; „vorne“ = +x (wie bei der Drohne)
+      const body = new T.Group(); g.add(body); parts.body = body;
+      body.scale.setScalar(1.3);
+      parts.legs = [];
+      for (const side of [-1, 1]) {
+        const hip = new T.Group(); hip.position.set(0, 0.5, side * 0.15); body.add(hip);
+        hip.add(at(box(0.09, 0.26, 0.09, M.mechAccent), 0, -0.13, 0));                 // Oberschenkel
+        const knee = new T.Group(); knee.position.set(0, -0.26, 0); hip.add(knee);
+        const kj = at(cyl(0.05, 0.05, 0.08, M.dark, 8), 0, 0, 0); kj.rotation.x = Math.PI / 2; knee.add(kj);
+        knee.add(at(box(0.07, 0.24, 0.07, M.metal), 0, -0.12, 0));                      // Unterschenkel
+        knee.add(at(box(0.2, 0.035, 0.12, M.dark), 0.03, -0.24, 0));                    // Fuß
+        parts.legs.push({ hip, knee, side });
+      }
+      const torso = new T.Group(); torso.position.y = 0.5; body.add(torso); parts.torso = torso;
+      torso.add(at(box(0.34, 0.24, 0.38, M.mechBody), 0, 0.14, 0));
+      torso.add(at(box(0.16, 0.12, 0.26, M.glass), 0.15, 0.2, 0));                      // Cockpit
+      torso.add(at(box(0.36, 0.04, 0.4, M.orange), 0, 0.27, 0));
+      for (const side of [-1, 1]) {
+        torso.add(at(box(0.12, 0.08, 0.08, M.mechAccent), 0, 0.18, side * 0.23));       // Schulter
+        torso.add(at(box(0.22, 0.05, 0.05, M.metal), 0.1, 0.12, side * 0.25));          // Arm nach vorn
+        torso.add(at(box(0.04, 0.12, 0.05, M.metal), 0.2, 0.07, side * 0.25));          // Greifer
+      }
+      // Kistenträger auf dem Rücken
+      torso.add(at(box(0.04, 0.32, 0.3, M.dark), -0.2, 0.3, 0));
+      parts.crates = new T.Group(); parts.crates.position.set(-0.3, 0.12, 0); torso.add(parts.crates);
+      parts.light = at(new T.Mesh(new T.SphereGeometry(0.03, 6, 4), M.green.clone()), 0.12, 0.31, 0); torso.add(parts.light);
+    }
+    if (kind === 'depot') {
+      g.add(at(box(0.85, 0.06, 0.85, M.grey), 0, 0.03, 0));
+      for (const z of [-0.4, 0.4]) g.add(at(box(0.85, 0.03, 0.03, M.orange), 0, 0.07, z));
+      parts.crates = new T.Group(); g.add(parts.crates);
     }
     if (kind === 'drill') {
       g.add(at(box(0.7, 0.12, 0.7, M.grey), 0, 0.06, 0));
@@ -173,7 +224,7 @@
     parts.smoke = new T.Group(); parts.smoke.visible = false; g.add(parts.smoke);
     for (let k = 0; k < 3; k++) parts.smoke.add(new T.Mesh(new T.SphereGeometry(0.08, 6, 4), new T.MeshBasicMaterial({ color: 0x3f3f46, transparent: true, opacity: 0.6, depthWrite: false })));
     // unsichtbarer Trefferkörper für die Auswahl (so groß wie das Feld)
-    const HB = { drone: [0.8, 0.6, 0.8], belt: [0.8, 0.6, 0.5], radio: [0.7, 1.6, 0.7], drill: [0.85, 1.2, 0.85] };
+    const HB = { drone: [0.8, 0.6, 0.8], mech: [0.6, 1.0, 0.6], belt: [0.8, 0.6, 0.5], radio: [0.7, 1.6, 0.7], drill: [0.85, 1.2, 0.85] };
     const hb = HB[kind] || [0.95, 0.9, 0.95];
     parts.hit = new T.Mesh(new T.BoxGeometry(hb[0], hb[1], hb[2]), new T.MeshBasicMaterial({ visible: false }));
     parts.hit.position.y = hb[1] / 2;
@@ -405,7 +456,7 @@
         if (o && !ids.includes(o.userData.id)) ids.push(o.userData.id);
       }
       if (ids.length) {
-        const isDrone = id => { const e = this.col.get(id); return e && e.kind === 'drone'; };
+        const isDrone = id => { const e = this.col.get(id); return e && C.MOB(e.kind); };
         ids.sort((a, b) => isDrone(b) - isDrone(a));
         // erneuter Klick auf dieselbe Stelle wählt das Objekt dahinter
         const i = ids.indexOf(current);
@@ -505,10 +556,11 @@
         // weiche Bewegung
         u.vx += (e.x - u.vx) * 0.25; u.vy += (e.y - u.vy) * 0.25;
         if (Math.hypot(e.x - u.vx, e.y - u.vy) > 3) { u.vx = e.x; u.vy = e.y; }
-        const gh = e.kind === 'drone' ? this.heightAt(u.vx, u.vy) : this.tileHeight(e.x, e.y);
+        const mob = C.MOB(e.kind);
+        const gh = mob ? this.heightAt(u.vx, u.vy) : this.tileHeight(e.x, e.y);
         const gw = W(u.vx, u.vy);
-        if (e.kind === 'drone') u.gh = u.gh == null ? gh : u.gh + (gh - u.gh) * 0.1;
-        g.position.set(gw.x, e.kind === 'drone' ? u.gh : gh, gw.z);
+        if (mob) u.gh = u.gh == null ? gh : u.gh + (gh - u.gh) * (e.kind === 'mech' ? 0.2 : 0.1);
+        g.position.set(gw.x, mob ? u.gh : gh, gw.z);
         P.scaffold.visible = !!e.building;
         if (e.building) { const k = 1 - e.building / 30; g.children.forEach(ch => { if (ch !== P.scaffold) ch.scale.y = Math.max(0.05, k); }); }
         else if (u.wasBuilding !== false) { g.children.forEach(ch => { ch.scale.y = 1; }); }
@@ -526,6 +578,28 @@
           if (e.cargo) { P.cargo.material = M['res_' + e.cargo.res]; const s = 0.6 + e.cargo.n * 0.1; P.cargo.scale.set(s, s, s); }
           P.light.material.color.set(e.error ? 0xef4444 : e.battery < 25 ? 0xfbbf24 : 0x22c55e);
           P.light.material.emissive.copy(P.light.material.color);
+        }
+        if (e.kind === 'mech') {
+          const walking = e.action && e.action.type === 'c_walk' && e.busy > 0 && !e.error;
+          u.walk = (u.walk || 0) + (walking ? 0.2 : 0);
+          u.wk = (u.wk == null ? 0 : u.wk) + ((walking ? 1 : 0) - (u.wk || 0)) * 0.15;
+          P.body.rotation.y = -(e.heading || 0);
+          P.legs.forEach(L => {
+            const ph = u.walk + (L.side > 0 ? Math.PI : 0);
+            L.hip.rotation.z = Math.sin(ph) * 0.55 * u.wk;
+            L.knee.rotation.z = -Math.max(0, Math.cos(ph)) * 0.7 * u.wk;
+          });
+          const working = e.action && ['c_mine', 'c_repair', 'c_pickup', 'c_unload', 'c_take'].includes(e.action.type) && e.busy > 0;
+          P.body.position.y = Math.abs(Math.sin(u.walk)) * 0.04 * u.wk - (working ? 0.06 + Math.sin(t * 8) * 0.02 : 0);
+          P.torso.rotation.z = working ? -0.15 : 0;
+          if (e.cargo) fillCrates(P.crates, e.cargo.res, Math.ceil(e.cargo.n / 5), 0.13, 1, 2); else fillCrates(P.crates, '-', 0, 0.13, 1, 2);
+          P.light.material.color.set(e.error ? 0xef4444 : e.battery < 25 ? 0xfbbf24 : 0x22c55e);
+          P.light.material.emissive.copy(P.light.material.color);
+        }
+        if (e.kind === 'depot') {
+          const keys = Object.keys(e.store).filter(r => e.store[r] >= 1);
+          const top = keys.sort((a, b) => e.store[b] - e.store[a])[0] || 'erz';
+          fillCrates(P.crates, top, Math.min(18, Math.ceil(C.siloTotal(e) / 5)), 0.2, 3, 3);
         }
         if (e.kind === 'drill') {
           const on = e.action && e.action.type === 'c_drill' && e.busy > 0 && !e.noPower;
@@ -566,7 +640,7 @@
                 if (e.kind === 'lab') P.light.material.emissiveIntensity = e.researching ? 1 + Math.sin(t * 6) * 0.5 : 0;
         if (e.kind === 'radio') { P.light.material.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.5 : 0.1; const k = this.col.lastSignal != null ? (this.col.tick - this.col.lastSignal) / 6 : 9; P.wave.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; P.wave.scale.setScalar(1 + Math.max(0, Math.min(1, k)) * 4); }
         // Schaden
-        const dmg = e.hp < 50 && e.kind !== 'drone' && e.kind !== 'belt';
+        const dmg = e.hp < 50 && !C.MOB(e.kind) && e.kind !== 'belt';
         P.smoke.visible = dmg;
         if (dmg) P.smoke.children.forEach((m, i) => { const k = ((t * 0.5 + i / 3) % 1); m.position.set(0.1 * Math.sin(i * 2 + t), 0.6 + k * 0.9, 0.1 * Math.cos(i * 3)); m.scale.setScalar(0.6 + k * 1.6); m.material.opacity = 0.6 * (1 - k); m.material.color.set(e.hp <= 0 ? 0x18181b : 0x52525b); });
       }

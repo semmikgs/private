@@ -8,7 +8,7 @@
   const C = SW.Colony = SW.Colony || {};
 
   /* ---------- Konstanten ---------- */
-  const REF_IN = 20, SILO_CAP = 60;
+  const REF_IN = 20, SILO_CAP = 60, DEPOT_CAP = 80;
   const siloTotal = s => Object.values(s.store || {}).reduce((a, b) => a + b, 0);
 
   const SOL = 300;                 // Takte pro Sol (Marstag)
@@ -26,7 +26,9 @@
   const KINDS = {
     base: { name: 'Basis', icon: '🏠', cost: null, programmable: true, info: 'Zentrallager und Ladestation. Drohnen liefern hier ab und holen mit „nimm aus Lager“ Material. Per Programm gibt die Basis Material auf ein Band aus.' },
     silo: { name: 'Lagersilo', icon: '🛢️', cost: { stahl: 6 }, programmable: true, info: 'Zwischenlager für 60 Einheiten, z. B. neben einer Fabrik. Bänder liefern hinein, „gib aufs Band“ gibt aus, Drohnen laden ab oder holen.' },
-    drone: { name: 'Drohne', icon: '🚁', cost: { stahl: 4, zelle: 1 }, programmable: true, info: 'Fliegt, baut ab und transportiert bis zu 5 Einheiten. Braucht Akku.' },
+    drone: { name: 'Drohne', icon: '🚁', cost: { stahl: 4, zelle: 1 }, programmable: true, mobile: true, info: 'Fliegt, baut ab und transportiert bis zu 5 Einheiten. Braucht Akku.' },
+    mech: { name: 'Mech', icon: '🤖', cost: { stahl: 8, zelle: 2 }, programmable: true, mobile: true, info: 'Läuft am Boden und trägt bis zu 20 Teile in Kisten. Kann auch abbauen und reparieren. Langsamer als die Drohne, braucht aber wenig Akku.' },
+    depot: { name: 'Kistenlager', icon: '📦', cost: { stahl: 4 }, programmable: false, info: 'Stellplatz für bis zu 80 Teile in Kisten. Mechs und Drohnen laden hier ab („lade ab“) und holen mit „nimm aus Lager“.' },
     drill: { name: 'Bohrer', icon: '⛏️', cost: { stahl: 5 }, programmable: true, onDeposit: true, info: 'Steht auf einem Vorkommen und bohrt Rohstoffe in seinen Puffer (max. 10).' },
     solar: { name: 'Solarfeld', icon: '☀️', cost: { stahl: 3, zelle: 2 }, programmable: true, info: 'Erzeugt tagsüber Strom. Im Sturm einklappen, sonst wird es beschädigt.' },
     battery: { name: 'Akku', icon: '🔋', cost: { stahl: 4, zelle: 1 }, programmable: false, info: 'Speichert 200 Energie für die Nacht.' },
@@ -46,10 +48,11 @@
     hardcore: { name: 'Hardcore', stock: { stahl: 16, zelle: 4, wasser: 2, o2: 4, nahrung: 3 }, stormEvery: [1.5, 3], stormLen: [60, 110], damage: 1.2, rewind: false, events: 1.6, crew: 1.4, supply: { stahl: 4, zelle: 1, nahrung: 1 } }
   };
   const TARGETS = {
-    base: 'Basis', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', silo: 'Lagersilo', habitat: 'Habitat', damaged: 'beschädigtes Gebäude', unexplored: 'unerforschtes Gebiet',
+    base: 'Basis', depot: 'Kistenlager', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', silo: 'Lagersilo', habitat: 'Habitat', damaged: 'beschädigtes Gebäude', unexplored: 'unerforschtes Gebiet',
     eis: 'nächstes Eis-Vorkommen', erz: 'nächstes Erz-Vorkommen', silizium: 'nächstes Silizium-Vorkommen'
   };
   // Hex-Raster (axiale Koordinaten q = x, r = y, Spitze oben). Nachbarn im Uhrzeigersinn, beginnend im Osten.
+  const MOB = k => !!(KINDS[k] && KINDS[k].mobile);   // Drohne, Mech
   const DIRS = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }, { x: 1, y: -1 }];   // O, SO, SW, W, NW, NO
   const SQ = Math.sqrt(3) / 2;
   const HEX = {
@@ -98,7 +101,7 @@
       unlock: [], goals: ['autark'], storms: true, events: true }
   ];
   const ALWAYS = ['base'];
-  Object.assign(C, { REF_IN, SILO_CAP, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
+  Object.assign(C, { REF_IN, SILO_CAP, DEPOT_CAP, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
 
   function mulberry32(a) {
     return function () {
@@ -215,7 +218,7 @@
     /* --- Freischaltungen, Forschung, Kapitel --- */
     has(tech) { return this.research.done.includes(tech); }
     unlocked(kind) {
-      if (kind === 'silo') return this.mode !== 'campaign' || this.chapter >= 1;
+      if (kind === 'silo' || kind === 'mech' || kind === 'depot') return this.mode !== 'campaign' || this.chapter >= 1;
       if (kind === 'radio' && !this.has('radio')) return false;
       if (kind === 'rtg' && !this.has('rtg')) return false;
       if (this.mode !== 'campaign' || kind === 'radio' || kind === 'rtg') return true;
@@ -253,18 +256,19 @@
       this.note('🔬 Erforscht: ' + t.name, 'good'); this.emit('tech', { id });
       return null;
     }
-    cargoCap() { return this.has('cargo') ? 8 : 5; }
+    speed(e) { return e.kind === 'mech' ? 0.25 : 0.5; }
+    cargoCap(e) { const mech = e && e.kind === 'mech'; return this.has('cargo') ? (mech ? 30 : 8) : (mech ? 20 : 5); }
     radioOk() { return this.entities.some(e => e.kind === 'radio' && !e.building && e.hp > 0); }
     rollEvent(k) { const [a, b] = EVENTS[k].every; return Math.round((a + this.rng() * (b - a)) * SOL / this.diff.events); }
     rollStormGap() { const [a, b] = this.diff.stormEvery; return Math.round((a + this.rng() * (b - a)) * SOL); }
 
     /* --- Karte --- */
     tileAt(x, y) { const p = HEX.round(x, y); if (p.x < 0 || p.y < 0 || p.x >= this.size || p.y >= this.size) return null; return this.map.tiles[p.y * this.size + p.x]; }
-    entityAt(x, y) { const p = HEX.round(x, y); return this.entities.find(e => e.kind !== 'drone' && e.x === p.x && e.y === p.y); }
+    entityAt(x, y) { const p = HEX.round(x, y); return this.entities.find(e => !MOB(e.kind) && e.x === p.x && e.y === p.y); }
     canBuild(kind, x, y) {
       const t = this.tileAt(x, y), k = KINDS[kind];
       if (!this.unlocked(kind)) return KINDS[kind].name + ' ist noch nicht freigeschaltet';
-      if (kind === 'drone') return null;
+      if (MOB(kind)) return null;
       if (!t) return 'außerhalb der Karte';
       if (this.explored && !this.isExplored(x, y)) return 'Dieses Gebiet ist noch nicht erkundet';
       if (t.type === 'rock') return 'Felsen – hier kann nicht gebaut werden';
@@ -281,7 +285,7 @@
       const cost = KINDS[kind].cost || {};
       for (const r in cost) this.stock[r] -= cost[r];
       let e;
-      if (kind === 'drone') { const b = this.base(), d = DIRS[Math.floor(this.rng() * 6)]; e = this.add('drone', b.x + d.x * 0.6, b.y + d.y * 0.6); }
+      if (MOB(kind)) { const b = this.base(), d = DIRS[Math.floor(this.rng() * 6)]; e = this.add(kind, b.x + d.x * 0.6, b.y + d.y * 0.6); }
       else { const p = HEX.round(x, y); e = this.add(kind, p.x, p.y, KINDS[kind].directional ? { dir: (dir || 0) % 6 } : null); e.building = kind === 'belt' ? 3 : 30; }
       if (!e.own && this.shared[kind] && this.shared[kind].state && this.compile) { try { this.setProgram(e.id, this.compile(this.shared[kind].state), this.shared[kind].state); } catch (err) { /* */ } }
       this.note('🛠 ' + e.label + ' gebaut.' + (this.shared[kind] && !e.own ? ' Es übernimmt das gemeinsame Programm.' : ''));
@@ -305,11 +309,11 @@
         hp: 100, program: [], state: null, gen: null, ctx: null, busy: 0, action: null, blockId: null,
         waiting: false, error: null, running: false, building: 0, anim: null
       }, extra || {});
-      if (kind === 'drone') Object.assign(e, { battery: 100, cargo: null, target: null, heading: 0 });
+      if (MOB(kind)) Object.assign(e, { battery: 100, cargo: null, target: null, heading: 0 });
       if (kind === 'drill') Object.assign(e, { buffer: 0, res: (this.tileAt(x, y) || {}).dep, drilling: false });
       if (kind === 'solar') Object.assign(e, { open: true });
       if (kind === 'refinery') Object.assign(e, { input: { eis: 0, erz: 0, silizium: 0 }, output: null, outN: 0, recipe: null });
-      if (kind === 'silo') Object.assign(e, { store: {} });
+      if (kind === 'silo' || kind === 'depot') Object.assign(e, { store: {} });
       if (kind === 'habitat') Object.assign(e, { temp: 18, heat: 0 });
       if (kind === 'belt' || kind === 'sorter') Object.assign(e, { dir: e.dir || 0, item: null });
       if (kind === 'greenhouse') Object.assign(e, { lamp: false, growth: 0 });
@@ -412,7 +416,7 @@
 
     runEntity(e) {
       if (!e.gen || e.building) return;
-      if (e.hp <= 0 && e.kind !== 'drone') { e.status = 'defekt – Reparatur nötig'; return; }
+      if (e.hp <= 0 && !MOB(e.kind)) { e.status = 'defekt – Reparatur nötig'; return; }
       if (e.busy > 0) {
         if (!this.continueAction(e)) return;
         e.busy--;
@@ -439,6 +443,7 @@
       if (t === 'drill') return nearest(list.filter(x => x.kind === 'drill'));
       if (t === 'drill_full') return list.filter(x => x.kind === 'drill').sort((a, b) => b.buffer - a.buffer || dist(e, a) - dist(e, b))[0] || null;
       if (t === 'silo') return nearest(list.filter(x => x.kind === 'silo'));
+      if (t === 'depot') return nearest(list.filter(x => x.kind === 'depot'));
       if (t === 'refinery') return nearest(list.filter(x => x.kind === 'refinery'));
       if (t === 'habitat') return nearest(list.filter(x => x.kind === 'habitat'));
       if (t === 'unexplored') {
@@ -451,7 +456,7 @@
         }
         return best;
       }
-      if (t === 'damaged') return list.filter(x => x.kind !== 'drone' && x.kind !== 'belt' && x.hp < 100).sort((a, b) => a.hp - b.hp || dist(e, a) - dist(e, b))[0] || null;
+      if (t === 'damaged') return list.filter(x => !MOB(x.kind) && x.kind !== 'belt' && x.hp < 100).sort((a, b) => a.hp - b.hp || dist(e, a) - dist(e, b))[0] || null;
       if (RAW.includes(t)) {
         let best = null, bd = 1e9;
         for (let y = 0; y < this.size; y++) for (let x = 0; x < this.size; x++) {
@@ -475,65 +480,67 @@
       if (this.tick % 2) return;
       for (const e of this.entities) {
         if (e.building) continue;
-        const r = e.kind === 'base' ? 10 : e.kind === 'drone' ? 3.5 : e.kind === 'radio' ? 8 : 2.5;
+        const r = e.kind === 'base' ? 10 : e.kind === 'drone' ? 3.5 : e.kind === 'mech' ? 3 : e.kind === 'radio' ? 8 : 2.5;
         this.reveal(e.x, e.y, r);
       }
     }
     // Gebäude, an dem die Drohne gerade steht
-    hereBuilding(e) { return this.entities.find(x => x.kind !== 'drone' && !x.building && wd(x.x, x.y, e.x, e.y) < 0.6) || null; }
+    hereBuilding(e) { return this.entities.find(x => !MOB(x.kind) && !x.building && wd(x.x, x.y, e.x, e.y) < 0.6) || null; }
 
     beginAction(e, n) {
       e.action = n; e.blockId = n.id;
       const err = msg => this.fault(e, msg, n.id);
-      const drone = e.kind === 'drone';
+      const drone = MOB(e.kind);   // Drohne oder Mech
       switch (n.type) {
         case 'tick': e.busy = 1; return;
         case 'wait': e.busy = Math.max(1, Math.round(n.ticks || 1)); return;
         case 'stop': this.stopProgram(e); return;
-        case 'c_fly': {
-          if (!drone) return err('Nur Drohnen können fliegen.');
+        case 'c_fly': case 'c_walk': {
+          if (n.type === 'c_fly' && e.kind !== 'drone') return err(e.kind === 'mech' ? 'Ein Mech kann nicht fliegen – nimm „gehe zu“.' : 'Nur Drohnen können fliegen.');
+          if (n.type === 'c_walk' && e.kind !== 'mech') return err(e.kind === 'drone' ? 'Eine Drohne läuft nicht – nimm „fliege zu“.' : 'Nur ein Mech kann laufen.');
           const t = this.findTarget(e, n.target);
           if (!t) { e.retry = true; e.busy = 5; e.status = 'wartet: kein Ziel „' + TARGETS[n.target] + '“'; return; }
           e.status = null;
           e.target = { x: t.x, y: t.y };
           const d = wd(t.x, t.y, e.x, e.y);
-          e.busy = Math.max(1, Math.ceil(d / 0.5));
+          e.busy = Math.max(1, Math.ceil(d / this.speed(e)));
           if (d > 0.01) e.heading = Math.atan2(HEX.wz(t.x, t.y) - HEX.wz(e.x, e.y), HEX.wx(t.x, t.y) - HEX.wx(e.x, e.y));
           return;
         }
         case 'c_mine': {
-          if (!drone) return err('Nur Drohnen können abbauen.');
+          if (!drone) return err('Nur Drohnen und Mechs können abbauen.');
           const tile = this.tileAt(e.x, e.y);
           const pr = HEX.round(e.x, e.y);
           if (!tile || !tile.dep || wd(pr.x, pr.y, e.x, e.y) > 0.3) return err('Hier ist kein Vorkommen – fliege zuerst zu einem.');
           if (tile.amount <= 0) return err('Dieses Vorkommen ist erschöpft.');
-          if (e.cargo && (e.cargo.res !== tile.dep)) return err('Die Drohne hat schon ' + RES[e.cargo.res].name + ' geladen.');
-          if (e.cargo && e.cargo.n >= this.cargoCap()) return err('Der Laderaum ist voll (' + this.cargoCap() + ').');
+          if (e.cargo && (e.cargo.res !== tile.dep)) return err((e.kind === 'mech' ? 'Der Mech' : 'Die Drohne') + ' hat schon ' + RES[e.cargo.res].name + ' geladen.');
+          if (e.cargo && e.cargo.n >= this.cargoCap(e)) return err('Der Laderaum ist voll (' + this.cargoCap(e) + ').');
           if (e.battery < 2) return err('Der Akku ist zu leer zum Abbauen.');
-          e.battery -= 2;
-          e.busy = 12;
+          e.battery -= e.kind === 'mech' ? 1 : 2;
+          e.busy = e.kind === 'mech' ? 9 : 12;
           return;
         }
         case 'c_pickup': {
-          if (!drone) return err('Nur Drohnen können etwas aufnehmen.');
+          if (!drone) return err('Nur Drohnen und Mechs können etwas aufnehmen.');
           const b = this.hereBuilding(e);
           if (!b) return err('Hier steht kein Gebäude zum Aufnehmen.');
           let res = null, avail = 0;
           if (b.kind === 'drill') { res = b.res; avail = b.buffer; }
+          else if (b.kind === 'depot' || b.kind === 'silo') return err('Aus ' + b.label + ' holst du mit „nimm aus Lager …“ – dort wählst du, was.');
           else if (b.kind === 'refinery') { res = b.output; avail = b.outN; }
           else if (b.kind === 'base') return err('Aus der Basis kann nichts aufgenommen werden – sie ist das Lager.');
           else return err(b.label + ' hat nichts zum Aufnehmen.');
           if (!avail) { e.busy = 1; return; }    // nichts da: kurz warten, nichts passiert
-          if (e.cargo && e.cargo.res !== res) return err('Die Drohne hat schon ' + RES[e.cargo.res].name + ' geladen.');
-          const n2 = Math.min(avail, this.cargoCap() - (e.cargo ? e.cargo.n : 0));
-          if (n2 <= 0) return err('Der Laderaum ist voll (' + this.cargoCap() + ').');
+          if (e.cargo && e.cargo.res !== res) return err((e.kind === 'mech' ? 'Der Mech' : 'Die Drohne') + ' hat schon ' + RES[e.cargo.res].name + ' geladen.');
+          const n2 = Math.min(avail, this.cargoCap(e) - (e.cargo ? e.cargo.n : 0));
+          if (n2 <= 0) return err('Der Laderaum ist voll (' + this.cargoCap(e) + ').');
           if (b.kind === 'drill') b.buffer -= n2; else { b.outN -= n2; if (!b.outN) b.output = null; }
           e.cargo = { res, n: (e.cargo ? e.cargo.n : 0) + n2 };
           e.busy = 4;
           return;
         }
         case 'c_unload': {
-          if (!drone) return err('Nur Drohnen können abladen.');
+          if (!drone) return err('Nur Drohnen und Mechs können abladen.');
           if (!e.cargo) { e.busy = 1; return; }
           const b = this.hereBuilding(e);
           if (!b) return err('Hier steht kein Gebäude zum Abladen.');
@@ -545,22 +552,23 @@
             if (!RAW.includes(e.cargo.res)) return err('Die Raffinerie nimmt nur Rohstoffe an (Eis, Erz, Silizium).');
             if (b.input[e.cargo.res] + e.cargo.n > REF_IN) return err('Der Eingang der Raffinerie ist voll (' + REF_IN + ' ' + RES[e.cargo.res].name + ').');
             b.input[e.cargo.res] += e.cargo.n;
-          } else if (b.kind === 'silo') {
-            if (siloTotal(b) + e.cargo.n > SILO_CAP) return err(b.label + ' ist voll (' + SILO_CAP + ').');
+          } else if (b.kind === 'silo' || b.kind === 'depot') {
+            const cap = b.kind === 'depot' ? DEPOT_CAP : SILO_CAP;
+            if (siloTotal(b) + e.cargo.n > cap) return err(b.label + ' ist voll (' + cap + ').');
             b.store[e.cargo.res] = (b.store[e.cargo.res] || 0) + e.cargo.n;
-          } else return err(b.label + ' nimmt nichts an. Abladen geht an der Basis, einem Lagersilo oder der Raffinerie.');
+          } else return err(b.label + ' nimmt nichts an. Abladen geht an der Basis, einem Lagersilo, einem Kistenlager oder der Raffinerie.');
           e.cargo = null;
           e.busy = 4;
           return;
         }
         case 'c_take': {
-          if (!drone) return err('Nur Drohnen können etwas aus dem Lager holen.');
+          if (!drone) return err('Nur Drohnen und Mechs können etwas aus dem Lager holen.');
           const b = this.hereBuilding(e);
-          if (!b || (b.kind !== 'base' && b.kind !== 'silo')) return err('Aus dem Lager holen geht nur an der Basis oder an einem Lagersilo.');
+          if (!b || !['base', 'silo', 'depot'].includes(b.kind)) return err('Aus dem Lager holen geht nur an der Basis, einem Lagersilo oder einem Kistenlager.');
           const res = n.res;
-          if (e.cargo && e.cargo.res !== res) return err('Die Drohne hat schon ' + RES[e.cargo.res].name + ' geladen.');
+          if (e.cargo && e.cargo.res !== res) return err((e.kind === 'mech' ? 'Der Mech' : 'Die Drohne') + ' hat schon ' + RES[e.cargo.res].name + ' geladen.');
           const have = b.kind === 'base' ? Math.floor(this.stock[res]) : (b.store[res] || 0);
-          const n2 = Math.min(have, this.cargoCap() - (e.cargo ? e.cargo.n : 0));
+          const n2 = Math.min(have, this.cargoCap(e) - (e.cargo ? e.cargo.n : 0));
           if (n2 <= 0) { e.busy = 2; e.status = have ? 'Laderaum voll' : 'wartet: kein ' + RES[res].name + ' im Lager'; return; }
           e.status = null;
           if (b.kind === 'base') this.stock[res] -= n2; else b.store[res] -= n2;
@@ -583,7 +591,7 @@
           return;
         }
         case 'c_charge': {
-          if (!drone) return err('Nur Drohnen haben einen Akku zum Laden.');
+          if (!drone) return err('Nur Drohnen und Mechs haben einen Akku.');
           const b = this.hereBuilding(e);
           if (!b || b.kind !== 'base') return err('Laden geht nur an der Basis.');
           e.waiting = true;   // lädt, bis voll
@@ -676,7 +684,7 @@
           return;
         }
         case 'c_repair': {
-          if (!drone) return err('Nur Drohnen können reparieren.');
+          if (!drone) return err('Nur Drohnen und Mechs können reparieren.');
           const b = this.hereBuilding(e);
           if (!b) return err('Hier steht kein Gebäude zum Reparieren.');
           if (b.hp >= 100) { e.busy = 1; return; }
@@ -707,18 +715,19 @@
     continueAction(e) {
       const n = e.action;
       if (!n) return true;
-      if (n.type === 'c_fly') {
+      if (n.type === 'c_fly' || n.type === 'c_walk') {
         if (e.retry || !e.target) return true;
-        const cost = (this.storm ? 0.16 : 0.08);
+        const cost = e.kind === 'mech' ? (this.storm ? 0.06 : 0.03) : (this.storm ? 0.16 : 0.08);
         if (e.battery <= 0) {
           e.battery = 0;
-          this.fault(e, 'Akku leer – die Drohne ist notgelandet. (Im Menü „Bergen“ holt sie zurück.)');
+          this.fault(e, e.kind === 'mech' ? 'Akku leer – der Mech bleibt stehen. („Bergen“ holt ihn zurück.)' : 'Akku leer – die Drohne ist notgelandet. (Im Menü „Bergen“ holt sie zurück.)');
           e.crashed = true;
           return false;
         }
         e.battery = Math.max(0, e.battery - cost);
         const t = e.target, d = wd(t.x, t.y, e.x, e.y);
-        if (d <= 0.5) { e.x = t.x; e.y = t.y; } else { e.x += (t.x - e.x) / d * 0.5; e.y += (t.y - e.y) / d * 0.5; }   // linear in axialen Koordinaten = gerade Linie
+        const sp = this.speed(e);
+        if (d <= sp) { e.x = t.x; e.y = t.y; } else { e.x += (t.x - e.x) / d * sp; e.y += (t.y - e.y) / d * sp; }   // linear in axialen Koordinaten = gerade Linie
         return true;
       }
       if (n.type === 'c_split' && e.need) {
@@ -739,7 +748,7 @@
     finishAction(e) {
       const n = e.action;
       if (!n) return;
-      if (n.type === 'c_fly' && e.target) { e.x = e.target.x; e.y = e.target.y; e.target = null; }
+      if ((n.type === 'c_fly' || n.type === 'c_walk') && e.target) { e.x = e.target.x; e.y = e.target.y; e.target = null; }
       if (n.type === 'c_mine') {
         const tile = this.tileAt(e.x, e.y);
         if (tile && tile.amount > 0) { tile.amount--; e.cargo = { res: tile.dep, n: (e.cargo ? e.cargo.n : 0) + 1 }; }
@@ -781,9 +790,9 @@
     /* --- Sensoren --- */
     sensor(e, s, arg) {
       switch (s) {
-        case 'c_battery': return e.kind === 'drone' ? Math.round(e.battery) : 0;
+        case 'c_battery': return MOB(e.kind) ? Math.round(e.battery) : 0;
         case 'c_cargo': return e.cargo ? e.cargo.n : 0;
-        case 'c_cargo_full': return !!e.cargo && e.cargo.n >= this.cargoCap();
+        case 'c_cargo_full': return !!e.cargo && e.cargo.n >= this.cargoCap(e);
         case 'c_got_signal': { const sg = this.signals[String(arg)]; return !!sg && this.tick - sg.last <= 10; }
         case 'c_points': return Math.floor(this.research.points);
         case 'c_at': { const b = this.hereBuilding(e); if (arg === 'deposit') { const t = this.tileAt(e.x, e.y); return !!t && !!t.dep && t.amount > 0; } return !!b && b.kind === arg; }
@@ -797,8 +806,12 @@
         case 'c_deposit': { const t = this.tileAt(e.x, e.y); return t ? t.amount : 0; }
         case 'c_input': return e.kind === 'refinery' ? e.input[arg] || 0 : 0;
         case 'c_can_make': { if (e.kind !== 'refinery') return false; const r = RECIPES[arg]; return Object.keys(r.input).every(k => e.input[k] >= r.input[k]) && e.outN < 10 && (!e.output || e.output === arg); }
-        case 'c_out_full': return e.kind === 'refinery' ? e.outN >= 10 : e.kind === 'drill' ? e.buffer >= 10 : e.kind === 'silo' ? siloTotal(e) >= SILO_CAP : false;
-        case 'c_silo': return e.kind === 'silo' ? (e.store[arg] || 0) : Math.floor(this.stock[arg] || 0);
+        case 'c_out_full': return e.kind === 'refinery' ? e.outN >= 10 : e.kind === 'drill' ? e.buffer >= 10 : e.kind === 'silo' ? siloTotal(e) >= SILO_CAP : e.kind === 'depot' ? siloTotal(e) >= DEPOT_CAP : false;
+        case 'c_silo': {
+          let h = e;
+          if (MOB(e.kind)) { h = this.hereBuilding(e); if (!h) return 0; }   // Mech/Drohne: Lager, an dem er steht
+          return (h.kind === 'silo' || h.kind === 'depot') ? (h.store[arg] || 0) : h.kind === 'base' ? Math.floor(this.stock[arg] || 0) : 0;
+        }
         case 'c_hp': return Math.round(e.hp);
         case 'c_temp_in': return e.kind === 'habitat' ? Math.round(e.temp * 10) / 10 : 0;
         case 'c_temp_out': return Math.round(this.outsideTemp());
@@ -810,7 +823,7 @@
         case 'c_flare': return this.eventSoon('flare');
         case 'c_cold': return !!this.ev.cold.active;
         case 'c_crew': return this.crew.length;
-        case 'c_damaged': return this.entities.some(x => x.kind !== 'drone' && x.kind !== 'belt' && !x.building && x.hp < 100);
+        case 'c_damaged': return this.entities.some(x => !MOB(x.kind) && x.kind !== 'belt' && !x.building && x.hp < 100);
         default: throw new SW.SWError('Diesen Sensor kennt ' + e.label + ' nicht.', e.id);
       }
     }
@@ -839,7 +852,7 @@
     eventSoon(k) { const v = this.ev[k]; return !!v.active || (v.next - this.tick <= EVENTS[k].warn && v.next - this.tick >= 0); }
 
     /* --- Förderbänder --- */
-    at(x, y) { return this.entities.find(e => e.kind !== 'drone' && e.x === x && e.y === y && !e.building); }
+    at(x, y) { return this.entities.find(e => !MOB(e.kind) && e.x === x && e.y === y && !e.building); }
     // Band neben einem Gebäude, das von ihm wegführt
     outBelt(b) {
       const nb = d => { const x = b.x + DIRS[d].x, y = b.y + DIRS[d].y; return this.entities.find(e => e.kind === 'belt' && e.x === x && e.y === y); };
@@ -947,13 +960,14 @@
       }
     }
     meteorHit() {
-      const bs = this.entities.filter(e => e.kind !== 'drone');
+      const bs = this.entities.filter(e => !MOB(e.kind));
       let x, y;
       if (bs.length && this.rng() < 0.55) { const b = bs[Math.floor(this.rng() * bs.length)]; x = b.x; y = b.y; }
       else { const b = this.base(), p = HEX.round(b.x + (this.rng() - 0.5) * 16, b.y + (this.rng() - 0.5) * 16); x = p.x; y = p.y; }
       this.emit('impact', { x, y });
       for (const e of this.entities) {
         if (wd(e.x, e.y, x, y) > 0.8) continue;
+        if (e.kind === 'mech') continue;   // steht fest am Boden
         if (e.kind === 'drone') {
           if (e.action && e.action.type === 'c_fly' && e.busy > 0) { this.fault(e, 'Von einem Meteoriten getroffen – notgelandet.'); e.crashed = true; }
           continue;
@@ -966,7 +980,7 @@
       }
     }
     doDefect() {
-      const list = this.entities.filter(e => !['drone', 'base', 'belt'].includes(e.kind) && !e.building && e.hp > 45);
+      const list = this.entities.filter(e => !['drone', 'mech', 'base', 'belt'].includes(e.kind) && !e.building && e.hp > 45);
       if (!list.length) return;
       const e = list[Math.floor(this.rng() * list.length)];
       e.hp = 45;

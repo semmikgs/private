@@ -94,7 +94,7 @@
   }
 
   /* ---------- Bauleiste ---------- */
-  const BUILD = ['drone', 'drill', 'belt', 'sorter', 'silo', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
+  const BUILD = ['drone', 'mech', 'drill', 'belt', 'sorter', 'silo', 'depot', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
   const ARROWS = ['→', '↘', '↙', '←', '↖', '↗'];   // 6 Richtungen im Sechseck-Raster
   function buildBar() {
     const bb = $('buildbar'); bb.innerHTML = '';
@@ -103,10 +103,11 @@
       b.className = 'bb'; b.dataset.kind = k; b.title = d.info;
       b.innerHTML = '<span class="ic">' + d.icon + '</span><span><span class="nm">' + d.name + '</span><span class="cs">' + fmtCost(d.cost) + '</span></span>';
       b.onclick = () => {
-        if (k === 'drone') {
-          if (!col.affordable('drone')) return toast('Nicht genug Material: ' + fmtCost(d.cost));
-          if (!global.confirm('Neue Drohne bauen? Kosten: ' + fmtCost(d.cost))) return;
-          const r = col.build('drone'); if (r.ok) select(r.entity.id); return;
+        if (C.MOB(k)) {
+          if (!col.unlocked(k)) return toast(d.name + ' ist noch nicht freigeschaltet');
+          if (!col.affordable(k)) return toast('Nicht genug Material: ' + fmtCost(d.cost));
+          if (!global.confirm('Neue' + (k === 'mech' ? 'n Mech' : ' Drohne') + ' bauen? Kosten: ' + fmtCost(d.cost))) return;
+          const r = col.build(k); if (r.ok) select(r.entity.id); else toast(r.msg); return;
         }
         buildKind = buildKind === k ? null : k; lineStart = null; updateBuildBar();
         if (buildKind) { closePanel(); toast(k === 'belt' ? 'Förderband: Startfeld antippen, dann Endfeld – die Strecke wird gelegt' : d.name + ': tippe auf ein freies Feld' + (d.onDeposit ? ' mit Vorkommen' : '')); } else view.setGhost(null);
@@ -275,11 +276,11 @@
       ap.querySelector('input').onchange = ev => localStorage.setItem('systemwerk-kolonie-autopause', ev.target.checked ? '1' : '0');
       box.appendChild(ap);
     }
-    if (e.kind === 'drone' && (e.crashed || e.battery < 5)) btn('🛟 Bergen', () => {
+    if (C.MOB(e.kind) && (e.crashed || e.battery < 5)) btn('🛟 Bergen', () => {
       const b = col.base(); Object.assign(e, { x: b.x + 1, y: b.y + 1, battery: 40, crashed: false, cargo: null, error: null, target: null });
       col.restart(e); toast('🛟 ' + e.label + ' ist zurück an der Basis (Akku 40 %)'); renderTools();
-    }, 'primary', 'Holt die Drohne kostenlos zur Basis zurück – die Ladung geht verloren.');
-    if (e.hp < 100 && e.kind !== 'drone') btn('🔧 Reparieren (2 Stahl)', () => {
+    }, 'primary', 'Holt sie kostenlos zur Basis zurück – die Ladung geht verloren.');
+    if (e.hp < 100 && !C.MOB(e.kind)) btn('🔧 Reparieren (2 Stahl)', () => {
       if (col.stock.stahl < 2) return toast('Nicht genug Stahl');
       col.stock.stahl -= 2; e.hp = 100; toast(e.label + ' repariert'); renderTools();
     });
@@ -290,7 +291,7 @@
 
   // Arbeitsfortschritt (Raffinerie, Bohrer, Labor …): Anteil und Restzeit
   function work(e) {
-    if (e.kind === 'drone' || !e.running || !(e.busy > 0) || !(e.workTotal >= 8) || e.status) return null;
+    if (C.MOB(e.kind) || !e.running || !(e.busy > 0) || !(e.workTotal >= 8) || e.status) return null;
     const k = 1 - e.busy / e.workTotal;
     return { k, pct: Math.round(k * 100), rest: Math.ceil(e.busy / TPS) };
   }
@@ -325,11 +326,12 @@
     $('pState').textContent = st;
     const w = work(e);
     if (w) h += '<div class="kv wide"><span>Arbeit</span>' + bar(w.pct, 100, '#22d3ee') + ' ' + w.pct + ' % · noch ' + w.rest + ' s</div>';
-    if (e.kind === 'drone') h += kv('Akku', Math.round(e.battery) + ' %') + kv('Ladung', e.cargo ? e.cargo.n + ' ' + C.RES[e.cargo.res].name : 'leer');
+    if (C.MOB(e.kind)) h += kv('Akku', Math.round(e.battery) + ' %') + kv('Ladung', (e.cargo ? e.cargo.n + ' ' + C.RES[e.cargo.res].name : 'leer') + ' / ' + col.cargoCap(e) + (e.kind === 'mech' && e.cargo ? ' (' + Math.ceil(e.cargo.n / 5) + ' 📦)' : ''));
     if (e.kind === 'drill') h += kv('Rohstoff', e.res ? C.RES[e.res].name : '–') + kv('Puffer', e.buffer + ' / 10') + kv('Vorkommen', (col.tileAt(e.x, e.y) || {}).amount);
     if (e.kind === 'solar') h += kv('Zustand', Math.round(e.hp) + ' %') + kv('Stellung', e.open ? 'ausgeklappt' : 'eingeklappt') + kv('Tageslicht', Math.round(col.daylight() * 100) + ' %');
     if (e.kind === 'refinery') h += refineryInfo(e);
     if (e.kind === 'silo') h += storeInfo(e.store, C.SILO_CAP, 'Lagersilo');
+    if (e.kind === 'depot') h += storeInfo(e.store, C.DEPOT_CAP, 'Kisten');
     if (e.kind === 'base') h += storeInfo(col.stock, null, 'Zentrallager');
     if (e.kind === 'habitat') h += kv('Innen', e.temp.toFixed(1) + ' °C') + kv('Außen', Math.round(col.outsideTemp()) + ' °C') + kv('Heizung', e.heat + ' %') + kv('Zustand', Math.round(e.hp) + ' %');
     if (e.kind === 'battery' || e.kind === 'base') h += kv('Stromspeicher', Math.round(col.grid.stored) + ' / ' + col.grid.cap);
@@ -432,7 +434,7 @@
       if (e.error) { txt = '!'; cls += ' err'; }
       else if (e.building) txt = '🏗';
       else if (e.noPower) txt = '⚡';
-      else if (e.kind === 'drone' && e.battery < 20) txt = '🪫';
+      else if (C.MOB(e.kind) && e.battery < 20) txt = '🪫';
       else if (e.kind === 'solar' && e.hp <= 0) txt = '💥';
       else if (e.kind === 'habitat') { txt = e.temp.toFixed(0) + ' °C'; cls += ' lbl'; }
       else if (e.status) txt = '⏳';
@@ -440,7 +442,7 @@
       if (w && !e.error && !e.building && !e.noPower) { txt = (e.kind === 'refinery' && e.recipe ? '⚙ ' + C.RES[e.recipe].name + ' ' : '') + w.rest + ' s'; cls = 'mk lbl prog'; }
       else if (!txt && e.kind === 'refinery' && e.recipe) txt = '⚙ ' + C.RES[e.recipe].name;
       if (!txt) continue;
-      const p = view.screenPos(e.x, e.y, e.kind === 'drone' ? 1.5 : 1.4);
+      const p = view.screenPos(e.x, e.y, e.kind === 'drone' ? 1.5 : e.kind === 'mech' ? 1.3 : 1.4);
       if (!p.vis) continue;
       seen.add(e.id);
       let m = markers.get(e.id);

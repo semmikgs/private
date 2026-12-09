@@ -217,5 +217,19 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   col.setProgram(d.id, [fly('base'), c('c_take', { res: 'eis' }), fly('silo'), c('c_unload')]);
   run(col, 60);
   check('Drohne holt Eis aus dem Lager und lagert im Silo (' + (silo.store.eis || 0) + ')', silo.store.eis === 5 && col.stock.eis === 7 && !d.error, d.error); }
+
+// 16) Mech: läuft, trägt Kisten zwischen Basis und Kistenlager, kann nicht fliegen
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl += 40; col.stock.zelle += 10; col.stock.erz = 30;
+  const b = col.base();
+  const r = col.build('mech'); check('Mech baubar', r.ok, r.msg); const m = r.entity;
+  for (const d of [[3, 1], [3, 2]]) { const t = col.tileAt(b.x + d[0], b.y + d[1]); t.dep = null; t.type = 'sand'; }
+  const dep = col.build('depot', b.x + 3, b.y + 1).entity; run(col, 35);
+  col.setProgram(m.id, loop([c('c_walk', { target: 'base' }), c('c_take', { res: 'erz' }), c('c_walk', { target: 'depot' }), c('c_unload')]));
+  run(col, 120);
+  check('Mech bringt Erz ins Kistenlager (' + (dep.store.erz || 0) + ')', (dep.store.erz || 0) >= 20 && !m.error, m.error);
+  check('Mech trägt 20 pro Gang', col.cargoCap(m) === 20);
+  check('Mech langsamer als Drohne', col.speed(m) < col.speed(col.entities.find(e => e.kind === 'drone')));
+  col.setProgram(m.id, [fly('base')]); run(col, 2);
+  check('Mech kann nicht fliegen (Hinweis)', m.error && /gehe zu/.test(m.error.msg), m.error); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);
