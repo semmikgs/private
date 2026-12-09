@@ -102,14 +102,17 @@
       ['Variablen & Zahlen', VARS],
       ['Eigene Blöcke', FUNCS]
     ];
+    // Rubriken: Antippen klappt die Bausteine der Rubrik auf, erneutes Antippen wieder zu
+    const COLS = ['#f97316', '#0ea5e9', '#a855f7', '#14b8a6', '#22c55e', '#eab308', '#ec4899'];
     const contents = [];
-    for (const [label, list] of groups) {
-      if (!list.length) continue;
-      contents.push({ kind: 'label', text: label, 'web-class': 'sw-flyout-label' });
-      if (label === 'Variablen & Zahlen') contents.push({ kind: 'button', text: '＋ neue Variable', callbackKey: 'SW_NEW_VAR' });
-      for (const t of list) contents.push(tb(t));
-    }
-    return { kind: 'flyoutToolbox', contents };
+    groups.forEach(([label, list], i) => {
+      if (!list.length) return;
+      const items = [];
+      if (label === 'Variablen & Zahlen') items.push({ kind: 'button', text: '＋ neue Variable', callbackKey: 'SW_NEW_VAR' });
+      for (const t of list) items.push(tb(t));
+      contents.push({ kind: 'category', name: label, colour: COLS[i], contents: items });
+    });
+    return { kind: 'categoryToolbox', contents };
   };
 
   // Block → Ausdruck / Befehl (Erweiterung der Systemwerk-Übersetzung)

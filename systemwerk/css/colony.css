@@ -143,3 +143,9 @@ body.bb-hidden #buildbar { display: none; }
 .rz small { color: var(--muted); }
 .mk.prog { position: absolute; padding-bottom: 4px; }
 .mk.prog::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 1px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #22d3ee var(--k, 0%), rgba(255,255,255,0.2) var(--k, 0%)); }
+/* Rubriken der Bausteine */
+#panel .blocklyToolbox { background: #0b1220; padding: 6px 4px; }
+#panel .blocklyToolboxCategory { margin: 3px 2px; border-radius: 8px; }
+#panel .blocklyToolboxCategory > div { padding: 6px 8px !important; border-radius: 8px; }
+#panel .blocklyToolboxCategoryLabel, #panel .blocklyTreeLabel { font: 600 14px 'Exo 2', sans-serif; color: #e2e8f0; }
+#panel .blocklyToolboxSelected .blocklyToolboxCategoryLabel, #panel .blocklyTreeSelected .blocklyTreeLabel { color: #fff; }
