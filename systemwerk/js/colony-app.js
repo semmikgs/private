@@ -15,6 +15,7 @@
   const compile = state => SW.programFromState(state);
 
   /* ---------- Start ---------- */
+  function keepOpen() { const f = ws && ws.getToolbox() && ws.getToolbox().getFlyout(); if (f) f.autoClose = false; }
   function init() {
     C.initBlocks();
     ws = B.inject('cblockly', {
@@ -22,6 +23,8 @@
       zoom: { controls: true, wheel: true, startScale: 0.8, maxScale: 1.6, minScale: 0.4 }, move: { scrollbars: true, drag: true, wheel: false }
     });
     SW.registerWorkspaceButtons(ws);
+    // Rubrik bleibt offen, bis man sie erneut antippt oder eine andere öffnet
+    keepOpen();
     ws.addChangeListener(ev => {
       if (loadingWs || ev.isUiEvent || !wsFor) return;
       const e = col && col.get(wsFor); if (!e) return;
@@ -194,7 +197,7 @@
     $('panel').classList.toggle('noprog', !k.programmable);
     if (k.programmable) {
       loadingWs = true;
-      ws.updateToolbox(C.toolboxFor(e.kind, col));
+      ws.updateToolbox(C.toolboxFor(e.kind, col)); keepOpen();
       ws.clear();
       B.serialization.workspaces.load(e.state || SW.emptyState(e.label), ws);
       wsBase = B.serialization.workspaces.save(ws);
@@ -592,7 +595,7 @@
           if (ev.type === 'lost' && !col.diff.rewind) { lost(); break; }
           if (ev.type === 'crisis') { crisis(ev); break; }
           if (ev.type === 'chapter') { renderGoals(); updateBuildBar(); showChapter(); }
-          if (ev.type === 'tech') { renderResearch(); if (selected != null) { const e = col.get(selected); if (e && C.KINDS[e.kind].programmable) ws.updateToolbox(C.toolboxFor(e.kind, col)); } }
+          if (ev.type === 'tech') { renderResearch(); if (selected != null) { const e = col.get(selected); if (e && C.KINDS[e.kind].programmable) ws.updateToolbox(C.toolboxFor(e.kind, col)); keepOpen(); } }
         }
       }
       if (acc > 40) acc = 0;

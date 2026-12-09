@@ -190,6 +190,7 @@
   /* ---------- Ansicht ---------- */
   class View {
     constructor(canvas, col) {
+      materials();   // vor Gelände/Vorkommen – sonst fehlen nach dem Laden die Materialien (weiße Kristalle)
       this.canvas = canvas;
       this.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
       const touch = global.matchMedia && global.matchMedia('(pointer: coarse)').matches;
