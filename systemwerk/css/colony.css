@@ -141,3 +141,5 @@ body.bb-hidden #buildbar { display: none; }
 .rz b { color: #fdba74; } .rz.aktiv { border-color: #34d399; box-shadow: 0 0 10px rgba(52,211,153,0.3); }
 .rz em { font-style: normal; } .rz em.ok { color: #6ee7b7; } .rz em.no { color: #fca5a5; }
 .rz small { color: var(--muted); }
+.mk.prog { position: absolute; padding-bottom: 4px; }
+.mk.prog::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 1px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #22d3ee var(--k, 0%), rgba(255,255,255,0.2) var(--k, 0%)); }

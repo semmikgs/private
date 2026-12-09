@@ -38,11 +38,11 @@
       Cloud.meineKolonie().then(r => {
         if (!r || !r.spielstand) return;
         const local = JSON.parse(localStorage.getItem(SAVE_KEY('auto')) || 'null');
-        if (!local || (r.spielstand.savedAt || 0) > (local.savedAt || 0) + 5000) { loadGame(r.spielstand); toast('☁ Spielstand von einem anderen Gerät geladen'); }
+        if ((r.spielstand.v || 1) >= 2 && (!local || (r.spielstand.savedAt || 0) > (local.savedAt || 0) + 5000)) { loadGame(r.spielstand); toast('☁ Spielstand von einem anderen Gerät geladen'); }
       }).catch(() => {});
     }
     const auto = localStorage.getItem(SAVE_KEY('auto'));
-    if (auto) { try { loadGame(JSON.parse(auto)); toast('Willkommen zurück auf dem Mars!'); } catch (err) { console.warn(err); newGame('entdecker', 1); openMenu(); } }
+    if (auto) { try { loadGame(JSON.parse(auto)); toast('Willkommen zurück auf dem Mars!'); } catch (err) { console.warn(err); newGame('entdecker', 1); openMenu(); if (/Alter Spielstand/.test(err.message)) toast('Neues Sechseck-Raster: alte Kolonie passt nicht mehr – bitte neu starten.'); } }
     else { newGame('entdecker', 1); openMenu(); }
     requestAnimationFrame(frame);
   }
@@ -92,7 +92,7 @@
 
   /* ---------- Bauleiste ---------- */
   const BUILD = ['drone', 'drill', 'belt', 'sorter', 'silo', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
-  const ARROWS = ['→', '↓', '←', '↑'];
+  const ARROWS = ['→', '↘', '↙', '←', '↖', '↗'];   // 6 Richtungen im Sechseck-Raster
   function buildBar() {
     const bb = $('buildbar'); bb.innerHTML = '';
     for (const k of BUILD) {
@@ -112,7 +112,7 @@
     }
     const r = document.createElement('button');
     r.className = 'bb tool'; r.id = 'rotBtn'; r.title = 'Richtung für Band/Sortierer drehen (Taste R)';
-    r.onclick = () => { buildDir = (buildDir + 1) % 4; updateBuildBar(); };
+    r.onclick = () => { buildDir = (buildDir + 1) % 6; updateBuildBar(); };
     bb.appendChild(r);
   }
   function updateBuildBar() {
@@ -132,7 +132,7 @@
     const hit = view.pick(x, y, buildKind ? null : selected);
     if (buildKind) {
       if (!hit) return;
-      const tile = hit.tile || (hit.entity != null ? { x: Math.round(col.get(hit.entity).x), y: Math.round(col.get(hit.entity).y) } : null);
+      const tile = hit.tile || (hit.entity != null ? C.HEX.round(col.get(hit.entity).x, col.get(hit.entity).y) : null);
       if (!tile) return;
       if (buildKind === 'belt') return beltTap(tile);
       const r = col.build(buildKind, tile.x, tile.y, buildDir);
@@ -147,15 +147,13 @@
   }
   // Band-Strecke: erst Start, dann Ende (gerade oder als L), Richtung ergibt sich aus der Strecke
   function beltPath(a, b) {
-    const pts = [];
-    let x = a.x, y = a.y;
-    pts.push({ x, y });
-    while (x !== b.x) { x += Math.sign(b.x - x); pts.push({ x, y }); }
-    while (y !== b.y) { y += Math.sign(b.y - y); pts.push({ x, y }); }
+    // gerade Linie im Sechseck-Raster (Würfelkoordinaten interpolieren)
+    const n = C.HEX.steps(a.x, a.y, b.x, b.y), pts = [];
+    for (let i = 0; i <= n; i++) { const k = n ? i / n : 0; pts.push(C.HEX.round(a.x + (b.x - a.x) * k + 1e-6, a.y + (b.y - a.y) * k + 1e-6)); }
     for (let i = 0; i < pts.length; i++) {
-      const n = pts[i + 1] || null, p0 = pts[i - 1] || null;
-      const dx = n ? n.x - pts[i].x : pts[i].x - p0.x, dy = n ? n.y - pts[i].y : pts[i].y - p0.y;
-      pts[i].dir = dx > 0 ? 0 : dy > 0 ? 1 : dx < 0 ? 2 : 3;
+      const nx = pts[i + 1] || null, p0 = pts[i - 1] || null;
+      const dx = nx ? nx.x - pts[i].x : pts[i].x - p0.x, dy = nx ? nx.y - pts[i].y : pts[i].y - p0.y;
+      pts[i].dir = Math.max(0, C.DIRS.findIndex(d => d.x === dx && d.y === dy));
     }
     return pts;
   }
@@ -177,7 +175,7 @@
   function onHover(x, y) {
     if (!buildKind) { view.setGhost(null); return; }
     const hit = view.pick(x, y);
-    const tile = hit && (hit.tile || (hit.entity != null ? { x: Math.round(col.get(hit.entity).x), y: Math.round(col.get(hit.entity).y) } : null));
+    const tile = hit && (hit.tile || (hit.entity != null ? C.HEX.round(col.get(hit.entity).x, col.get(hit.entity).y) : null));
     if (!tile) return view.setGhost(null);
     let dir = buildDir;
     if (buildKind === 'belt' && lineStart && (lineStart.x !== tile.x || lineStart.y !== tile.y)) { const pts = beltPath(lineStart, tile); dir = pts[pts.length - 1].dir; }
@@ -282,11 +280,17 @@
       if (col.stock.stahl < 2) return toast('Nicht genug Stahl');
       col.stock.stahl -= 2; e.hp = 100; toast(e.label + ' repariert'); renderTools();
     });
-    if (e.kind === 'belt' || e.kind === 'sorter') btn('↻ Drehen', () => { e.dir = (e.dir + 1) % 4; renderPanel(); });
+    if (e.kind === 'belt' || e.kind === 'sorter') btn('↻ Drehen', () => { e.dir = (e.dir + 1) % 6; renderPanel(); });
     if (e.kind !== 'base') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
   }
   function confirmDemolish(e) { return global.confirm(e.label + ' wirklich abbauen?'); }
 
+  // Arbeitsfortschritt (Raffinerie, Bohrer, Labor …): Anteil und Restzeit
+  function work(e) {
+    if (e.kind === 'drone' || !e.running || !(e.busy > 0) || !(e.workTotal >= 8) || e.status) return null;
+    const k = 1 - e.busy / e.workTotal;
+    return { k, pct: Math.round(k * 100), rest: Math.ceil(e.busy / TPS) };
+  }
   // Füllbalken
   const bar = (n, max, col) => '<span class="fbar"><i style="width:' + Math.min(100, Math.round(n / max * 100)) + '%;background:' + col + '"></i></span>';
   function refineryInfo(e) {
@@ -316,6 +320,8 @@
     let h = '';
     const st = e.building ? '🏗 im Bau' : e.error ? '❌ Fehler' : e.noPower ? '⚡ kein Strom' : e.status ? '⏳ ' + e.status : e.running ? '▶ läuft' : C.KINDS[e.kind].programmable ? '⏸ kein Programm aktiv' : '';
     $('pState').textContent = st;
+    const w = work(e);
+    if (w) h += '<div class="kv wide"><span>Arbeit</span>' + bar(w.pct, 100, '#22d3ee') + ' ' + w.pct + ' % · noch ' + w.rest + ' s</div>';
     if (e.kind === 'drone') h += kv('Akku', Math.round(e.battery) + ' %') + kv('Ladung', e.cargo ? e.cargo.n + ' ' + C.RES[e.cargo.res].name : 'leer');
     if (e.kind === 'drill') h += kv('Rohstoff', e.res ? C.RES[e.res].name : '–') + kv('Puffer', e.buffer + ' / 10') + kv('Vorkommen', (col.tileAt(e.x, e.y) || {}).amount);
     if (e.kind === 'solar') h += kv('Zustand', Math.round(e.hp) + ' %') + kv('Stellung', e.open ? 'ausgeklappt' : 'eingeklappt') + kv('Tageslicht', Math.round(col.daylight() * 100) + ' %');
@@ -426,8 +432,10 @@
       else if (e.kind === 'drone' && e.battery < 20) txt = '🪫';
       else if (e.kind === 'solar' && e.hp <= 0) txt = '💥';
       else if (e.kind === 'habitat') { txt = e.temp.toFixed(0) + ' °C'; cls += ' lbl'; }
-      else if (e.kind === 'refinery' && e.recipe) txt = '⚙ ' + C.RES[e.recipe].name;
       else if (e.status) txt = '⏳';
+      const w = work(e);
+      if (w && !e.error && !e.building && !e.noPower) { txt = (e.kind === 'refinery' && e.recipe ? '⚙ ' + C.RES[e.recipe].name + ' ' : '') + w.rest + ' s'; cls = 'mk lbl prog'; }
+      else if (!txt && e.kind === 'refinery' && e.recipe) txt = '⚙ ' + C.RES[e.recipe].name;
       if (!txt) continue;
       const p = view.screenPos(e.x, e.y, e.kind === 'drone' ? 1.5 : 1.4);
       if (!p.vis) continue;
@@ -435,6 +443,7 @@
       let m = markers.get(e.id);
       if (!m) { m = document.createElement('div'); host.appendChild(m); markers.set(e.id, m); }
       m.className = cls; m.textContent = txt;
+      if (w && cls.includes('prog')) m.style.setProperty('--k', w.pct + '%');
       m.style.left = p.x + 'px'; m.style.top = p.y + 'px';
     }
     for (const [id, m] of markers) if (!seen.has(id)) { m.remove(); markers.delete(id); }
@@ -454,7 +463,7 @@
       d.innerHTML = '<div class="si">' + info + '</div>';
       const b = (t, fn) => { const x = document.createElement('button'); x.className = 'btn ghost'; x.textContent = t; x.onclick = fn; d.appendChild(x); };
       if (n !== 'auto') b('Speichern', () => { if (save(n)) { toast('Gespeichert auf Platz ' + n); openMenu(); } });
-      if (raw) b('Laden', () => { try { loadGame(JSON.parse(raw)); $('menu').classList.remove('show'); toast('Spielstand geladen'); } catch (err) { toast('Laden fehlgeschlagen'); } });
+      if (raw) b('Laden', () => { try { loadGame(JSON.parse(raw)); $('menu').classList.remove('show'); toast('Spielstand geladen'); } catch (err) { toast(/Alter Spielstand/.test(err.message) ? err.message : 'Laden fehlgeschlagen'); } });
       box.appendChild(d);
     }
     $('menu').classList.add('show');
@@ -486,7 +495,7 @@
     global.addEventListener('keydown', e => {
       if (e.target.closest && e.target.closest('#cblockly, input')) return;
       if (e.key === 'Escape') { buildKind = null; view.setGhost(null); updateBuildBar(); closePanel(); }
-      if (e.key === 'r' || e.key === 'R') { buildDir = (buildDir + 1) % 4; updateBuildBar(); }
+      if (e.key === 'r' || e.key === 'R') { buildDir = (buildDir + 1) % 6; updateBuildBar(); }
       if (e.key === 'q' || e.key === 'Q') view.rotate(-1);
       if (e.key === 'e' || e.key === 'E') view.rotate(1);
       if (e.key === ' ') { setSpeed(speed ? 0 : 1); e.preventDefault(); }

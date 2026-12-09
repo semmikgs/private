@@ -49,7 +49,23 @@
     base: 'Basis', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', silo: 'Lagersilo', habitat: 'Habitat', damaged: 'beschädigtes Gebäude', unexplored: 'unerforschtes Gebiet',
     eis: 'nächstes Eis-Vorkommen', erz: 'nächstes Erz-Vorkommen', silizium: 'nächstes Silizium-Vorkommen'
   };
-  const DIRS = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }];   // O, S, W, N
+  // Hex-Raster (axiale Koordinaten q = x, r = y, Spitze oben). Nachbarn im Uhrzeigersinn, beginnend im Osten.
+  const DIRS = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }, { x: 1, y: -1 }];   // O, SO, SW, W, NW, NO
+  const SQ = Math.sqrt(3) / 2;
+  const HEX = {
+    wx: (q, r) => q + r / 2, wz: (q, r) => r * SQ,                       // Weltkoordinaten (Abstand der Feldmitten = 1)
+    fromWorld: (x, z) => { const r = z / SQ; return { x: x - r / 2, y: r }; },
+    round(q, r) {                                                         // nächstes Feld (Würfel-Rundung)
+      const x = q, z = r, y = -x - z;
+      let rx = Math.round(x), ry = Math.round(y), rz = Math.round(z);
+      const dx = Math.abs(rx - x), dy = Math.abs(ry - y), dz = Math.abs(rz - z);
+      if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+      return { x: rx, y: rz };
+    },
+    steps: (q1, r1, q2, r2) => (Math.abs(q1 - q2) + Math.abs(q1 + r1 - q2 - r2) + Math.abs(r1 - r2)) / 2,
+    dist: (q1, r1, q2, r2) => Math.hypot((q1 - q2) + (r1 - r2) / 2, (r1 - r2) * SQ)
+  };
+  C.HEX = HEX;
   const NAMES = ['Ada', 'Ben', 'Cem', 'Dana', 'Emil', 'Fatma', 'Gina', 'Hugo', 'Ines', 'Jonas', 'Kira', 'Leon', 'Mia', 'Noah', 'Olga', 'Paul'];
   // Katastrophen: Abstand in Sol (wird mit der Schwierigkeit verkürzt), Vorwarnzeit, Dauer
   const EVENTS = {
@@ -93,60 +109,66 @@
     };
   }
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const dist = (a, b) => HEX.dist(a.x, a.y, b.x, b.y);
+  const wd = (x1, y1, x2, y2) => HEX.dist(x1, y1, x2, y2);
 
   /* ---------- Karte ---------- */
   function makeMap(seed, size) {
     const rnd = mulberry32(seed);
-    const N = size;
-    // Value-Noise mit zwei Oktaven
+    const N = size, R = (N - 1) / 2;
+    // Value-Noise mit zwei Oktaven (auf Weltkoordinaten)
     const grid = (g) => { const a = []; for (let i = 0; i <= g; i++) { a.push([]); for (let j = 0; j <= g; j++) a[i].push(rnd()); } return a; };
     const g1 = grid(5), g2 = grid(11);
     const sample = (g, n, x, y) => {
-      const fx = x / N * n, fy = y / N * n, ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
+      const fx = clamp(x / N * n, 0, n - 0.001), fy = clamp(y / N * n, 0, n - 0.001), ix = Math.floor(fx), iy = Math.floor(fy), tx = fx - ix, ty = fy - iy;
       const s = t => t * t * (3 - 2 * t);
       const a = g[iy][ix], b = g[iy][ix + 1], c = g[iy + 1][ix], d = g[iy + 1][ix + 1];
       return (a + (b - a) * s(tx)) * (1 - s(ty)) + (c + (d - c) * s(tx)) * s(ty);
     };
     const tiles = [];
-    const c = N / 2;
+    const c = R;   // Mitte (q = r = R)
+    const inMap = (x, y) => x >= 0 && y >= 0 && x < N && y < N && HEX.steps(x, y, c, c) <= R;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      let h = sample(g1, 5, x, y) * 0.75 + sample(g2, 11, x, y) * 0.35;
-      const dc = Math.hypot(x - c, y - c);
+      if (!inMap(x, y)) { tiles.push(null); continue; }
+      const sx = (HEX.wx(x, y) - R / 2) , sy = HEX.wz(x, y) / SQ;
+      let h = sample(g1, 5, sx, sy) * 0.75 + sample(g2, 11, sx, sy) * 0.35;
+      const dc = wd(x, y, c, c);
       if (dc < 6) h = h * (dc / 6) + 0.45 * (1 - dc / 6);   // flacher Landeplatz in der Mitte
       tiles.push({ h, type: h > 0.86 ? 'rock' : 'sand', dep: null, amount: 0 });
     }
+    const T = (x, y) => inMap(x, y) ? tiles[y * N + x] : null;
     // Krater
     for (let k = 0; k < Math.round(6 * N * N / 1600); k++) {
-      const kx = 4 + rnd() * (N - 8), ky = 4 + rnd() * (N - 8), r = 2 + rnd() * 3;
-      if (Math.hypot(kx - c, ky - c) < 9) continue;
-      for (let y = Math.floor(ky - r - 1); y <= ky + r + 1; y++) for (let x = Math.floor(kx - r - 1); x <= kx + r + 1; x++) {
-        if (x < 0 || y < 0 || x >= N || y >= N) continue;
-        const d = Math.hypot(x - kx, y - ky), t = tiles[y * N + x];
+      const kx = Math.round(rnd() * (N - 1)), ky = Math.round(rnd() * (N - 1)), r = 2 + rnd() * 3;
+      if (!inMap(kx, ky) || wd(kx, ky, c, c) < 9) continue;
+      for (let y = Math.floor(ky - r - 2); y <= ky + r + 2; y++) for (let x = Math.floor(kx - r - 2); x <= kx + r + 2; x++) {
+        const t = T(x, y); if (!t) continue;
+        const d = wd(x, y, kx, ky);
         if (d < r) { t.h -= 0.25 * (1 - d / r); t.type = 'sand'; }
         else if (d < r + 1) t.h += 0.08;
       }
     }
     // Vorkommen (Cluster), das erste jeder Sorte in Reichweite der Basis
+    const cw = { x: HEX.wx(c, c), z: HEX.wz(c, c) };
     const place = (dep, count, near) => {
       for (let k = 0; k < count; k++) {
-        let cx, cy, tries = 0;
+        let p, tries = 0;
         do {
-          const ang = rnd() * Math.PI * 2, r = near && k === 0 ? 6 + rnd() * 3 : 8 + rnd() * (N / 2 - 10);
-          cx = Math.round(c + Math.cos(ang) * r); cy = Math.round(c + Math.sin(ang) * r); tries++;
-        } while (tries < 50 && (cx < 2 || cy < 2 || cx >= N - 2 || cy >= N - 2 || tiles[cy * N + cx].dep));
+          const ang = rnd() * Math.PI * 2, r = near && k === 0 ? 6 + rnd() * 3 : 8 + rnd() * (R - 10);
+          const a = HEX.fromWorld(cw.x + Math.cos(ang) * r, cw.z + Math.sin(ang) * r); p = HEX.round(a.x, a.y); tries++;
+        } while (tries < 50 && (!T(p.x, p.y) || HEX.steps(p.x, p.y, c, c) > R - 2 || T(p.x, p.y).dep));
         const n = 3 + Math.floor(rnd() * 4);
         for (let i = 0; i < n; i++) {
-          const x = clamp(cx + Math.round((rnd() - 0.5) * 3), 1, N - 2), y = clamp(cy + Math.round((rnd() - 0.5) * 3), 1, N - 2);
-          const t = tiles[y * N + x];
-          if (Math.hypot(x - c, y - c) < 3) continue;
+          const d = DIRS[Math.floor(rnd() * 6)], x = p.x + (i ? d.x : 0), y = p.y + (i ? d.y : 0);
+          const t = T(x, y);
+          if (!t || wd(x, y, c, c) < 3) continue;
           t.type = 'sand'; t.dep = dep; t.amount = 200 + Math.floor(rnd() * 200);
         }
       }
     };
     const m = Math.max(1, Math.round(N / 40));
     place('eis', 4 * m, true); place('erz', 4 * m, true); place('silizium', 3 * m, true);
-    return { size: N, tiles };
+    return { size: N, tiles, center: c };
   }
 
   /* ---------- Kolonie ---------- */
@@ -154,7 +176,7 @@
     constructor(opts) {
       opts = opts || {};
       this.seed = opts.seed || 1234;
-      this.size = opts.size || 64;
+      this.size = opts.size || 73;   // Sechseck mit Radius 36
       this.diffKey = opts.difficulty || 'entdecker';
       this.mode = opts.mode || 'free';
       this.chapter = 0;
@@ -183,9 +205,9 @@
       this.explored = new Uint8Array(this.size * this.size);
       this.goals = C.GOALS ? C.GOALS.map(g => ({ id: g.id, done: false, progress: 0 })) : [];
       if (this.mode === 'campaign') this.nextStorm = this.tick + 99 * SOL;
-      const c = Math.floor(this.size / 2);
+      const c = this.map.center;
       this.add('base', c, c);
-      this.add('drone', c + 1.5, c + 0.5);
+      this.add('drone', c + 1, c);
       this.add('solar', c - 2, c + 1);
       this.reveal(c, c, 10);
     }
@@ -237,8 +259,8 @@
     rollStormGap() { const [a, b] = this.diff.stormEvery; return Math.round((a + this.rng() * (b - a)) * SOL); }
 
     /* --- Karte --- */
-    tileAt(x, y) { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= this.size || y >= this.size) return null; return this.map.tiles[y * this.size + x]; }
-    entityAt(x, y) { return this.entities.find(e => e.kind !== 'drone' && Math.round(e.x) === Math.round(x) && Math.round(e.y) === Math.round(y)); }
+    tileAt(x, y) { const p = HEX.round(x, y); if (p.x < 0 || p.y < 0 || p.x >= this.size || p.y >= this.size) return null; return this.map.tiles[p.y * this.size + p.x]; }
+    entityAt(x, y) { const p = HEX.round(x, y); return this.entities.find(e => e.kind !== 'drone' && e.x === p.x && e.y === p.y); }
     canBuild(kind, x, y) {
       const t = this.tileAt(x, y), k = KINDS[kind];
       if (!this.unlocked(kind)) return KINDS[kind].name + ' ist noch nicht freigeschaltet';
@@ -259,8 +281,8 @@
       const cost = KINDS[kind].cost || {};
       for (const r in cost) this.stock[r] -= cost[r];
       let e;
-      if (kind === 'drone') { const b = this.base(); e = this.add('drone', b.x + 1.2 + this.rng() * 0.6, b.y + 1.2 + this.rng() * 0.6); }
-      else { e = this.add(kind, Math.round(x), Math.round(y), KINDS[kind].directional ? { dir: dir || 0 } : null); e.building = kind === 'belt' ? 3 : 30; }
+      if (kind === 'drone') { const b = this.base(), d = DIRS[Math.floor(this.rng() * 6)]; e = this.add('drone', b.x + d.x * 0.6, b.y + d.y * 0.6); }
+      else { const p = HEX.round(x, y); e = this.add(kind, p.x, p.y, KINDS[kind].directional ? { dir: (dir || 0) % 6 } : null); e.building = kind === 'belt' ? 3 : 30; }
       if (!e.own && this.shared[kind] && this.shared[kind].state && this.compile) { try { this.setProgram(e.id, this.compile(this.shared[kind].state), this.shared[kind].state); } catch (err) { /* */ } }
       this.note('🛠 ' + e.label + ' gebaut.' + (this.shared[kind] && !e.own ? ' Es übernimmt das gemeinsame Programm.' : ''));
       this.emit('build', { id: e.id });
@@ -395,7 +417,7 @@
         if (!this.continueAction(e)) return;
         e.busy--;
         if (e.busy > 0) return;
-        if (e.retry) { e.retry = false; this.beginAction(e, e.action); return; }
+        if (e.retry) { e.retry = false; this.beginAction(e, e.action); e.workTotal = e.busy; return; }
         this.finishAction(e);
         if (!e.gen) return;
       }
@@ -406,6 +428,7 @@
       catch (err) { if (err instanceof SW.SWError) { this.fault(e, err.message, err.blockId); return; } throw err; }
       if (r.done) { e.running = false; e.gen = null; e.action = null; e.blockId = null; return; }
       this.beginAction(e, r.value);
+      e.workTotal = e.busy;   // für die Fortschrittsanzeige
     }
 
     // Ziele für Drohnen
@@ -419,37 +442,33 @@
       if (t === 'refinery') return nearest(list.filter(x => x.kind === 'refinery'));
       if (t === 'habitat') return nearest(list.filter(x => x.kind === 'habitat'));
       if (t === 'unexplored') {
-        // nächstes unerforschtes Feld (in Ringen um die Drohne)
-        const N = this.size;
-        for (let r = 2; r < N; r++) {
-          let best = null, bd = 1e9;
-          for (let k = 0; k < 24; k++) {
-            const a = k / 24 * Math.PI * 2, x = Math.round(e.x + Math.cos(a) * r), y = Math.round(e.y + Math.sin(a) * r);
-            if (x < 1 || y < 1 || x >= N - 1 || y >= N - 1 || this.explored[y * N + x]) continue;
-            const d = Math.hypot(x - this.base().x, y - this.base().y); if (d < bd) { bd = d; best = { x, y }; }
-          }
-          if (best) return best;
+        // nächstes unerforschtes Feld am Rand des Bekannten (nahe der Drohne)
+        const N = this.size; let best = null, bd = 1e9;
+        for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+          if (!this.map.tiles[y * N + x] || this.explored[y * N + x]) continue;
+          const d = wd(x, y, e.x, e.y) + 0.3 * wd(x, y, this.base().x, this.base().y);
+          if (d < bd) { bd = d; best = { x, y }; }
         }
-        return null;
+        return best;
       }
       if (t === 'damaged') return list.filter(x => x.kind !== 'drone' && x.kind !== 'belt' && x.hp < 100).sort((a, b) => a.hp - b.hp || dist(e, a) - dist(e, b))[0] || null;
       if (RAW.includes(t)) {
         let best = null, bd = 1e9;
         for (let y = 0; y < this.size; y++) for (let x = 0; x < this.size; x++) {
           const tile = this.map.tiles[y * this.size + x];
-          if (tile.dep === t && tile.amount > 0 && this.explored[y * this.size + x] && !this.entityAt(x, y)) { const d = Math.hypot(x - e.x, y - e.y); if (d < bd) { bd = d; best = { x, y, deposit: true }; } }
+          if (tile && tile.dep === t && tile.amount > 0 && this.explored[y * this.size + x] && !this.entityAt(x, y)) { const d = wd(x, y, e.x, e.y); if (d < bd) { bd = d; best = { x, y, deposit: true }; } }
         }
         return best;
       }
       return null;
     }
     /* --- Erkundung --- */
-    isExplored(x, y) { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < this.size && y < this.size && !!this.explored[y * this.size + x]; }
+    isExplored(x, y) { const p = HEX.round(x, y); return p.x >= 0 && p.y >= 0 && p.x < this.size && p.y < this.size && !!this.explored[p.y * this.size + p.x]; }
     reveal(cx, cy, r) {
       const N = this.size; let n = 0;
-      for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(N - 1, Math.ceil(cy + r)); y++)
-        for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(N - 1, Math.ceil(cx + r)); x++)
-          if (!this.explored[y * N + x] && Math.hypot(x - cx, y - cy) <= r) { this.explored[y * N + x] = 1; n++; }
+      for (let y = Math.max(0, Math.floor(cy - r - 1)); y <= Math.min(N - 1, Math.ceil(cy + r + 1)); y++)
+        for (let x = Math.max(0, Math.floor(cx - r - 1)); x <= Math.min(N - 1, Math.ceil(cx + r + 1)); x++)
+          if (!this.explored[y * N + x] && this.map.tiles[y * N + x] && wd(x, y, cx, cy) <= r) { this.explored[y * N + x] = 1; n++; }
       if (n) { this.exploredVersion = (this.exploredVersion || 0) + 1; this.stats.explored = (this.stats.explored || 0) + n; }
     }
     updateReveal() {
@@ -461,7 +480,7 @@
       }
     }
     // Gebäude, an dem die Drohne gerade steht
-    hereBuilding(e) { return this.entities.find(x => x.kind !== 'drone' && !x.building && Math.hypot(x.x - e.x, x.y - e.y) < 0.7) || null; }
+    hereBuilding(e) { return this.entities.find(x => x.kind !== 'drone' && !x.building && wd(x.x, x.y, e.x, e.y) < 0.6) || null; }
 
     beginAction(e, n) {
       e.action = n; e.blockId = n.id;
@@ -477,15 +496,16 @@
           if (!t) { e.retry = true; e.busy = 5; e.status = 'wartet: kein Ziel „' + TARGETS[n.target] + '“'; return; }
           e.status = null;
           e.target = { x: t.x, y: t.y };
-          const d = Math.hypot(t.x - e.x, t.y - e.y);
+          const d = wd(t.x, t.y, e.x, e.y);
           e.busy = Math.max(1, Math.ceil(d / 0.5));
-          if (d > 0.01) e.heading = Math.atan2(t.y - e.y, t.x - e.x);
+          if (d > 0.01) e.heading = Math.atan2(HEX.wz(t.x, t.y) - HEX.wz(e.x, e.y), HEX.wx(t.x, t.y) - HEX.wx(e.x, e.y));
           return;
         }
         case 'c_mine': {
           if (!drone) return err('Nur Drohnen können abbauen.');
           const tile = this.tileAt(e.x, e.y);
-          if (!tile || !tile.dep || Math.hypot(Math.round(e.x) - e.x, Math.round(e.y) - e.y) > 0.3) return err('Hier ist kein Vorkommen – fliege zuerst zu einem.');
+          const pr = HEX.round(e.x, e.y);
+          if (!tile || !tile.dep || wd(pr.x, pr.y, e.x, e.y) > 0.3) return err('Hier ist kein Vorkommen – fliege zuerst zu einem.');
           if (tile.amount <= 0) return err('Dieses Vorkommen ist erschöpft.');
           if (e.cargo && (e.cargo.res !== tile.dep)) return err('Die Drohne hat schon ' + RES[e.cargo.res].name + ' geladen.');
           if (e.cargo && e.cargo.n >= this.cargoCap()) return err('Der Laderaum ist voll (' + this.cargoCap() + ').');
@@ -630,7 +650,7 @@
         case 'c_sort': {
           if (e.kind !== 'sorter') return err('Nur ein Sortierer kann sortieren.');
           if (!e.item) { e.busy = 1; return; }
-          if (!this.pushFrom(e, (e.dir + ({ straight: 0, right: 1, left: 3 })[n.way]) % 4)) { e.busy = 1; return; }
+          if (!this.pushFrom(e, (e.dir + ({ straight: 0, right: 1, left: 5 })[n.way]) % 6)) { e.busy = 1; return; }
           this.stats.sorted = (this.stats.sorted || 0) + 1;
           e.busy = 2;
           return;
@@ -697,8 +717,8 @@
           return false;
         }
         e.battery = Math.max(0, e.battery - cost);
-        const t = e.target, d = Math.hypot(t.x - e.x, t.y - e.y);
-        if (d <= 0.5) { e.x = t.x; e.y = t.y; } else { e.x += (t.x - e.x) / d * 0.5; e.y += (t.y - e.y) / d * 0.5; }
+        const t = e.target, d = wd(t.x, t.y, e.x, e.y);
+        if (d <= 0.5) { e.x = t.x; e.y = t.y; } else { e.x += (t.x - e.x) / d * 0.5; e.y += (t.y - e.y) / d * 0.5; }   // linear in axialen Koordinaten = gerade Linie
         return true;
       }
       if (n.type === 'c_split' && e.need) {
@@ -819,26 +839,21 @@
     eventSoon(k) { const v = this.ev[k]; return !!v.active || (v.next - this.tick <= EVENTS[k].warn && v.next - this.tick >= 0); }
 
     /* --- Förderbänder --- */
-    at(x, y) { return this.entities.find(e => e.kind !== 'drone' && Math.round(e.x) === x && Math.round(e.y) === y && !e.building); }
+    at(x, y) { return this.entities.find(e => e.kind !== 'drone' && e.x === x && e.y === y && !e.building); }
     // Band neben einem Gebäude, das von ihm wegführt
     outBelt(b) {
-      for (let d = 0; d < 4; d++) {
-        const x = Math.round(b.x) + DIRS[d].x, y = Math.round(b.y) + DIRS[d].y, t = this.entities.find(e => e.kind === 'belt' && e.x === x && e.y === y);
-        if (t && t.dir === d) return t;          // zeigt vom Gebäude weg
-      }
-      for (let d = 0; d < 4; d++) {
-        const x = Math.round(b.x) + DIRS[d].x, y = Math.round(b.y) + DIRS[d].y, t = this.entities.find(e => e.kind === 'belt' && e.x === x && e.y === y);
-        if (t && t.dir !== (d + 2) % 4) return t;  // seitlich, aber nicht zurück
-      }
+      const nb = d => { const x = b.x + DIRS[d].x, y = b.y + DIRS[d].y; return this.entities.find(e => e.kind === 'belt' && e.x === x && e.y === y); };
+      for (let d = 0; d < 6; d++) { const t = nb(d); if (t && t.dir === d) return t; }                 // zeigt genau weg
+      for (let d = 0; d < 6; d++) { const t = nb(d); if (t && (t.dir === (d + 1) % 6 || t.dir === (d + 5) % 6)) return t; }   // schräg weg
       return null;
     }
     // Teil eines Bands/Sortierers in Richtung d weitergeben
     pushFrom(e, d) {
-      const x = Math.round(e.x) + DIRS[d].x, y = Math.round(e.y) + DIRS[d].y;
+      const x = e.x + DIRS[d].x, y = e.y + DIRS[d].y;
       const t = this.at(x, y);
       if (!t || t.hp <= 0) return false;
       const it = e.item;
-      if (t.kind === 'belt') { if (t.item || t.dir === (d + 2) % 4) return false; t.item = { res: it.res, p: 0 }; }
+      if (t.kind === 'belt') { if (t.item || t.dir === (d + 3) % 6) return false; t.item = { res: it.res, p: 0 }; }
       else if (t.kind === 'sorter') { if (t.item) return false; t.item = { res: it.res, p: 0 }; }
       else if (t.kind === 'base') { this.stock[it.res] += 1; this.stats.delivered[it.res] = (this.stats.delivered[it.res] || 0) + 1; this.stats.beltIn++; this.emit('deliver', { res: it.res, n: 1 }); }
       else if (t.kind === 'refinery') { if (!RAW.includes(it.res) || t.input[it.res] >= REF_IN) return false; t.input[it.res]++; }
@@ -934,11 +949,11 @@
     meteorHit() {
       const bs = this.entities.filter(e => e.kind !== 'drone');
       let x, y;
-      if (bs.length && this.rng() < 0.55) { const b = bs[Math.floor(this.rng() * bs.length)]; x = Math.round(b.x); y = Math.round(b.y); }
-      else { const b = this.base(); x = Math.round(b.x + (this.rng() - 0.5) * 16); y = Math.round(b.y + (this.rng() - 0.5) * 16); }
+      if (bs.length && this.rng() < 0.55) { const b = bs[Math.floor(this.rng() * bs.length)]; x = b.x; y = b.y; }
+      else { const b = this.base(), p = HEX.round(b.x + (this.rng() - 0.5) * 16, b.y + (this.rng() - 0.5) * 16); x = p.x; y = p.y; }
       this.emit('impact', { x, y });
       for (const e of this.entities) {
-        if (Math.hypot(e.x - x, e.y - y) > 0.8) continue;
+        if (wd(e.x, e.y, x, y) > 0.8) continue;
         if (e.kind === 'drone') {
           if (e.action && e.action.type === 'c_fly' && e.busy > 0) { this.fault(e, 'Von einem Meteoriten getroffen – notgelandet.'); e.crashed = true; }
           continue;
@@ -986,9 +1001,9 @@
     /* --- Speichern / Laden --- */
     serialize() {
       return {
-        v: 1, seed: this.seed, size: this.size, difficulty: this.diffKey, tick: this.tick, stock: this.stock, grid: { stored: this.grid.stored },
+        v: 2, seed: this.seed, size: this.size, difficulty: this.diffKey, tick: this.tick, stock: this.stock, grid: { stored: this.grid.stored },
         nextId: this.nextId, storm: this.storm, nextStorm: this.nextStorm, crew: this.crew, nextSupply: this.nextSupply, ev: this.ev, mode: this.mode, chapter: this.chapter, research: this.research, signals: this.signals, track: this.track || null, stats: this.stats, goals: this.goals, log: this.log.slice(-40),
-        deposits: this.map.tiles.map(t => t.dep ? t.amount : null),
+        deposits: this.map.tiles.map(t => t && t.dep ? t.amount : null),
         shared: this.shared, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
           const o = { id: e.id, kind: e.kind, x: e.x, y: e.y, label: e.label, hp: e.hp, state: e.state, building: e.building };
@@ -998,7 +1013,8 @@
       };
     }
     static load(data, compile) {
-      const c = new Colony({ seed: data.seed, size: data.size || 40, difficulty: data.difficulty, mode: data.mode });
+      if ((data.v || 1) < 2) throw new Error('Alter Spielstand (vor dem Sechseck-Raster) – bitte eine neue Kolonie starten.');
+      const c = new Colony({ seed: data.seed, size: data.size, difficulty: data.difficulty, mode: data.mode });
       if (data.chapter != null) c.chapter = data.chapter;
       if (data.research) c.research = JSON.parse(JSON.stringify(data.research));
       if (data.signals) c.signals = JSON.parse(JSON.stringify(data.signals));

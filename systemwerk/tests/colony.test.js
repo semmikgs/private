@@ -32,7 +32,7 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
 { const col = new C.Colony({ seed: 7 });
   const b = col.base();
   // Erz-Vorkommen suchen
-  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t.dep === 'erz') { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
+  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t && t.dep === 'erz') { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
   const r1 = col.build('drill', ore.x, ore.y); check('Bohrer gebaut', r1.ok, r1);
   const r0 = col.build('drill', b.x + 3, b.y + 3); check('Bohrer ohne Vorkommen verweigert', !r0.ok);
   const r2 = col.build('refinery', b.x - 2, b.y - 2); check('Raffinerie gebaut', r2.ok, r2);
@@ -85,13 +85,13 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
 // 8) Förderband: Bohrer → Bänder → Basis
 { const col = new C.Colony({ seed: 7 });
   const b = col.base();
-  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t.dep === 'erz') { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
+  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t && t.dep === 'erz') { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
   // künstlich: Erzfeld direkt neben einer Bandstrecke zur Basis
   const t0 = col.tileAt(b.x + 4, b.y); t0.dep = 'erz'; t0.amount = 50; t0.type = 'sand';
   for (const x of [b.x + 1, b.x + 2, b.x + 3]) { col.tileAt(x, b.y).dep = null; col.tileAt(x, b.y).type = 'sand'; }
   const dr = col.build('drill', b.x + 4, b.y).entity;
   col.stock.stahl += 20;
-  for (const x of [b.x + 3, b.x + 2, b.x + 1]) { const r = col.build('belt', x, b.y, 2); if (!r.ok) console.log(r); }
+  for (const x of [b.x + 3, b.x + 2, b.x + 1]) { const r = col.build('belt', x, b.y, 3); if (!r.ok) console.log(r); }
   col.setProgram(dr.id, loop([c('c_drill'), c('c_output')]));
   run(col, 500);
   check('Band liefert Erz in die Basis (' + col.stats.beltIn + ')', col.stats.beltIn >= 10 && !dr.error, dr.error);
@@ -99,8 +99,8 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   // Sortierer: Eis nach rechts, Rest geradeaus
   const col2 = new C.Colony({ seed: 7 }); col2.stock.stahl += 30; col2.stock.zelle += 5;
   const B2 = col2.base(); for (let x = B2.x + 1; x <= B2.x + 5; x++) for (let y = B2.y - 2; y <= B2.y + 2; y++) { const t = col2.tileAt(x, y); t.dep = null; t.type = 'sand'; }
-  const s1 = col2.build('sorter', B2.x + 2, B2.y, 2).entity;
-  col2.build('belt', B2.x + 1, B2.y, 2);
+  const s1 = col2.build('sorter', B2.x + 2, B2.y, 3).entity;
+  col2.build('belt', B2.x + 1, B2.y, 3);
   run(col2, 40);
   s1.item = { res: 'eis', p: 0 };
   col2.setProgram(s1.id, loop([c('if', { cond: sens('c_item_is', 'eis'), then: [c('c_sort', { way: 'right' })], else: [c('c_sort', { way: 'straight' })] })]));
@@ -191,13 +191,13 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   check('neues Solarfeld übernimmt das Programm', s3.running && s3.program === prog);
   s2.own = true; col.setSharedProgram('solar', [c('stop')], { __prog: [c('stop')] });
   check('eigenes Programm bleibt bei Änderung unberührt', s2.program === prog);
-  check('Ferne ist unerforscht, Nähe erforscht', !col.isExplored(2, 2) && col.isExplored(b.x + 5, b.y));
-  check('Bauen im Unerforschten verboten', /erkundet/.test(col.canBuild('solar', 2, 2) || ''));
+  check('Ferne ist unerforscht, Nähe erforscht', !col.isExplored(b.x, 2) && col.isExplored(b.x + 5, b.y));
+  check('Bauen im Unerforschten verboten', /erkundet/.test(col.canBuild('solar', b.x, 2) || ''));
   const d = col.entities.find(e => e.kind === 'drone');
   col.setProgram(d.id, loop([fly('unexplored'), fly('base'), c('c_charge')]));
   const before = col.stats.explored || 0; run(col, 300);
   check('Drohne erkundet (' + ((col.stats.explored || 0) - before) + ' Felder)', (col.stats.explored || 0) - before > 20 && !d.error, d.error);
-  check('Vorkommen sind ergiebig', col.map.tiles.filter(t => t.dep).every(t => t.amount >= 150)); }
+  check('Vorkommen sind ergiebig', col.map.tiles.filter(t => t && t.dep).every(t => t.amount >= 150)); }
 
 // 15) Lager → Produktion: Basis gibt aufs Band, Drohne holt aus Lager, Silo, Bedingungen
 { const col = new C.Colony({ seed: 7 }); col.stock.stahl += 40; col.stock.zelle += 10; col.stock.erz = 20;
