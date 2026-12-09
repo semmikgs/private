@@ -110,7 +110,7 @@
       const items = [];
       if (label === 'Variablen & Zahlen') items.push({ kind: 'button', text: '＋ neue Variable', callbackKey: 'SW_NEW_VAR' });
       for (const t of list) items.push(tb(t));
-      contents.push({ kind: 'category', name: label, colour: COLS[i], contents: items });
+      contents.push({ kind: 'category', name: label, colour: COLS[i], cssconfig: { row: 'blocklyToolboxCategory swcat swcat-' + i }, contents: items });
     });
     return { kind: 'categoryToolbox', contents };
   };

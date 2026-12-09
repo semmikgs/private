@@ -143,9 +143,20 @@ body.bb-hidden #buildbar { display: none; }
 .rz small { color: var(--muted); }
 .mk.prog { position: absolute; padding-bottom: 4px; }
 .mk.prog::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 1px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #22d3ee var(--k, 0%), rgba(255,255,255,0.2) var(--k, 0%)); }
-/* Rubriken der Bausteine */
-#panel .blocklyToolbox { background: #0b1220; padding: 6px 4px; }
-#panel .blocklyToolboxCategory { margin: 3px 2px; border-radius: 8px; }
-#panel .blocklyToolboxCategory > div { padding: 6px 8px !important; border-radius: 8px; }
-#panel .blocklyToolboxCategoryLabel, #panel .blocklyTreeLabel { font: 600 14px 'Exo 2', sans-serif; color: #e2e8f0; }
-#panel .blocklyToolboxSelected .blocklyToolboxCategoryLabel, #panel .blocklyTreeSelected .blocklyTreeLabel { color: #fff; }
+/* Rubriken der Bausteine: ganze Zeile farbig */
+#panel .blocklyToolbox { background: #0b1220; padding: 6px; }
+#panel .blocklyToolboxCategoryContainer { margin: 0 0 5px; }
+#panel .swcat { border-left: none !important; border-radius: 8px; padding: 0 12px !important; height: auto !important; min-height: 34px; display: flex; align-items: center; line-height: 1.2 !important; opacity: 0.8; transition: opacity .15s, box-shadow .15s; }
+#panel .swcat:hover { opacity: 1; }
+#panel .swcat.blocklyToolboxSelected { opacity: 1; box-shadow: 0 0 0 2px #fff inset; }
+#panel .swcat .blocklyToolboxCategoryLabel { font: 700 14px 'Exo 2', sans-serif; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+#panel .swcat .blocklyToolboxCategoryIcon { display: none !important; }
+#panel .swcat-0 { background-color: #f97316 !important; }
+#panel .swcat-1 { background-color: #0ea5e9 !important; }
+#panel .swcat-2 { background-color: #a855f7 !important; }
+#panel .swcat-3 { background-color: #14b8a6 !important; }
+#panel .swcat-4 { background-color: #22c55e !important; }
+#panel .swcat-5 { background-color: #eab308 !important; }
+#panel .swcat-6 { background-color: #ec4899 !important; }
+#panel .swcat .blocklyTreeRowContentContainer { display: flex; align-items: center; height: auto; }
+#panel .swcat .blocklyToolboxCategoryLabel { line-height: 1.2 !important; padding: 0 !important; }
