@@ -8,6 +8,9 @@
   const C = SW.Colony = SW.Colony || {};
 
   /* ---------- Konstanten ---------- */
+  const REF_IN = 20, SILO_CAP = 60;
+  const siloTotal = s => Object.values(s.store || {}).reduce((a, b) => a + b, 0);
+
   const SOL = 300;                 // Takte pro Sol (Marstag)
   const RES = {
     eis: { name: 'Eis', color: '#bae6fd' }, erz: { name: 'Eisenerz', color: '#b45309' }, silizium: { name: 'Silizium', color: '#a78bfa' },
@@ -21,7 +24,8 @@
     zelle: { name: 'Solarzelle', input: { silizium: 2 }, out: 1, ticks: 30, energy: 4 }
   };
   const KINDS = {
-    base: { name: 'Basis', icon: '🏠', cost: null, programmable: false, info: 'Lager und Ladestation der Kolonie. Hier wird geliefert und geladen.' },
+    base: { name: 'Basis', icon: '🏠', cost: null, programmable: true, info: 'Zentrallager und Ladestation. Drohnen liefern hier ab und holen mit „nimm aus Lager“ Material. Per Programm gibt die Basis Material auf ein Band aus.' },
+    silo: { name: 'Lagersilo', icon: '🛢️', cost: { stahl: 6 }, programmable: true, info: 'Zwischenlager für 60 Einheiten, z. B. neben einer Fabrik. Bänder liefern hinein, „gib aufs Band“ gibt aus, Drohnen laden ab oder holen.' },
     drone: { name: 'Drohne', icon: '🚁', cost: { stahl: 4, zelle: 1 }, programmable: true, info: 'Fliegt, baut ab und transportiert bis zu 5 Einheiten. Braucht Akku.' },
     drill: { name: 'Bohrer', icon: '⛏️', cost: { stahl: 5 }, programmable: true, onDeposit: true, info: 'Steht auf einem Vorkommen und bohrt Rohstoffe in seinen Puffer (max. 10).' },
     solar: { name: 'Solarfeld', icon: '☀️', cost: { stahl: 3, zelle: 2 }, programmable: true, info: 'Erzeugt tagsüber Strom. Im Sturm einklappen, sonst wird es beschädigt.' },
@@ -42,7 +46,7 @@
     hardcore: { name: 'Hardcore', stock: { stahl: 16, zelle: 4, wasser: 2, o2: 4, nahrung: 3 }, stormEvery: [1.5, 3], stormLen: [60, 110], damage: 1.2, rewind: false, events: 1.6, crew: 1.4, supply: { stahl: 4, zelle: 1, nahrung: 1 } }
   };
   const TARGETS = {
-    base: 'Basis', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', habitat: 'Habitat', damaged: 'beschädigtes Gebäude', unexplored: 'unerforschtes Gebiet',
+    base: 'Basis', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', silo: 'Lagersilo', habitat: 'Habitat', damaged: 'beschädigtes Gebäude', unexplored: 'unerforschtes Gebiet',
     eis: 'nächstes Eis-Vorkommen', erz: 'nächstes Erz-Vorkommen', silizium: 'nächstes Silizium-Vorkommen'
   };
   const DIRS = [{ x: 1, y: 0 }, { x: 0, y: 1 }, { x: -1, y: 0 }, { x: 0, y: -1 }];   // O, S, W, N
@@ -78,7 +82,7 @@
       unlock: [], goals: ['autark'], storms: true, events: true }
   ];
   const ALWAYS = ['base'];
-  Object.assign(C, { SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
+  Object.assign(C, { REF_IN, SILO_CAP, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
 
   function mulberry32(a) {
     return function () {
@@ -189,6 +193,7 @@
     /* --- Freischaltungen, Forschung, Kapitel --- */
     has(tech) { return this.research.done.includes(tech); }
     unlocked(kind) {
+      if (kind === 'silo') return this.mode !== 'campaign' || this.chapter >= 1;
       if (kind === 'radio' && !this.has('radio')) return false;
       if (kind === 'rtg' && !this.has('rtg')) return false;
       if (this.mode !== 'campaign' || kind === 'radio' || kind === 'rtg') return true;
@@ -282,6 +287,7 @@
       if (kind === 'drill') Object.assign(e, { buffer: 0, res: (this.tileAt(x, y) || {}).dep, drilling: false });
       if (kind === 'solar') Object.assign(e, { open: true });
       if (kind === 'refinery') Object.assign(e, { input: { eis: 0, erz: 0, silizium: 0 }, output: null, outN: 0, recipe: null });
+      if (kind === 'silo') Object.assign(e, { store: {} });
       if (kind === 'habitat') Object.assign(e, { temp: 18, heat: 0 });
       if (kind === 'belt' || kind === 'sorter') Object.assign(e, { dir: e.dir || 0, item: null });
       if (kind === 'greenhouse') Object.assign(e, { lamp: false, growth: 0 });
@@ -409,6 +415,7 @@
       if (t === 'base') return this.base();
       if (t === 'drill') return nearest(list.filter(x => x.kind === 'drill'));
       if (t === 'drill_full') return list.filter(x => x.kind === 'drill').sort((a, b) => b.buffer - a.buffer || dist(e, a) - dist(e, b))[0] || null;
+      if (t === 'silo') return nearest(list.filter(x => x.kind === 'silo'));
       if (t === 'refinery') return nearest(list.filter(x => x.kind === 'refinery'));
       if (t === 'habitat') return nearest(list.filter(x => x.kind === 'habitat'));
       if (t === 'unexplored') {
@@ -516,10 +523,43 @@
             this.emit('deliver', { res: e.cargo.res, n: e.cargo.n });
           } else if (b.kind === 'refinery') {
             if (!RAW.includes(e.cargo.res)) return err('Die Raffinerie nimmt nur Rohstoffe an (Eis, Erz, Silizium).');
+            if (b.input[e.cargo.res] + e.cargo.n > REF_IN) return err('Der Eingang der Raffinerie ist voll (' + REF_IN + ' ' + RES[e.cargo.res].name + ').');
             b.input[e.cargo.res] += e.cargo.n;
-          } else return err(b.label + ' nimmt nichts an. Abladen geht an der Basis oder der Raffinerie.');
+          } else if (b.kind === 'silo') {
+            if (siloTotal(b) + e.cargo.n > SILO_CAP) return err(b.label + ' ist voll (' + SILO_CAP + ').');
+            b.store[e.cargo.res] = (b.store[e.cargo.res] || 0) + e.cargo.n;
+          } else return err(b.label + ' nimmt nichts an. Abladen geht an der Basis, einem Lagersilo oder der Raffinerie.');
           e.cargo = null;
           e.busy = 4;
+          return;
+        }
+        case 'c_take': {
+          if (!drone) return err('Nur Drohnen können etwas aus dem Lager holen.');
+          const b = this.hereBuilding(e);
+          if (!b || (b.kind !== 'base' && b.kind !== 'silo')) return err('Aus dem Lager holen geht nur an der Basis oder an einem Lagersilo.');
+          const res = n.res;
+          if (e.cargo && e.cargo.res !== res) return err('Die Drohne hat schon ' + RES[e.cargo.res].name + ' geladen.');
+          const have = b.kind === 'base' ? Math.floor(this.stock[res]) : (b.store[res] || 0);
+          const n2 = Math.min(have, this.cargoCap() - (e.cargo ? e.cargo.n : 0));
+          if (n2 <= 0) { e.busy = 2; e.status = have ? 'Laderaum voll' : 'wartet: kein ' + RES[res].name + ' im Lager'; return; }
+          e.status = null;
+          if (b.kind === 'base') this.stock[res] -= n2; else b.store[res] -= n2;
+          e.cargo = { res, n: (e.cargo ? e.cargo.n : 0) + n2 };
+          e.busy = 4;
+          return;
+        }
+        case 'c_store_out': {
+          if (e.kind !== 'base' && e.kind !== 'silo') return err('Nur die Basis und Lagersilos geben Material aufs Band.');
+          const res = n.res;
+          const have = e.kind === 'base' ? Math.floor(this.stock[res]) : (e.store[res] || 0);
+          if (have < 1) { e.busy = 2; e.status = 'wartet: kein ' + RES[res].name + ' im Lager'; return; }
+          const belt = this.outBelt(e);
+          if (!belt) return err('Neben ' + e.label + ' liegt kein Förderband, das wegführt.');
+          if (belt.item || belt.building) { e.busy = 1; e.status = 'wartet: Band belegt'; return; }
+          e.status = null;
+          if (e.kind === 'base') this.stock[res] -= 1; else e.store[res] -= 1;
+          belt.item = { res, p: 0 };
+          e.busy = 3;
           return;
         }
         case 'c_charge': {
@@ -629,9 +669,11 @@
         case 'c_process': {
           if (e.kind !== 'refinery') return err('Nur die Raffinerie kann verarbeiten.');
           const r = RECIPES[n.recipe];
-          if (e.output && e.output !== n.recipe) { e.busy = 1; return; }   // Ausgang erst leeren
-          if (e.outN >= 10) { e.busy = 1; return; }
-          for (const k in r.input) if (e.input[k] < r.input[k]) { e.busy = 1; return; }  // fehlt etwas: nichts passiert
+          if (e.output && e.output !== n.recipe) { e.busy = 1; e.status = 'wartet: Ausgang erst leeren (' + RES[e.output].name + ')'; return; }
+          if (e.outN >= 10) { e.busy = 1; e.status = 'wartet: Ausgang voll'; return; }
+          const fehlt = Object.keys(r.input).filter(k => e.input[k] < r.input[k]);
+          if (fehlt.length) { e.busy = 1; e.status = 'wartet: fehlt ' + fehlt.map(k => (r.input[k] - e.input[k]) + ' ' + RES[k].name).join(', '); return; }
+          e.status = null;
           for (const k in r.input) e.input[k] -= r.input[k];
           e.recipe = n.recipe; e.need = r.energy;
           e.busy = this.slow(e, r.ticks); e.needTicks = e.busy;
@@ -734,6 +776,9 @@
         case 'c_buffer': return e.kind === 'drill' ? e.buffer : e.kind === 'refinery' ? e.outN : 0;
         case 'c_deposit': { const t = this.tileAt(e.x, e.y); return t ? t.amount : 0; }
         case 'c_input': return e.kind === 'refinery' ? e.input[arg] || 0 : 0;
+        case 'c_can_make': { if (e.kind !== 'refinery') return false; const r = RECIPES[arg]; return Object.keys(r.input).every(k => e.input[k] >= r.input[k]) && e.outN < 10 && (!e.output || e.output === arg); }
+        case 'c_out_full': return e.kind === 'refinery' ? e.outN >= 10 : e.kind === 'drill' ? e.buffer >= 10 : e.kind === 'silo' ? siloTotal(e) >= SILO_CAP : false;
+        case 'c_silo': return e.kind === 'silo' ? (e.store[arg] || 0) : Math.floor(this.stock[arg] || 0);
         case 'c_hp': return Math.round(e.hp);
         case 'c_temp_in': return e.kind === 'habitat' ? Math.round(e.temp * 10) / 10 : 0;
         case 'c_temp_out': return Math.round(this.outsideTemp());
@@ -796,7 +841,8 @@
       if (t.kind === 'belt') { if (t.item || t.dir === (d + 2) % 4) return false; t.item = { res: it.res, p: 0 }; }
       else if (t.kind === 'sorter') { if (t.item) return false; t.item = { res: it.res, p: 0 }; }
       else if (t.kind === 'base') { this.stock[it.res] += 1; this.stats.delivered[it.res] = (this.stats.delivered[it.res] || 0) + 1; this.stats.beltIn++; this.emit('deliver', { res: it.res, n: 1 }); }
-      else if (t.kind === 'refinery') { if (!RAW.includes(it.res) || t.input[it.res] >= 20) return false; t.input[it.res]++; }
+      else if (t.kind === 'refinery') { if (!RAW.includes(it.res) || t.input[it.res] >= REF_IN) return false; t.input[it.res]++; }
+      else if (t.kind === 'silo') { if (siloTotal(t) >= SILO_CAP) return false; t.store[it.res] = (t.store[it.res] || 0) + 1; }
       else return false;
       e.item = null;
       return true;
@@ -946,7 +992,7 @@
         shared: this.shared, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
           const o = { id: e.id, kind: e.kind, x: e.x, y: e.y, label: e.label, hp: e.hp, state: e.state, building: e.building };
-          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own']) if (e[k] !== undefined) o[k] = e[k];
+          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store']) if (e[k] !== undefined) o[k] = e[k];
           return o;
         })
       };

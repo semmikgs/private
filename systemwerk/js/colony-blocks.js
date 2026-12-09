@@ -28,6 +28,11 @@
     Object.assign({ type: 'c_wait_signal', message0: '📡  warte auf Signal %1', args0: [{ type: 'field_input', name: 'N', text: 'voll' }], colour: '#0d9488', tooltip: 'Wartet, bis jemand dieses Signal sendet.' }, stmt),
     { type: 'c_got_signal', message0: '📡 Signal %1 empfangen?', args0: [{ type: 'field_input', name: 'N', text: 'voll' }], output: 'Boolean', colour: '#0d9488', tooltip: 'Wahr, wenn das Signal in den letzten 10 Takten gesendet wurde.' },
     { type: 'c_points', message0: '🔬 Forschungspunkte', output: 'Number', colour: COL.sens },
+    Object.assign({ type: 'c_take', message0: '📤  nimm aus Lager %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], colour: COL.work, tooltip: 'An der Basis oder einem Lagersilo: lädt diese Ressource in die Drohne.' }, stmt),
+    Object.assign({ type: 'c_store_out', message0: '➡️  gib aufs Band %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], colour: COL.work, tooltip: 'Legt 1 Einheit aus dem Lager auf das Förderband daneben, das wegführt.' }, stmt),
+    { type: 'c_can_make', message0: 'kann %1 herstellen?', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name, k]) }], output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, wenn genug im Eingang liegt und der Ausgang Platz hat.' },
+    { type: 'c_out_full', message0: 'Ausgang voll?', output: 'Boolean', colour: COL.sens, tooltip: 'Raffinerie: 10 fertige Teile · Bohrer: Puffer voll · Silo: voll' },
+    { type: 'c_silo', message0: '🛢 Bestand hier %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], output: 'Number', colour: COL.sens, tooltip: 'Wie viel dieses Gebäude davon gelagert hat.' },
     { type: 'c_item', message0: 'Teil da?', output: 'Boolean', colour: COL.sens },
     { type: 'c_item_is', message0: 'Teil ist %1 ?', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS.slice(0, 6) }], output: 'Boolean', colour: COL.sens },
     { type: 'c_lamp_on', message0: 'Lampe an?', output: 'Boolean', colour: COL.sens },
@@ -39,7 +44,7 @@
     { type: 'c_battery', message0: '🔋 Akku %', output: 'Number', colour: COL.sens },
     { type: 'c_cargo', message0: '📦 Ladung', output: 'Number', colour: COL.sens, tooltip: 'Wie viele Einheiten die Drohne trägt.' },
     { type: 'c_cargo_full', message0: 'Laderaum voll?', output: 'Boolean', colour: COL.sens },
-    { type: 'c_at', message0: 'bin bei %1 ?', args0: [{ type: 'field_dropdown', name: 'W', options: [['Basis', 'base'], ['Bohrer', 'drill'], ['Raffinerie', 'refinery'], ['Vorkommen', 'deposit']] }], output: 'Boolean', colour: COL.sens },
+    { type: 'c_at', message0: 'bin bei %1 ?', args0: [{ type: 'field_dropdown', name: 'W', options: [['Basis', 'base'], ['Bohrer', 'drill'], ['Raffinerie', 'refinery'], ['Lagersilo', 'silo'], ['Vorkommen', 'deposit']] }], output: 'Boolean', colour: COL.sens },
     { type: 'c_night', message0: '🌙 Nacht?', output: 'Boolean', colour: COL.sens },
     { type: 'c_daylight', message0: '☀ Tageslicht %', output: 'Number', colour: COL.sens },
     { type: 'c_storm', message0: '🌪 Sturm?', output: 'Boolean', colour: COL.sens },
@@ -55,13 +60,15 @@
     { type: 'c_open', message0: 'ausgeklappt?', output: 'Boolean', colour: COL.sens }
   ];
   const ACTIONS = {
-    drone: ['c_fly', 'c_mine', 'c_pickup', 'c_unload', 'c_charge', 'c_repair'],
+    drone: ['c_fly', 'c_mine', 'c_pickup', 'c_take', 'c_unload', 'c_charge', 'c_repair'],
+    base: ['c_store_out'], silo: ['c_store_out'],
     drill: ['c_drill', 'c_output'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process', 'c_output'],
     sorter: ['c_sort'], electrolysis: ['c_split'], greenhouse: ['c_grow', 'c_lamp'], lab: ['c_research']
   };
   const SENSORS = {
     drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare'],
-    drill: ['c_buffer', 'c_deposit', 'c_hp'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_input', 'c_buffer', 'c_hp'],
+    drill: ['c_buffer', 'c_out_full', 'c_deposit', 'c_hp'],
+    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_can_make', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
     sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
   };
   const RADIO = ['c_signal', 'c_wait_signal', 'c_got_signal'];
@@ -106,7 +113,7 @@
   };
 
   // Block → Ausdruck / Befehl (Erweiterung der Systemwerk-Übersetzung)
-  const SENS_ARG = { c_at: 'W', c_stock: 'R', c_input: 'R', c_item_is: 'R', c_got_signal: 'N' };
+  const SENS_ARG = { c_at: 'W', c_stock: 'R', c_input: 'R', c_item_is: 'R', c_got_signal: 'N', c_can_make: 'R', c_silo: 'R' };
   SW.exprHook = function (b) {
     if (/^c_/.test(b.type) && !ACTIONS_ALL.includes(b.type)) {
       let arg = SENS_ARG[b.type] ? b.getFieldValue(SENS_ARG[b.type]) : undefined;
@@ -116,12 +123,14 @@
     return null;
   };
   const ACTIONS_ALL = [].concat(...Object.values(ACTIONS), ['c_signal', 'c_wait_signal']);
+  const _a = ACTIONS_ALL;
   SW.nodeHook = function (b, h) {
     const id = b.id;
     switch (b.type) {
       case 'c_fly': return { type: 'c_fly', target: b.getFieldValue('T'), id };
       case 'c_mine': case 'c_pickup': case 'c_unload': case 'c_charge': case 'c_drill': case 'c_output': case 'c_split': case 'c_grow': case 'c_repair': return { type: b.type, id };
       case 'c_research': return { type: 'c_research', id };
+      case 'c_take': case 'c_store_out': return { type: b.type, res: b.getFieldValue('R'), id };
       case 'c_signal': case 'c_wait_signal': return { type: b.type, name: String(b.getFieldValue('N') || '').trim().toLowerCase(), id };
       case 'c_sort': return { type: 'c_sort', way: b.getFieldValue('W'), id };
       case 'c_lamp': return { type: 'c_lamp', on: b.getFieldValue('ON') === 'on', id };

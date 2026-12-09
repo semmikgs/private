@@ -198,5 +198,24 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   const before = col.stats.explored || 0; run(col, 300);
   check('Drohne erkundet (' + ((col.stats.explored || 0) - before) + ' Felder)', (col.stats.explored || 0) - before > 20 && !d.error, d.error);
   check('Vorkommen sind ergiebig', col.map.tiles.filter(t => t.dep).every(t => t.amount >= 150)); }
+
+// 15) Lager → Produktion: Basis gibt aufs Band, Drohne holt aus Lager, Silo, Bedingungen
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl += 40; col.stock.zelle += 10; col.stock.erz = 20;
+  const b = col.base();
+  for (let x = b.x + 1; x <= b.x + 6; x++) for (let y = b.y - 1; y <= b.y + 1; y++) { const t = col.tileAt(x, y); t.dep = null; t.type = 'sand'; }
+  for (const x of [b.x + 1, b.x + 2, b.x + 3]) col.build('belt', x, b.y, 0);
+  const ref = col.build('refinery', b.x + 4, b.y).entity;
+  run(col, 35);
+  col.setProgram(b.id, loop([c('c_store_out', { res: 'erz' })]));
+  col.setProgram(ref.id, loop([c('if', { cond: sens('c_can_make', 'stahl'), then: [c('c_process', { recipe: 'stahl' })], else: [c('wait', { ticks: 2 })] })]));
+  run(col, 150);
+  check('Basis gibt Erz aufs Band → Raffinerie (' + ref.input.erz + ' im Eingang, ' + ref.outN + ' Stahl)', ref.outN >= 2 && !b.error && !ref.error, b.error || ref.error);
+  col.stopProgram(b); ref.input.erz = 0; col.setProgram(ref.id, loop([c('c_process', { recipe: 'stahl' })])); run(col, 3);
+  check('Status „fehlt 2 Eisenerz“', /fehlt 2 Eisenerz/.test(ref.status || ''), ref.status);
+  const silo = col.build('silo', b.x - 2, b.y + 3).entity; run(col, 35);
+  const d = col.entities.find(e => e.kind === 'drone'); d.battery = 100; col.stock.eis = 12;
+  col.setProgram(d.id, [fly('base'), c('c_take', { res: 'eis' }), fly('silo'), c('c_unload')]);
+  run(col, 60);
+  check('Drohne holt Eis aus dem Lager und lagert im Silo (' + (silo.store.eis || 0) + ')', silo.store.eis === 5 && col.stock.eis === 7 && !d.error, d.error); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

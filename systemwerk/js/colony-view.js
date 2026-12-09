@@ -121,6 +121,14 @@
       for (let k = 0; k < 5; k++) { const pl = new T.Mesh(new T.ConeGeometry(0.06, 0.18, 6), mat(0x65a30d)); pl.position.set(-0.32 + k * 0.16, 0.15, (k % 2) * 0.12 - 0.06); g.add(pl); }
       parts.lamp = at(box(0.7, 0.03, 0.05, mat(0xc084fc, { emissive: 0xc084fc, emissiveIntensity: 0 })), 0, 0.32, 0); g.add(parts.lamp);
     }
+    if (kind === 'silo') {
+      g.add(at(box(0.86, 0.08, 0.86, M.grey), 0, 0.04, 0));
+      for (const [dx, dz] of [[-0.2, -0.2], [0.2, -0.2], [-0.2, 0.2], [0.2, 0.2]]) {
+        g.add(at(cyl(0.17, 0.17, 0.7, M.white, 12), dx, 0.43, dz));
+        g.add(at(new T.Mesh(new T.SphereGeometry(0.17, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), M.white), dx, 0.78, dz));
+      }
+      parts.level = at(box(0.05, 0.6, 0.05, M.green.clone()), 0.43, 0.38, 0); g.add(parts.level);
+    }
     if (kind === 'lab') {
       g.add(at(box(0.8, 0.32, 0.6, M.white), 0, 0.16, 0));
       const dome = new T.Mesh(new T.SphereGeometry(0.22, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.glass); g.add(at(dome, 0.15, 0.32, 0));
@@ -534,7 +542,8 @@
         }
         if (e.kind === 'electrolysis') { const on = e.action && e.action.type === 'c_split' && e.busy > 0 && e.need; P.bub.visible = !!on; if (on) P.bub.position.y = 0.75 + ((t * 0.8) % 1) * 0.4; }
         if (e.kind === 'greenhouse') P.lamp.material.emissiveIntensity = e.lamp ? 1.5 : 0;
-        if (e.kind === 'lab') P.light.material.emissiveIntensity = e.researching ? 1 + Math.sin(t * 6) * 0.5 : 0;
+        if (e.kind === 'silo') { const k = Math.max(0.05, C.siloTotal(e) / C.SILO_CAP); P.level.scale.y = k; P.level.position.y = 0.08 + 0.3 * k; }
+                if (e.kind === 'lab') P.light.material.emissiveIntensity = e.researching ? 1 + Math.sin(t * 6) * 0.5 : 0;
         if (e.kind === 'radio') { P.light.material.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.5 : 0.1; const k = this.col.lastSignal != null ? (this.col.tick - this.col.lastSignal) / 6 : 9; P.wave.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; P.wave.scale.setScalar(1 + Math.max(0, Math.min(1, k)) * 4); }
         // Schaden
         const dmg = e.hp < 50 && e.kind !== 'drone' && e.kind !== 'belt';

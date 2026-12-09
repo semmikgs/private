@@ -91,7 +91,7 @@
   }
 
   /* ---------- Bauleiste ---------- */
-  const BUILD = ['drone', 'drill', 'belt', 'sorter', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
+  const BUILD = ['drone', 'drill', 'belt', 'sorter', 'silo', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
   const ARROWS = ['→', '↓', '←', '↑'];
   function buildBar() {
     const bb = $('buildbar'); bb.innerHTML = '';
@@ -255,7 +255,7 @@
       btn(e.dirty ? '▶ Übernehmen & starten' : (e.running ? '↻ Neu starten' : '▶ Starten'), apply, e.dirty ? 'dirty' : 'primary', 'Programm übernehmen und von vorn starten');
       if (e.running) btn('■ Stopp', () => { col.stopProgram(e); renderTools(); });
       // gemeinsames Programm für alle Objekte dieser Art
-      const lab = document.createElement('label'); lab.className = 'share';
+      const lab = document.createElement('label'); if (e.kind === 'base') lab.style.display = 'none'; lab.className = 'share';
       lab.innerHTML = '<input type="checkbox"' + (e.own ? '' : ' checked') + '> 🔗 gleiches Programm für alle ' + pluralOf(e.kind);
       lab.title = 'An: Übernehmen gilt für alle ' + pluralOf(e.kind) + ' ohne eigenes Programm – auch für neu gebaute. Aus: nur für dieses Objekt.';
       lab.querySelector('input').onchange = ev => {
@@ -287,6 +287,28 @@
   }
   function confirmDemolish(e) { return global.confirm(e.label + ' wirklich abbauen?'); }
 
+  // Füllbalken
+  const bar = (n, max, col) => '<span class="fbar"><i style="width:' + Math.min(100, Math.round(n / max * 100)) + '%;background:' + col + '"></i></span>';
+  function refineryInfo(e) {
+    let h = '<div class="rezepte">';
+    for (const k in C.RECIPES) {
+      const r = C.RECIPES[k];
+      const ok = Object.keys(r.input).every(i => e.input[i] >= r.input[i]);
+      const aktiv = e.recipe === k || (e.action && e.action.type === 'c_process' && e.action.recipe === k);
+      h += '<div class="rz' + (aktiv ? ' aktiv' : '') + '"><b>' + C.RES[k].name + '</b><span>' +
+        Object.keys(r.input).map(i => '<em class="' + (e.input[i] >= r.input[i] ? 'ok' : 'no') + '">' + r.input[i] + ' ' + C.RES[i].name + '</em>').join(' + ') +
+        ' → 1 ' + C.RES[k].name + '</span><small>' + (r.ticks / 2) + ' s · ⚡ ' + r.energy + (ok ? ' · ✓ möglich' : '') + '</small></div>';
+    }
+    h += '</div><div class="kv wide"><span>Eingang</span>' + ['erz', 'eis', 'silizium'].map(i => C.RES[i].name + ' ' + e.input[i] + '/' + C.REF_IN + ' ' + bar(e.input[i], C.REF_IN, C.RES[i].color)).join(' &nbsp; ') + '</div>' +
+      '<div class="kv wide"><span>Ausgang</span>' + (e.outN ? e.outN + ' ' + C.RES[e.output].name : 'leer') + ' /10 ' + bar(e.outN, 10, '#34d399') + '</div>' +
+      '<div class="desc">Rohstoffe bringen Drohnen („lade ab“) oder Förderbänder. Fertiges holt eine Drohne mit „nimm auf“ – oder die Raffinerie legt es mit „gib aus aufs Band“ auf ein Band.</div>';
+    return h;
+  }
+  function storeInfo(store, cap, titel) {
+    const keys = Object.keys(C.RES).filter(r => (store[r] || 0) >= 1);
+    const total = keys.reduce((a, r) => a + Math.floor(store[r]), 0);
+    return '<div class="kv wide"><span>' + titel + '</span>' + (keys.length ? keys.map(r => C.RES[r].name + ' <b>' + Math.floor(store[r]) + '</b>').join(' · ') : 'leer') + (cap ? ' &nbsp; ' + total + '/' + cap + ' ' + bar(total, cap, '#fbbf24') : '') + '</div>';
+  }
   function renderPanel() {
     const e = col.get(selected);
     if (!e) { closePanel(); return; }
@@ -297,7 +319,9 @@
     if (e.kind === 'drone') h += kv('Akku', Math.round(e.battery) + ' %') + kv('Ladung', e.cargo ? e.cargo.n + ' ' + C.RES[e.cargo.res].name : 'leer');
     if (e.kind === 'drill') h += kv('Rohstoff', e.res ? C.RES[e.res].name : '–') + kv('Puffer', e.buffer + ' / 10') + kv('Vorkommen', (col.tileAt(e.x, e.y) || {}).amount);
     if (e.kind === 'solar') h += kv('Zustand', Math.round(e.hp) + ' %') + kv('Stellung', e.open ? 'ausgeklappt' : 'eingeklappt') + kv('Tageslicht', Math.round(col.daylight() * 100) + ' %');
-    if (e.kind === 'refinery') h += kv('Eingang', 'Erz ' + e.input.erz + ' · Eis ' + e.input.eis + ' · Si ' + e.input.silizium) + kv('Ausgang', e.outN ? e.outN + ' ' + C.RES[e.output].name : 'leer');
+    if (e.kind === 'refinery') h += refineryInfo(e);
+    if (e.kind === 'silo') h += storeInfo(e.store, C.SILO_CAP, 'Lagersilo');
+    if (e.kind === 'base') h += storeInfo(col.stock, null, 'Zentrallager');
     if (e.kind === 'habitat') h += kv('Innen', e.temp.toFixed(1) + ' °C') + kv('Außen', Math.round(col.outsideTemp()) + ' °C') + kv('Heizung', e.heat + ' %') + kv('Zustand', Math.round(e.hp) + ' %');
     if (e.kind === 'battery' || e.kind === 'base') h += kv('Stromspeicher', Math.round(col.grid.stored) + ' / ' + col.grid.cap);
     if (e.kind === 'lab') h += kv('Forschungspunkte', Math.floor(col.research.points)) + kv('Crew', col.crew.length) + kv('Zustand', Math.round(e.hp) + ' %');
@@ -402,6 +426,7 @@
       else if (e.kind === 'drone' && e.battery < 20) txt = '🪫';
       else if (e.kind === 'solar' && e.hp <= 0) txt = '💥';
       else if (e.kind === 'habitat') { txt = e.temp.toFixed(0) + ' °C'; cls += ' lbl'; }
+      else if (e.kind === 'refinery' && e.recipe) txt = '⚙ ' + C.RES[e.recipe].name;
       else if (e.status) txt = '⏳';
       if (!txt) continue;
       const p = view.screenPos(e.x, e.y, e.kind === 'drone' ? 1.5 : 1.4);

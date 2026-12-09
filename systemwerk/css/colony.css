@@ -132,3 +132,12 @@ body.bb-hidden #buildbar { display: none; }
 #warnBar span.bad { background: rgba(127,29,29,0.95); border-color: #f87171; color: #fff; animation: warnPulse 1s infinite; }
 @keyframes warnPulse { 50% { box-shadow: 0 0 18px rgba(248,113,113,0.8); } }
 .res.low { border-color: #f87171; background: rgba(127,29,29,0.7); animation: warnPulse 1s infinite; }
+
+.fbar { display: inline-block; width: 60px; height: 7px; background: rgba(148,163,184,0.2); border-radius: 4px; overflow: hidden; vertical-align: middle; }
+.fbar i { display: block; height: 7px; }
+.p-info .kv.wide { width: 100%; }
+.rezepte { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.rz { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.rz b { color: #fdba74; } .rz.aktiv { border-color: #34d399; box-shadow: 0 0 10px rgba(52,211,153,0.3); }
+.rz em { font-style: normal; } .rz em.ok { color: #6ee7b7; } .rz em.no { color: #fca5a5; }
+.rz small { color: var(--muted); }
