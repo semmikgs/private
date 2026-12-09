@@ -100,7 +100,11 @@
       b.className = 'bb'; b.dataset.kind = k; b.title = d.info;
       b.innerHTML = '<span class="ic">' + d.icon + '</span><span><span class="nm">' + d.name + '</span><span class="cs">' + fmtCost(d.cost) + '</span></span>';
       b.onclick = () => {
-        if (k === 'drone') { if (!col.affordable('drone')) return toast('Nicht genug Material: ' + fmtCost(d.cost)); const r = col.build('drone'); if (r.ok) select(r.entity.id); return; }
+        if (k === 'drone') {
+          if (!col.affordable('drone')) return toast('Nicht genug Material: ' + fmtCost(d.cost));
+          if (!global.confirm('Neue Drohne bauen? Kosten: ' + fmtCost(d.cost))) return;
+          const r = col.build('drone'); if (r.ok) select(r.entity.id); return;
+        }
         buildKind = buildKind === k ? null : k; lineStart = null; updateBuildBar();
         if (buildKind) { closePanel(); toast(k === 'belt' ? 'Förderband: Startfeld antippen, dann Endfeld – die Strecke wird gelegt' : d.name + ': tippe auf ein freies Feld' + (d.onDeposit ? ' mit Vorkommen' : '')); } else view.setGhost(null);
       };

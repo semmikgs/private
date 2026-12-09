@@ -16,7 +16,7 @@
       metal: mat(0x94a3b8, { metalness: 0.6, roughness: 0.4 }), panel: mat(0x1e3a8a, { metalness: 0.5, roughness: 0.25, emissive: 0x0b1a4a, emissiveIntensity: 0.4 }),
       panelBroken: mat(0x7f1d1d, { roughness: 0.9 }), glass: mat(0xbfdbfe, { transparent: true, opacity: 0.55, roughness: 0.1, metalness: 0.2 }),
       glow: mat(0xfbbf24, { emissive: 0xfbbf24, emissiveIntensity: 0.0 }), green: mat(0x22c55e, { emissive: 0x22c55e, emissiveIntensity: 0.6 }),
-      ice: mat(0xbae6fd, { emissive: 0x7dd3fc, emissiveIntensity: 0.25, roughness: 0.2 }), erz: mat(0xb45309, { roughness: 0.9 }),
+      ice: mat(0x38bdf8, { emissive: 0x0ea5e9, emissiveIntensity: 0.35, roughness: 0.2 }), erz: mat(0x6b6461, { emissive: 0x3f3a37, emissiveIntensity: 0.3, roughness: 0.5, metalness: 0.7 }),
       silizium: mat(0xa78bfa, { emissive: 0x6d28d9, emissiveIntensity: 0.3, metalness: 0.4 }), rock: mat(0x7c2d12, { roughness: 1 }),
       ghostOk: new T.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.35 }), ghostBad: new T.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.35 }),
       ring: new T.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.9 }), errRing: new T.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.9 })
@@ -182,7 +182,7 @@
       this.sun = new T.DirectionalLight(0xfff1e0, 1.6);
       this.sun.castShadow = true; this.sun.shadow.mapSize.set(touch ? 1024 : 2048, touch ? 1024 : 2048);
       const sc = this.sun.shadow.camera; sc.left = -24; sc.right = 24; sc.top = 24; sc.bottom = -24; sc.near = 1; sc.far = 80;
-      this.sun.shadow.bias = -0.0008;
+      this.sun.shadow.bias = -0.0015; this.sun.shadow.normalBias = 0.04;
       this.scene.add(this.sun); this.scene.add(this.sun.target);
       this.meshes = new Map();
       this.pickables = [];
@@ -254,7 +254,7 @@
       geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
       geo.computeVertexNormals();
       this.terrain = new T.Mesh(geo, new T.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 1 }));
-      this.terrain.receiveShadow = true;
+      this.terrain.receiveShadow = true; this.terrain.castShadow = true;
       this.scene.add(this.terrain);
       // weite Ebene um die Karte – kein harter Rand
       if (!this.outer) {
@@ -289,8 +289,9 @@
           m.rotation.set(a, a * 2, k * 0.5);
           grp.add(m);
         }
-        const disc = new T.Mesh(new T.CircleGeometry(0.45, 12), new T.MeshBasicMaterial({ color: new T.Color(C.RES[t.dep].color), transparent: true, opacity: 0.18, depthWrite: false }));
-        disc.rotation.x = -Math.PI / 2; disc.position.y = 0.02; grp.add(disc);
+        const DCOL = { eis: 0x0ea5e9, erz: 0xf59e0b, silizium: 0x7c3aed };
+        const disc = new T.Mesh(new T.RingGeometry(0.3, 0.46, 16), new T.MeshBasicMaterial({ color: DCOL[t.dep], transparent: true, opacity: 0.55, depthWrite: false }));
+        disc.rotation.x = -Math.PI / 2; disc.position.y = 0.04; disc.userData.ring = true; grp.add(disc);
         grp.userData = { tile: t, last: -1, x, y };
         this.deposits.add(grp); this.depMeshes.push(grp);
       }
@@ -572,7 +573,7 @@
         d.userData.last = t.amount;
         const k = t.amount <= 0 ? 0 : 0.45 + Math.min(1, t.amount / 200) * 0.65;
         d.visible = t.amount > 0;
-        d.children.forEach((m, i) => { if (m.geometry.type !== 'CircleGeometry') m.scale.setScalar(k * (i < Math.ceil(t.amount / 60) ? 1 : 0.4)); });
+        d.children.forEach((m, i) => { if (!m.userData.ring) m.scale.setScalar(1.3 * k * (i < Math.ceil(t.amount / 60) ? 1 : 0.4)); });
       }
     }
     render(dt, selectedId) {
