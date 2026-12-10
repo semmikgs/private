@@ -58,6 +58,68 @@
     }
   }
 
+  /* ---------- Förderband: Verlauf durch das Sechseck ----------
+     Das Band läuft von der Mitte der Eingangskante über die Feldmitte zur Mitte der Ausgangskante.
+     Gerade (gegenüberliegende Kanten), sanfter Bogen (60°) oder enger Bogen (120°). */
+  const BELT_H = 0.42;
+  const edgeMid = k => ({ x: Math.cos(k * Math.PI / 3) * 0.5, z: Math.sin(k * Math.PI / 3) * 0.5 });
+  function beltCurve(inK, outK, n) {
+    const a = edgeMid(inK), b = edgeMid(outK), pts = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, u = 1 - t;   // quadratische Bézierkurve mit der Feldmitte als Kontrollpunkt
+      pts.push({ x: u * u * a.x + t * t * b.x, z: u * u * a.z + t * t * b.z });
+    }
+    return pts;
+  }
+  const curveAt = (pts, t) => {
+    const f = Math.max(0, Math.min(1, t)) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(f)), k = f - i;
+    const p = pts[i], q = pts[i + 1];
+    return { x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k, ang: Math.atan2(q.z - p.z, q.x - p.x) };
+  };
+  // Quader-Schlauch entlang der Punkte (Breite w, Höhe h, seitlich versetzt um off)
+  function tubeGeo(pts, w, h, y0, off) {
+    const pos = [], idx = [];
+    pts.forEach((p, i) => {
+      const q = pts[Math.min(pts.length - 1, i + 1)], o = pts[Math.max(0, i - 1)];
+      let tx = q.x - o.x, tz = q.z - o.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+      const nx = -tz, nz = tx, cx = p.x + nx * off, cz = p.z + nz * off;
+      for (const [s, y] of [[-1, y0], [1, y0], [1, y0 + h], [-1, y0 + h]]) pos.push(cx + nx * s * w / 2, y, cz + nz * s * w / 2);
+    });
+    for (let i = 0; i < pts.length - 1; i++) for (let f = 0; f < 4; f++) {
+      const a = i * 4 + f, b = i * 4 + (f + 1) % 4, c = a + 4, d = b + 4;
+      idx.push(a, c, b, b, c, d);
+    }
+    const n = pts.length - 1; idx.push(0, 1, 2, 0, 2, 3, n * 4, n * 4 + 2, n * 4 + 1, n * 4, n * 4 + 3, n * 4 + 2);
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    return geo;
+  }
+  const chevGeo = (() => { let g0 = null; return () => { if (!g0) { const sh = new T.Shape(); sh.moveTo(-0.05, -0.08); sh.lineTo(0.06, 0); sh.lineTo(-0.05, 0.08); sh.lineTo(-0.01, 0); sh.closePath(); g0 = new T.ShapeGeometry(sh); g0.rotateX(-Math.PI / 2); } return g0; }; })();
+  function buildBelt(parts, inK, outK) {
+    const tr = parts.track; tr.clear();
+    const pts = beltCurve(inK, outK, 10); parts.curve = pts;
+    const mesh = (geo, m) => { const o = new T.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; tr.add(o); return o; };
+    mesh(tubeGeo(pts, 0.24, 0.07, BELT_H - 0.035, 0), M.dark);
+    mesh(tubeGeo(pts, 0.03, 0.05, BELT_H + 0.02, 0.135), M.orange);
+    mesh(tubeGeo(pts, 0.03, 0.05, BELT_H + 0.02, -0.135), M.orange);
+    // Ständer in der Mitte und an der Eingangskante (dort stützt er auch das Nachbarband)
+    for (const t of [0.08, 0.5]) {
+      const c = curveAt(pts, t), q = new T.Group(); q.position.set(c.x, 0, c.z); q.rotation.y = -c.ang;
+      q.add(at(box(0.05, BELT_H, 0.05, M.metal), 0, BELT_H / 2, 0.1)); q.add(at(box(0.05, BELT_H, 0.05, M.metal), 0, BELT_H / 2, -0.1));
+      q.add(at(box(0.05, 0.04, 0.3, M.metal), 0, BELT_H - 0.06, 0)); q.add(at(box(0.08, 0.03, 0.3, M.metal), 0, 0.015, 0));
+      tr.add(q);
+    }
+    parts.chev = [];
+    for (let k = 0; k < 3; k++) { const m = new T.Mesh(chevGeo(), new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 })); m.position.y = BELT_H + 0.04; tr.add(m); parts.chev.push(m); }
+  }
+  // Eingangskante eines Bands: wo ein Band oder Gebäude hineinliefert
+  function beltIn(col, e) {
+    const straight = (e.dir + 3) % 6, order = [straight, (e.dir + 2) % 6, (e.dir + 4) % 6, (e.dir + 1) % 6, (e.dir + 5) % 6];
+    const nb = k => col.entities.find(x => x.x === e.x + C.DIRS[k].x && x.y === e.y + C.DIRS[k].y && !C.MOB(x.kind));
+    for (const k of order) { const n = nb(k); if (n && (n.kind === 'belt' || n.kind === 'sorter') && n.dir === (k + 3) % 6) return k; }
+    for (const k of order) { const n = nb(k); if (n && n.kind !== 'belt' && n.kind !== 'sorter') return k; }
+    return straight;
+  }
+
   /* ---------- Modelle ---------- */
   function model(kind) {
     materials();
@@ -87,7 +149,7 @@
     if (kind === 'mech') {
       // zweibeiniger Lastenmech; „vorne“ = +x (wie bei der Drohne)
       const body = new T.Group(); g.add(body); parts.body = body;
-      body.scale.setScalar(1.3);
+      body.scale.setScalar(0.95);
       parts.legs = [];
       for (const side of [-1, 1]) {
         const hip = new T.Group(); hip.position.set(0, 0.5, side * 0.15); body.add(hip);
@@ -154,17 +216,9 @@
       g.add(at(box(0.18, 0.2, 0.25, M.white), 0.55, 0.1, 0));
     }
     if (kind === 'belt') {
-      const H = 0.42;
-      for (const x of [-0.32, 0.32]) { g.add(at(box(0.05, H, 0.05, M.metal), x, H / 2, 0)); g.add(at(box(0.05, 0.05, 0.26, M.metal), x, 0.03, 0)); }
-      g.add(at(box(1.0, 0.07, 0.24, M.dark), 0, H, 0));
-      g.add(at(box(1.0, 0.05, 0.03, M.orange), 0, H + 0.04, 0.135)); g.add(at(box(1.0, 0.05, 0.03, M.orange), 0, H + 0.04, -0.135));
-      parts.chev = [];
-      for (let k = 0; k < 3; k++) {
-        const sh = new T.Shape(); sh.moveTo(-0.05, -0.09); sh.lineTo(0.06, 0); sh.lineTo(-0.05, 0.09); sh.lineTo(-0.01, 0); sh.closePath();
-        const m = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 }));
-        m.rotation.x = -Math.PI / 2; m.position.y = H + 0.04; g.add(m); parts.chev.push(m);
-      }
-      parts.item = at(box(0.17, 0.17, 0.17, M.res_erz), 0, H + 0.13, 0); g.add(parts.item);
+      parts.track = new T.Group(); g.add(parts.track);
+      buildBelt(parts, 3, 0);   // Vorschau: gerade, Ausgang Richtung 0 (wird mit der Gruppe gedreht)
+      parts.item = at(box(0.17, 0.17, 0.17, M.res_erz), 0, BELT_H + 0.13, 0); g.add(parts.item);
     }
     if (kind === 'sorter') {
       g.add(at(box(0.85, 0.22, 0.85, M.grey), 0, 0.11, 0));
@@ -224,7 +278,7 @@
     parts.smoke = new T.Group(); parts.smoke.visible = false; g.add(parts.smoke);
     for (let k = 0; k < 3; k++) parts.smoke.add(new T.Mesh(new T.SphereGeometry(0.08, 6, 4), new T.MeshBasicMaterial({ color: 0x3f3f46, transparent: true, opacity: 0.6, depthWrite: false })));
     // unsichtbarer Trefferkörper für die Auswahl (so groß wie das Feld)
-    const HB = { drone: [0.8, 0.6, 0.8], mech: [0.6, 1.0, 0.6], belt: [0.8, 0.6, 0.5], radio: [0.7, 1.6, 0.7], drill: [0.85, 1.2, 0.85] };
+    const HB = { drone: [0.8, 0.6, 0.8], mech: [0.5, 0.8, 0.5], belt: [0.75, 0.6, 0.75], radio: [0.7, 1.6, 0.7], drill: [0.85, 1.2, 0.85] };
     const hb = HB[kind] || [0.95, 0.9, 0.95];
     parts.hit = new T.Mesh(new T.BoxGeometry(hb[0], hb[1], hb[2]), new T.MeshBasicMaterial({ visible: false }));
     parts.hit.position.y = hb[1] / 2;
@@ -628,11 +682,21 @@
           P.inner.material.emissiveIntensity = col.isNight() ? 0.9 : 0.25;
         }
         if (e.kind === 'base') P.light.material.emissiveIntensity = (Math.sin(t * 4) > 0.6) ? 2 : 0.2;
-        if (e.kind === 'belt' || e.kind === 'sorter') {
+        if (e.kind === 'sorter') {
           g.rotation.y = -dirAngle(e.dir || 0);
           P.item.visible = !!e.item;
-          if (e.item) { P.item.material = M['res_' + e.item.res]; if (e.kind === 'belt') P.item.position.x = Math.min(1, e.item.p) - 0.5; }
-          if (P.chev) P.chev.forEach((c, i) => { c.position.x = ((t * 0.5 + i / 3) % 1) - 0.5; });
+          if (e.item) P.item.material = M['res_' + e.item.res];
+        }
+        if (e.kind === 'belt') {
+          // Verlauf neu bauen, wenn sich Ein- oder Ausgang geändert hat (Bogen durchs Sechseck)
+          if ((col.tick !== u.beltTick || !P.curve) && (u.beltTick = col.tick, true)) {
+            const inK = beltIn(col, e), key = inK + ':' + e.dir;
+            if (u.beltKey !== key) { u.beltKey = key; buildBelt(P, inK, e.dir); }
+          }
+          g.rotation.y = 0;
+          P.item.visible = !!e.item;
+          if (e.item) { P.item.material = M['res_' + e.item.res]; const c = curveAt(P.curve, e.item.p); P.item.position.set(c.x, BELT_H + 0.13, c.z); P.item.rotation.y = -c.ang; }
+          P.chev.forEach((m, i) => { const c = curveAt(P.curve, (t * 0.5 + i / 3) % 1); m.position.x = c.x; m.position.z = c.z; m.rotation.y = -c.ang; });
         }
         if (e.kind === 'electrolysis') { const on = e.action && e.action.type === 'c_split' && e.busy > 0 && e.need; P.bub.visible = !!on; if (on) P.bub.position.y = 0.75 + ((t * 0.8) % 1) * 0.4; }
         if (e.kind === 'greenhouse') P.lamp.material.emissiveIntensity = e.lamp ? 1.5 : 0;
