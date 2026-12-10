@@ -153,12 +153,65 @@ function uniqOpts(correct, cands, n=4){
   for(const c of shuffle(cands)){ if(s.size>=n) break; if(c!==undefined && c!==null && String(c)!=="") s.add(String(c)); }
   return shuffle([...s]);
 }
+
+/* ===== Wiederverwendbare Aufgabenbausteine für alle Fächer ===== */
+/* Lückentext: teile = ["Text ", ["Lösung"], " Text …"], extra = Ablenkwörter */
+function lueckentext(titel, teile, extra=[]){
+  const loes = teile.filter(Array.isArray).map(x=>x[0]);
+  const vollText = teile.map(x=>Array.isArray(x)?`<b>${x[0]}</b>`:x).join("");
+  return { q:`Trage die passenden Wörter ein.`, small:true, type:"custom",
+    showAns: "siehe Text unten", ex: vollText, givenText: g=>g.split("|").join(", "),
+    check: g=> g===loes.join("|"),
+    mount(el, submit){
+      const fill=loes.map(()=>null); let act=0;
+      const bank=shuffle([...loes, ...extra]).map((w,i)=>({w,i,used:false}));
+      const draw=()=>{ let gi=0;
+        const html=teile.map(x=>{ if(!Array.isArray(x)) return x; const i=gi++; const b=fill[i];
+          return `<button class="gap ${i===act?"act":""} ${b?"full":""}" data-g="${i}">${b?esc(b.w):"&nbsp;"}</button>`; }).join("");
+        el.innerHTML=`<div class="ltext">${titel?`<b>${titel}</b><br>`:""}${html}</div>
+          <div class="wordbank">${bank.map(b=>`<button class="word" data-w="${b.i}" ${b.used?"disabled":""}>${esc(b.w)}</button>`).join("")}</div>
+          <button class="btn wide" style="margin-top:12px;background:var(--ok);box-shadow:0 4px 0 #1f8a51" data-a="ok">✓ Fertig</button><div class="err center" id="lmsg"></div>`;
+        el.querySelectorAll(".gap").forEach(g=>g.onclick=()=>{ const i=+g.dataset.g; if(fill[i]){ fill[i].used=false; fill[i]=null; } act=i; draw(); });
+        el.querySelectorAll(".word").forEach(w=>w.onclick=()=>{ const b=bank[+w.dataset.w]; if(b.used) return;
+          if(fill[act]) fill[act].used=false; fill[act]=b; b.used=true;
+          const next=fill.findIndex(x=>!x); act= next<0? act : next; draw(); });
+        el.querySelector('[data-a="ok"]').onclick=()=>{ if(fill.some(x=>!x)){ el.querySelector("#lmsg").textContent="Fülle zuerst alle Lücken."; return; }
+          el.querySelectorAll(".gap").forEach((g,i)=>{ g.classList.remove("act"); g.classList.add(fill[i].w===loes[i]?"good":"badg"); });
+          el.querySelectorAll("button").forEach(b=>b.disabled=true);
+          submit(fill.map(x=>x.w).join("|")); };
+      };
+      draw(); } };
+}
+
+/* Reihenfolge: Sätze in richtiger Reihenfolge antippen */
+function reihenfolge(saetze, frage="Was passiert zuerst? Tippe die Sätze in der richtigen Reihenfolge an."){
+  return { q:frage, small:true, type:"custom",
+    showAns: "<ol style='text-align:left;margin:6px 0'>"+saetze.map(s=>`<li>${s}</li>`).join("")+"</ol>",
+    givenText: g=>g.split("|").map(i=>+i+1).join("-"),
+    check: g=> g===saetze.map((_,i)=>i).join("|"),
+    ex:"",
+    mount(el, submit){
+      const order=[]; const mix=shuffle(saetze.map((s,i)=>i));
+      const draw=()=>{
+        el.innerHTML=`<div class="olist">${order.map((i,k)=>`<button class="oitem" data-o="${k}"><span class="onum">${k+1}</span>${saetze[i]}</button>`).join("")||`<p class="muted center" style="margin:6px">Noch nichts ausgewählt</p>`}</div>
+          <div class="opool">${mix.filter(i=>!order.includes(i)).map(i=>`<button class="opt" style="font-size:1.05rem;justify-content:flex-start;text-align:left" data-i="${i}">${saetze[i]}</button>`).join("")}</div>
+          ${order.length===saetze.length?`<button class="btn wide" style="margin-top:12px;background:var(--ok);box-shadow:0 4px 0 #1f8a51" data-a="ok">✓ Fertig</button>`:""}`;
+        el.querySelectorAll(".opool .opt").forEach(b=>b.onclick=()=>{ order.push(+b.dataset.i); draw(); });
+        el.querySelectorAll(".oitem").forEach(b=>b.onclick=()=>{ order.splice(+b.dataset.o,1); draw(); });
+        const ok=el.querySelector('[data-a="ok"]'); if(ok) ok.onclick=()=>{
+          el.querySelectorAll(".oitem").forEach((b,k)=>b.classList.add(order[k]===k?"good":"badg"));
+          el.querySelectorAll("button").forEach(b=>b.disabled=true); ok.remove();
+          submit(order.join("|")); };
+      };
+      draw(); } };
+}
 </script>
 
 <!-- ===== Fächer: hier neue Fach-Dateien eintragen (Reihenfolge = Reihenfolge auf der Startseite) ===== -->
 <script src="faecher/mathe.js"></script>
 <script src="faecher/musik.js"></script>
 <script src="faecher/religion.js"></script>
+<script src="faecher/sachunterricht.js"></script>
 
 <!-- ===== App ===== -->
 <script>

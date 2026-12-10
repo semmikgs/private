@@ -37,3 +37,4 @@ registerFach({ id:"deutsch", name:"Deutsch", icon:"📖", color:"#2fb36d", info:
 
 Weitere Felder: `extra` (Bild/HTML unter der Frage), `ex` (Erklärung nach der Antwort), `small` (kleinere Schrift), `showAns` (Text der richtigen Lösung).
 Helfer aus dem Kern: `r(a,b)`, `pick()`, `shuffle()`, `uniqOpts()`, `BOX`, `esc()`.
+Fertige Aufgabenbausteine: `lueckentext(titel, ["Text ", ["Lösung"], " …"], [Ablenkwörter])`, `reihenfolge([Sätze in richtiger Reihenfolge], frage)`.
