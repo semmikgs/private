@@ -275,12 +275,13 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   ref.input.eis = 2;
   col.setProgram(ref.id, [c('c_abort_after', { secs: 3 }), c('c_process', { recipe: 'stahl' }), c('c_process', { recipe: 'wasser' })]); run(col, 30);
   check('Abbruch-Regel: nach 3 s weiter mit Wasser', ref.outN >= 1 && ref.output === 'wasser' && (col.stats.aborted || 0) >= 1, { out: ref.output, n: ref.outN });
-  col.stock.erz = 79; const d = col.entities.find(e => e.kind === 'drone'); d.battery = 100; d.cargo = { res: 'erz', n: 5 };
+  col.stock.erz = 39; const d = col.entities.find(e => e.kind === 'drone'); d.battery = 100; d.cargo = { res: 'erz', n: 5 };
   col.setProgram(d.id, [fly('base'), c('c_unload')]); run(col, 40);
-  check('Basislager begrenzt (' + col.stock.erz + ')', col.stock.erz === C.BASE_CAP && d.cargo && d.cargo.n === 4 && /Basislager voll/.test(d.status || ''), { st: d.status, cargo: d.cargo, err: d.error });
-  col.stock.erz = 200; run(col, 1); check('Überschuss wird gekappt', col.stock.erz === C.BASE_CAP);
+  check('Basislager begrenzt (' + col.stock.erz + ')', col.stock.erz === col.baseCap() && d.cargo && d.cargo.n === 4 && /Basislager voll/.test(d.status || ''), { st: d.status, cargo: d.cargo, err: d.error });
+  col.stock.erz = 200; run(col, 1); check('Überschuss wird gekappt', col.stock.erz === 40);
+  col.stock.stahl = 40; col.stock.zelle = 10; check('Basis ausbauen → 60', col.upgradeBase().ok && col.baseCap() === 60 && col.base().level === 2);
   // Habitate: Dreieck
-  const hx = b.x + 1, hy = b.y + 2;
+  col.stock.stahl = 40; col.stock.zelle = 10; const hx = b.x + 1, hy = b.y + 2;
   for (const [x, y] of [[hx, hy], [hx + 1, hy], [hx, hy + 1]]) col.build('habitat', x, y);
   run(col, 35);
   const habs = col.entities.filter(e => e.kind === 'habitat');
@@ -296,5 +297,17 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   g.item = { res: 'erz', p: 0 }; g.inFrom = 0; run(col, 3); const first = g.lastOut;
   g.item = { res: 'erz', p: 0 }; run(col, 4);
   check('Greifarm „reihum“ verteilt auf verschiedene Bänder', first != null && g.lastOut != null && first !== g.lastOut, [first, g.lastOut]); }
+
+// 18) Kistenlager am Band (Greifarm), Y-Zusammenführung, Basis-Stufen
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl = 40; col.stock.zelle = 10;
+  const b = col.base();
+  for (let x = b.x + 1; x <= b.x + 6; x++) for (let y = b.y - 2; y <= b.y + 3; y++) { const t = col.tileAt(x, y); if (t) { t.dep = null; t.type = 'sand'; t.hidden = false; } }
+  const dp = col.build('depot', b.x + 4, b.y).entity; const bl = col.build('belt', b.x + 3, b.y, 0).entity; run(col, 35);
+  check('Kistenlager: Band daneben wird Eingang', dp.pin === 3 && col.portState(dp).in);
+  bl.item = { res: 'eis', p: 0.9 }; run(col, 3);
+  check('Kistenlager nimmt Kiste vom Band', (dp.store.eis || 0) === 1);
+  const yb = col.build('belt', b.x + 2, b.y + 2, 0, 'y'); run(col, 4);
+  check('Y-Zusammenführung baubar', yb.ok && yb.entity.shape === 'y');
+  check('Basis Stufe 1 = 40', col.baseCap() === 40); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

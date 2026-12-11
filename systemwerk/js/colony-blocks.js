@@ -81,7 +81,7 @@
     drone: ['c_fly', 'c_mine', 'c_pickup', 'c_take', 'c_unload', 'c_charge', 'c_repair', 'c_abort_after'],
     rover: ['c_drive', 'c_drive_dir', 'c_probe', 'c_charge'],
     tower: ['c_clearance', 'c_catch', 'c_arms_open', 'c_unload_rocket', 'c_load_rocket', 'c_launch'],
-    base: ['c_store_out'], silo: ['c_store_out'],
+    base: ['c_store_out'], silo: ['c_store_out'], depot: ['c_store_out'],
     drill: ['c_drill', 'c_output'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process', 'c_output', 'c_abort_after'],
     sorter: ['c_sort'], electrolysis: ['c_split'], greenhouse: ['c_grow', 'c_lamp'], lab: ['c_research']
   };
@@ -90,7 +90,7 @@
     rover: ['c_scan', 'c_found', 'c_battery', 'c_at'],
     tower: ['c_rocket_wait', 'c_key', 'c_rocket_alt', 'c_rocket_landed', 'c_rocket_cargo', 'c_blocked'],
     drill: ['c_buffer', 'c_out_full', 'c_deposit', 'c_hp'],
-    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
+    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], depot: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
     sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
   };
   const RADIO = ['c_signal', 'c_wait_signal', 'c_got_signal'];

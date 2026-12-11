@@ -46,7 +46,7 @@ body.colony { background: #120804; }
 #log .l { opacity: 0.85; }
 #log .l.warn { color: #fbbf24; } #log .l.bad { color: #fca5a5; } #log .l.good { color: #6ee7b7; }
 
-#panel { --pa: 0.92; position: fixed; top: var(--topH, 56px); right: 0; bottom: 0; width: min(760px, 52vw); background: rgba(10,17,32,var(--pa)); border-left: 1px solid rgba(34,211,238,0.3); transform: translateX(105%); transition: transform .25s ease; z-index: 6; display: flex; flex-direction: column; }
+#panel { --pa: 0.92; position: fixed; top: var(--topH, 56px); right: 0; bottom: 0; width: min(860px, 58vw); background: rgba(10,17,32,var(--pa)); border-left: 1px solid rgba(34,211,238,0.3); transform: translateX(105%); transition: transform .25s ease; z-index: 6; display: flex; flex-direction: column; }
 #panel.open { transform: none; }
 body.panel-open #side { right: calc(min(760px, 52vw) + 12px); }
 .p-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
@@ -168,3 +168,18 @@ body.bb-hidden #buildbar { display: none; }
 #panel .swcat-5 { background-color: #22c55e !important; }
 #panel .swcat-6 { background-color: #eab308 !important; }
 #panel .swcat-7 { background-color: #ec4899 !important; }
+/* Untermenü Förderband */
+.submenu { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 6px; padding: 8px; background: rgba(15,23,42,.96); border: 1px solid #334155; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.submenu .bb { min-width: 210px; }
+#stock .full b { color: #fbbf24; }
+#stock .full { box-shadow: inset 0 0 0 1px #f59e0b; }
+/* Funk-Konsole Rakete */
+#radioHud { position: fixed; left: 50%; transform: translateX(-50%); top: calc(var(--topH, 56px) + 52px); z-index: 30; min-width: 380px; max-width: 560px; padding: 10px 14px; border-radius: 12px; background: rgba(8,15,30,.92); border: 1px solid #0ea5e9; color: #e2e8f0; font-size: 14px; cursor: pointer; box-shadow: 0 8px 24px rgba(0,0,0,.45); }
+#radioHud .rh-t { font-weight: 700; color: #38bdf8; display: flex; justify-content: space-between; gap: 10px; }
+#radioHud code { font: 700 16px 'JetBrains Mono', monospace; letter-spacing: 2px; background: #0f172a; padding: 2px 6px; border-radius: 6px; }
+#radioHud .row { margin-top: 5px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+#radioHud .row > span:first-child { color: #94a3b8; min-width: 92px; }
+#radioHud .bad { color: #f87171; } #radioHud .ok { color: #4ade80; } #radioHud .hint { color: #fbbf24; font-size: 13px; }
+#radioHud .alt { height: 6px; background: #1e293b; border-radius: 3px; flex: 1; position: relative; overflow: hidden; }
+#radioHud .alt i { position: absolute; left: 0; top: 0; bottom: 0; background: #38bdf8; }
+#radioHud .alt b { position: absolute; left: 0; width: 6.7%; top: 0; bottom: 0; background: rgba(74,222,128,.5); }

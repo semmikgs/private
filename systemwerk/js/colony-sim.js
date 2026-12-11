@@ -8,9 +8,11 @@
   const C = SW.Colony = SW.Colony || {};
 
   /* ---------- Konstanten ---------- */
-  const REF_IN = 20, SILO_CAP = 60, DEPOT_CAP = 80, BASE_CAP = 80;   // Basis: höchstens 80 je Sorte
+  const REF_IN = 20, SILO_CAP = 60, DEPOT_CAP = 80;
+  // Basislager in Ausbaustufen: 40 / 60 / 80 je Sorte
+  const BASE_CAPS = [0, 40, 60, 80], BASE_UP = { 2: { stahl: 15, zelle: 4 }, 3: { stahl: 30, zelle: 8, silizium: 6 } };
   // Anschlüsse: je Gebäude genau ein Eingang und ein Ausgang (Richtung 0–5)
-  const PORTS = { drill: { out: 0 }, refinery: { in: 3, out: 0 }, silo: { in: 3, out: 0 }, base: { in: 3, out: 0 } };
+  const PORTS = { drill: { out: 0 }, refinery: { in: 3, out: 0 }, silo: { in: 3, out: 0 }, depot: { in: 3, out: 0 }, base: { in: 3, out: 0 } };
   const siloTotal = s => Object.values(s.store || {}).reduce((a, b) => a + b, 0);
 
   const SOL = 300;                 // Takte pro Sol (Marstag)
@@ -31,14 +33,14 @@
     drone: { name: 'Drohne', icon: '🚁', cost: { stahl: 4, zelle: 1 }, programmable: true, mobile: true, info: 'Fliegt, baut ab und transportiert bis zu 5 Einheiten. Braucht Akku.' },
     rover: { name: 'Mars-Rover', icon: '🚙', cost: { stahl: 8, zelle: 2 }, programmable: true, mobile: true, info: 'Erkundungsfahrzeug mit Sensoren: misst Signale von verborgenen Vorkommen und nimmt Bohrproben. Nur so findest du neue Eis-, Erz- und Silizium-Vorkommen. Fährt langsam, braucht wenig Akku.' },
     tower: { name: 'Startturm', icon: '🗼', cost: null, programmable: true, info: 'Start- und Landeturm für die Nachschub-Rakete. Er empfängt die verschlüsselte Landeanfrage, gibt die Landung frei, fängt die Rakete mit seinen Armen, entlädt sie und startet sie wieder.' },
-    depot: { name: 'Kistenlager', icon: '📦', cost: { stahl: 4 }, programmable: false, info: 'Stellplatz für bis zu 80 Teile in Kisten. Drohnen laden hier ab („lade ab“) und holen mit „nimm aus Lager“.' },
+    depot: { name: 'Kistenlager', icon: '📦', cost: { stahl: 4 }, programmable: true, info: 'Stellplatz für bis zu 80 Teile in Kisten. Drohnen laden hier ab. Liegt ein Band daneben, nimmt ein kleiner Greifarm Kisten vom Band und legt auf Befehl Kisten aufs Band.' },
     drill: { name: 'Bohrer', icon: '⛏️', cost: { stahl: 5 }, programmable: true, onDeposit: true, info: 'Steht auf einem Vorkommen und bohrt Rohstoffe in seinen Puffer (max. 10).' },
     solar: { name: 'Solarfeld', icon: '☀️', cost: { stahl: 3, zelle: 2 }, programmable: true, info: 'Erzeugt tagsüber Strom. Im Sturm einklappen, sonst wird es beschädigt.' },
     battery: { name: 'Akku', icon: '🔋', cost: { stahl: 4, zelle: 1 }, programmable: false, info: 'Speichert 200 Energie für die Nacht.' },
     refinery: { name: 'Raffinerie', icon: '🏭', cost: { stahl: 8, zelle: 2 }, programmable: true, info: 'Verarbeitet Rohstoffe: Erz → Stahl, Eis → Wasser, Silizium → Solarzelle.' },
     habitat: { name: 'Habitat', icon: '🛖', cost: { stahl: 10, zelle: 2 }, programmable: true, info: 'Wohnmodul für 2 Kolonisten. Braucht Wasser für die Lebenserhaltung und 15–28 °C (Heizung kostet Strom). 3 Habitate, die sich gegenseitig berühren, werden zum Großhabitat (3 Plätze je Modul, hält Wärme besser); 7 als Blume zur Kuppelstadt (4 Plätze).' },
     belt: { name: 'Förderband', icon: '➡️', cost: { stahl: 1 }, programmable: false, directional: true, info: 'Transportiert Material in Pfeilrichtung. Bohrer und Raffinerie legen mit „gib aus“ darauf ab.' },
-    sorter: { name: 'Greifarm', icon: '🦾', cost: { stahl: 3, zelle: 1 }, programmable: true, directional: true, info: 'Verbindungsstück zwischen Bändern: Der Greifarm nimmt Teile vom ankommenden Band und legt sie auf ein angrenzendes wegführendes Band – welches, bestimmt sein Programm. Ohne Programm: geradeaus.' },
+    sorter: { name: 'Sortierer', icon: '🦾', cost: { stahl: 3, zelle: 1 }, programmable: true, directional: true, info: 'Sortierer mit Greifarm – Verbindungsstück zwischen Bändern: Er nimmt Teile vom ankommenden Band und legt sie auf ein angrenzendes wegführendes Band – welches, bestimmt sein Programm. Ohne Programm: geradeaus.' },
     electrolysis: { name: 'Elektrolyse', icon: '🫧', cost: { stahl: 6, zelle: 2 }, programmable: true, info: 'Spaltet Wasser aus dem Lager in Sauerstoff für die Crew. Braucht viel Strom.' },
     lab: { name: 'Labor', icon: '🔬', cost: { stahl: 8, zelle: 3 }, programmable: true, info: 'Hier forscht die Crew (mindestens 1 Kolonist nötig). Forschungspunkte schalten neue Technik frei.' },
     radio: { name: 'Funkmast', icon: '📡', cost: { stahl: 4, zelle: 2 }, programmable: false, info: 'Mit einem Funkmast können sich alle Objekte Signale schicken.' },
@@ -104,7 +106,7 @@
       unlock: [], goals: ['autark'], storms: true, events: true }
   ];
   const ALWAYS = ['base'];
-  Object.assign(C, { REF_IN, SILO_CAP, DEPOT_CAP, BASE_CAP, PORTS, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
+  Object.assign(C, { REF_IN, SILO_CAP, DEPOT_CAP, BASE_CAPS, BASE_UP, PORTS, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
 
   function mulberry32(a) {
     return function () {
@@ -283,7 +285,7 @@
       return null;
     }
     affordable(kind) { const cost = KINDS[kind].cost || {}; return Object.keys(cost).every(r => this.stock[r] >= cost[r]); }
-    build(kind, x, y, dir) {
+    build(kind, x, y, dir, shape) {
       const why = this.canBuild(kind, x, y);
       if (why) return { ok: false, msg: why };
       if (!this.affordable(kind)) return { ok: false, msg: 'Nicht genug Material' };
@@ -291,7 +293,7 @@
       for (const r in cost) this.stock[r] -= cost[r];
       let e;
       if (MOB(kind)) { const b = this.base(), d = DIRS[Math.floor(this.rng() * 6)]; e = this.add(kind, b.x + d.x * 0.6, b.y + d.y * 0.6); }
-      else { const p = HEX.round(x, y); e = this.add(kind, p.x, p.y, KINDS[kind].directional ? { dir: (dir || 0) % 6 } : null); e.building = kind === 'belt' ? 3 : 30; }
+      else { const p = HEX.round(x, y); e = this.add(kind, p.x, p.y, KINDS[kind].directional ? Object.assign({ dir: (dir || 0) % 6 }, shape ? { shape } : {}) : null); e.building = kind === 'belt' ? 3 : 30; }
       if (this.shareOff && this.shareOff[kind]) e.own = true;
       if (kind === 'belt') this.autoPorts(e);
       if (!e.own && this.shared[kind] && this.shared[kind].state && this.compile) { try { this.setProgram(e.id, this.compile(this.shared[kind].state), this.shared[kind].state); } catch (err) { /* */ } }
@@ -323,6 +325,7 @@
       if (kind === 'silo' || kind === 'depot') Object.assign(e, { store: {} });
       if (kind === 'habitat') Object.assign(e, { temp: 18, heat: 0 });
       if (kind === 'tower') Object.assign(e, { arms: 'open' });
+      if (kind === 'base') e.level = 1;
       if (kind === 'belt' || kind === 'sorter') Object.assign(e, { dir: e.dir || 0, item: null });
       if (PORTS[kind]) { if (PORTS[kind].in != null && e.pin == null) e.pin = PORTS[kind].in; if (e.pout == null) e.pout = PORTS[kind].out; }
       if (kind === 'greenhouse') Object.assign(e, { lamp: false, growth: 0 });
@@ -568,7 +571,7 @@
           if (!b) return err('Hier steht kein Gebäude zum Abladen.');
           if (b.kind === 'base') {
             const room = this.baseRoom(e.cargo.res);
-            if (room < 1) { e.busy = 2; e.retry = true; e.status = 'blockiert: Basislager voll (' + BASE_CAP + ' ' + RES[e.cargo.res].name + ') – baue ein Lagersilo'; return; }
+            if (room < 1) { e.busy = 2; e.retry = true; e.status = 'blockiert: Basislager voll (' + this.baseCap() + ' ' + RES[e.cargo.res].name + ') – baue ein Lagersilo'; return; }
             const n2 = Math.min(room, e.cargo.n);
             this.stock[e.cargo.res] += n2;
             this.stats.delivered[e.cargo.res] = (this.stats.delivered[e.cargo.res] || 0) + n2;
@@ -604,7 +607,7 @@
           return;
         }
         case 'c_store_out': {
-          if (e.kind !== 'base' && e.kind !== 'silo') return err('Nur die Basis und Lagersilos geben Material aufs Band.');
+          if (!['base', 'silo', 'depot'].includes(e.kind)) return err('Nur die Basis und Lager geben Material aufs Band.');
           const res = n.res;
           const have = e.kind === 'base' ? Math.floor(this.stock[res]) : (e.store[res] || 0);
           if (have < 1) { e.busy = 2; e.status = 'wartet: kein ' + RES[res].name + ' im Lager'; return; }
@@ -683,7 +686,7 @@
           return;
         }
         case 'c_sort': {
-          if (e.kind !== 'sorter') return err('Nur ein Greifarm kann Teile weitergeben.');
+          if (e.kind !== 'sorter') return err('Nur ein Sortierer kann Teile weitergeben.');
           if (!e.item) { e.busy = 1; return; }
           let ok = false;
           if (n.way === 'any') {   // nächstes freie, wegführende Band (reihum)
@@ -738,6 +741,7 @@
             if (R.phase !== 'wait') { e.busy = 2; e.retry = true; e.status = 'wartet: keine Landeanfrage'; return; }
             e.status = null;
             const got = (this.cipher ? this.cipher.output : '').trim().toUpperCase();
+            R.lastSent = got; R.lastOk = got === R.msg.plain; R.sentAt = this.tick;
             if (got === R.msg.plain) { R.phase = 'descent'; R.alt = 120; this.note('✅ Landefreigabe korrekt: „' + got + '“ – die Rakete sinkt. Fangarme rechtzeitig schließen!', 'good'); this.stats.decoded = (this.stats.decoded || 0) + 1; }
             else { R.fails++; this.note('❌ Falsche Landefreigabe „' + got + '“ – die Rakete wartet weiter.', 'warn'); if (this.cipher) this.cipher.output = ''; }
             e.busy = 4; return;
@@ -1063,7 +1067,16 @@
       do b[key] = (b[key] + 1) % 6; while (b[key] === b[other]);
     }
     // Kapazität der Basis
-    baseRoom(res) { return Math.max(0, BASE_CAP - Math.floor(this.stock[res] || 0)); }
+    baseCap() { const b = this.base(); return BASE_CAPS[(b && b.level) || 1]; }
+    baseRoom(res) { return Math.max(0, this.baseCap() - Math.floor(this.stock[res] || 0)); }
+    upgradeBase() {
+      const b = this.base(), lv = (b.level || 1) + 1, cost = BASE_UP[lv];
+      if (!cost) return { ok: false, msg: 'Die Basis ist schon voll ausgebaut.' };
+      for (const r in cost) if ((this.stock[r] || 0) < cost[r]) return { ok: false, msg: 'Nicht genug ' + RES[r].name + ' (' + cost[r] + ' nötig)' };
+      for (const r in cost) this.stock[r] -= cost[r];
+      b.level = lv; this.note('🏗 Basis auf Stufe ' + lv + ' ausgebaut – Lager jetzt ' + BASE_CAPS[lv] + ' je Sorte.', 'good');
+      return { ok: true };
+    }
     // Teil eines Bands/Sortierers in Richtung d weitergeben
     pushFrom(e, d) {
       const x = e.x + DIRS[d].x, y = e.y + DIRS[d].y;
@@ -1076,6 +1089,7 @@
       else if (t.kind === 'base') { if (this.baseRoom(it.res) < 1) return false; this.stock[it.res] += 1; this.stats.delivered[it.res] = (this.stats.delivered[it.res] || 0) + 1; this.stats.beltIn++; this.emit('deliver', { res: it.res, n: 1 }); }
       else if (t.kind === 'refinery') { if (!RAW.includes(it.res) || t.input[it.res] >= REF_IN) return false; t.input[it.res]++; }
       else if (t.kind === 'silo') { if (siloTotal(t) >= SILO_CAP) return false; t.store[it.res] = (t.store[it.res] || 0) + 1; }
+      else if (t.kind === 'depot') { if (siloTotal(t) >= DEPOT_CAP) return false; t.store[it.res] = (t.store[it.res] || 0) + 1; }
       else return false;
       e.item = null;
       return true;
@@ -1271,9 +1285,11 @@
       this.updateHabitats();
       this.updateCrew();
       // Basislager ist begrenzt: Überschuss geht verloren
-      for (const r in this.stock) if (this.stock[r] > BASE_CAP) {
-        this.stock[r] = BASE_CAP;
-        if (!this.capWarned || this.tick - this.capWarned > SOL) { this.capWarned = this.tick; this.note('📦 Basislager voll (' + RES[r].name + ' ' + BASE_CAP + ') – Überschuss geht verloren. Baue Lagersilos.', 'warn'); }
+      const cap = this.baseCap();
+      for (const r in this.stock) if (this.stock[r] > cap) {
+        this.stats.lost = (this.stats.lost || 0) + (this.stock[r] - cap);
+        this.stock[r] = cap;
+        if (!this.capWarned || this.tick - this.capWarned > SOL) { this.capWarned = this.tick; this.note('📦 Basislager voll (' + RES[r].name + ' ' + cap + ') – Überschuss geht verloren. Verteile auf Lager oder baue die Basis aus.', 'warn'); }
       }
       if (this.grid.short) { this.stats.shortTicks++; if (!this.wasShort) this.note('⚡ Stromknappheit! Verbraucher stehen still.', 'warn'); }
       this.wasShort = this.grid.short;
@@ -1290,7 +1306,7 @@
         shared: this.shared, shareOff: this.shareOff || {}, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
           const o = { id: e.id, kind: e.kind, x: e.x, y: e.y, label: e.label, hp: e.hp, state: e.state, building: e.building };
-          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store', 'pin', 'pout', 'abortAfter', 'arms', 'lastProbe']) if (e[k] !== undefined) o[k] = e[k];
+          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store', 'pin', 'pout', 'abortAfter', 'arms', 'lastProbe', 'level', 'shape']) if (e[k] !== undefined) o[k] = e[k];
           return o;
         })
       };

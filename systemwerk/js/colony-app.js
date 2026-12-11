@@ -7,6 +7,7 @@
   const SAVE_KEY = n => 'systemwerk-kolonie-' + n;
 
   let col = null, view = null, ws = null;
+  let buildShape = null;   // 'y' = Y-Zusammenführung
   let buildDir = 0, lineStart = null, snapshots = [], wsBase = null, selected = null, buildKind = null, speed = 1, acc = 0, lastT = 0, slot = 1, wsFor = null, loadingWs = false, lastSolSaved = 0;
 
   /* ---------- Hilfen ---------- */
@@ -28,6 +29,8 @@
       if (ev.newItem) lastCat = ev.newItem; else if (Date.now() - catClickAt < 400) lastCat = null;   // nur bewusstes Zuklappen vergisst die Rubrik
     });
     const tbx = ws.getToolbox(), f = tbx && tbx.getFlyout(); if (!f) return;
+    const show = f.show.bind(f);
+    f.show = function (c) { const r = show(c); setTimeout(clearOfFlyout, 0); return r; };
     const hide = f.hide.bind(f);
     f.hide = function () {
       hide();
@@ -48,7 +51,7 @@
     C.initBlocks();
     ws = B.inject('cblockly', {
       toolbox: C.toolboxFor('drone'), media: 'vendor/media/', renderer: 'zelos', theme: SW.theme, trashcan: true, sounds: false,
-      zoom: { controls: true, wheel: true, startScale: 0.8, maxScale: 1.6, minScale: 0.4 }, move: { scrollbars: true, drag: true, wheel: false }
+      zoom: { controls: true, wheel: true, startScale: 0.8, maxScale: 1.6, minScale: 0.4, scaleSpeed: 1.08 }, move: { scrollbars: true, drag: true, wheel: false }
     });
     SW.registerWorkspaceButtons(ws);
     // Rubrik bleibt offen, bis man sie erneut antippt oder eine andere öffnet
@@ -122,7 +125,7 @@
   }
 
   /* ---------- Bauleiste ---------- */
-  const BUILD = ['drone', 'rover', 'drill', 'belt', 'sorter', 'silo', 'depot', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
+  const BUILD = ['drone', 'rover', 'drill', 'belt', 'silo', 'depot', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
   const ARROWS = ['→', '↘', '↙', '←', '↖', '↗'];   // 6 Richtungen im Sechseck-Raster
   function buildBar() {
     const bb = $('buildbar'); bb.innerHTML = '';
@@ -137,7 +140,8 @@
           if (!global.confirm('Neue' + (k === 'rover' ? 'n Rover' : ' Drohne') + ' bauen? Kosten: ' + fmtCost(d.cost))) return;
           const r = col.build(k); if (r.ok) select(r.entity.id); else toast(r.msg); return;
         }
-        buildKind = buildKind === k ? null : k; lineStart = null; updateBuildBar();
+        if (k === 'belt') return beltMenu(b);
+        buildShape = null; buildKind = buildKind === k ? null : k; lineStart = null; updateBuildBar();
         if (buildKind) { closePanel(); toast(k === 'belt' ? 'Förderband: im Gebäude starten (z. B. Bohrer) und im Gebäude enden (z. B. Raffinerie) – dann ist es an Aus- und Eingang angeschlossen.' : d.name + ': tippe auf ein freies Feld' + (d.onDeposit ? ' mit Vorkommen' : '')); } else view.setGhost(null);
       };
       bb.appendChild(b);
@@ -147,14 +151,36 @@
     r.onclick = () => { buildDir = (buildDir + 1) % 6; updateBuildBar(); };
     bb.appendChild(r);
   }
+  // Untermenü Förderband: normales Band, Y-Zusammenführung, Sortierer
+  function beltMenu(btn) {
+    let m = $('beltMenu');
+    if (m) { m.remove(); return; }
+    m = document.createElement('div'); m.id = 'beltMenu'; m.className = 'submenu';
+    const items = [
+      ['➡️', 'Förderband', 'Strecke legen: im Gebäude starten, im Gebäude enden', () => { buildKind = 'belt'; buildShape = null; toast('Förderband: im Gebäude starten (z. B. Bohrer) und im Gebäude enden (z. B. Raffinerie) – dann ist es an Aus- und Eingang angeschlossen.'); }],
+      ['🔀', 'Y-Zusammenführung', 'zwei Bänder werden zu einem – Richtung mit R drehen', () => { buildKind = 'belt'; buildShape = 'y'; toast('Y-Zusammenführung: Feld antippen. Der Pfeil zeigt den Ausgang, die beiden schrägen Seiten dahinter sind die Eingänge (R = drehen).'); }],
+      ['🦾', 'Sortierer', 'Greifarm verteilt Teile per Programm auf Bänder', () => { if (!col.unlocked('sorter')) return toast('Sortierer ist noch nicht freigeschaltet'); buildKind = 'sorter'; buildShape = null; toast('Sortierer: Feld zwischen den Bändern antippen, Pfeil = geradeaus (R = drehen)'); }]
+    ];
+    for (const [ic, nm, tip, fn] of items) {
+      const k = nm === 'Sortierer' ? 'sorter' : 'belt', it = document.createElement('button');
+      it.className = 'bb'; it.title = tip;
+      it.innerHTML = '<span class="ic">' + ic + '</span><span><span class="nm">' + nm + '</span><span class="cs">' + fmtCost(C.KINDS[k].cost) + '</span></span>';
+      if (k === 'sorter' && !col.unlocked('sorter')) it.classList.add('no');
+      it.onclick = () => { m.remove(); lineStart = null; closePanel(); fn(); updateBuildBar(); };
+      m.appendChild(it);
+    }
+    const r = btn.getBoundingClientRect();
+    m.style.left = (r.right + 6) + 'px'; m.style.top = r.top + 'px';
+    document.body.appendChild(m);
+  }
   function updateBuildBar() {
     const rb = $('rotBtn');
-    if (rb) { rb.style.display = buildKind && C.KINDS[buildKind].directional ? '' : 'none'; rb.textContent = '↻ Richtung ' + ARROWS[buildDir]; }
+    if (rb) { rb.style.display = buildKind && C.KINDS[buildKind].directional && (buildKind !== 'belt' || buildShape) ? '' : 'none'; rb.textContent = '↻ Richtung ' + ARROWS[buildDir]; }
     for (const b of $('buildbar').children) {
       const k = b.dataset.kind;
       if (!k) continue;
       b.style.display = col.unlocked(k) ? '' : 'none';
-      b.classList.toggle('on', buildKind === k);
+      b.classList.toggle('on', buildKind === k || (k === 'belt' && buildKind === 'sorter'));
       b.classList.toggle('no', !col.affordable(k));
     }
   }
@@ -166,6 +192,7 @@
       if (!hit) return;
       const tile = hit.tile || (hit.entity != null ? C.HEX.round(col.get(hit.entity).x, col.get(hit.entity).y) : null);
       if (!tile) return;
+      if (buildKind === 'belt' && buildShape === 'y') { const r = col.build('belt', tile.x, tile.y, buildDir, 'y'); if (!r.ok) toast(r.msg); updateBuildBar(); return; }
       if (buildKind === 'belt') return beltTap(tile);
       const r = col.build(buildKind, tile.x, tile.y, buildDir);
       if (!r.ok) return toast(r.msg);
@@ -225,7 +252,7 @@
     if (!tile) return view.setGhost(null);
     let dir = buildDir;
     if (buildKind === 'belt' && lineStart && (lineStart.x !== tile.x || lineStart.y !== tile.y)) { const pts = beltPath(lineStart, tile); dir = pts[pts.length - 1].dir; }
-    view.setGhost(buildKind, tile, !col.canBuild(buildKind, tile.x, tile.y) && col.affordable(buildKind), dir);
+    view.setGhost(buildKind === 'belt' && buildShape === 'y' ? 'belt_y' : buildKind, tile, !col.canBuild(buildKind, tile.x, tile.y) && col.affordable(buildKind), dir);
   }
 
   /* ---------- Objekt-Panel ---------- */
@@ -257,11 +284,23 @@
     if (k.programmable && autoPause() && speed > 0) { resumeSpeed = speed; setSpeed(0); toast('⏸ Pause, solange du programmierst'); }
   }
   // Programm oben links anzeigen (Start-Block oben statt mittig)
+  function flyoutPx() { const f = ws.getToolbox() && ws.getToolbox().getFlyout(); return Math.max(300, f && f.isVisible() ? f.getWidth() : 0); }
+  // Klappt eine Rubrik auf, rückt das Programm nach rechts, damit es nicht verdeckt wird
+  function clearOfFlyout() {
+    const f = ws.getToolbox() && ws.getToolbox().getFlyout(); if (!f || !f.isVisible()) return;
+    const tops = ws.getTopBlocks(true); if (!tops.length) return;
+    const bb = ws.getBlocksBoundingBox(), v = ws.getMetricsManager().getViewMetrics(true);
+    const need = v.left + (f.getWidth() + 24) / ws.scale;
+    if (bb.left >= need) return;
+    const was = loadingWs; loadingWs = true; B.Events.disable();
+    try { for (const b of tops) b.moveBy(need - bb.left, 0); } finally { B.Events.enable(); setTimeout(() => { loadingWs = was; }, 0); }
+  }
   function scrollTop() {
     const tops = ws.getTopBlocks(true); if (!tops.length) return ws.scrollCenter();
     // Blöcke in die linke obere Ecke der Ansicht schieben (ohne „geändert“-Markierung)
     const bb = ws.getBlocksBoundingBox(), v = ws.getMetricsManager().getViewMetrics(true);
-    const dx = v.left + 24 - bb.left, dy = v.top + 24 - bb.top;
+    const fw = (flyoutPx() + 24) / ws.scale;   // Platz für die aufgeklappte Rubrik lassen
+    const dx = v.left + fw - bb.left, dy = v.top + 24 - bb.top;
     if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
     const was = loadingWs; loadingWs = true; B.Events.disable();
     try { for (const b of tops) b.moveBy(dx, dy); } finally { B.Events.enable(); setTimeout(() => { loadingWs = was; }, 0); }
@@ -339,6 +378,7 @@
       col.stock.stahl -= 2; e.hp = 100; toast(e.label + ' repariert'); renderTools();
     });
     if (e.kind === 'belt' || e.kind === 'sorter') btn('↻ Drehen', () => { e.dir = (e.dir + 1) % 6; renderPanel(); });
+    if (e.kind === 'base' && C.BASE_UP[(e.level || 1) + 1]) { const lv = (e.level || 1) + 1; btn('🏗 Ausbauen auf Stufe ' + lv + ' (' + fmtCost(C.BASE_UP[lv]) + ')', () => { const r = col.upgradeBase(); toast(r.ok ? '🏗 Basis Stufe ' + lv + ': Lager ' + C.BASE_CAPS[lv] + ' je Sorte' : r.msg); renderPanel(); }, 'primary', 'Mehr Lagerplatz: Stufe 2 = 60, Stufe 3 = 80 je Sorte'); }
     if (e.pin != null) btn('↻ Eingang drehen', () => { col.rotatePort(e, 'in'); renderPanel(); }, 'ghost', 'Der Eingang (blauer Anschluss) wandert eine Seite weiter');
     if (e.pout != null) btn('↻ Ausgang drehen', () => { col.rotatePort(e, 'out'); renderPanel(); }, 'ghost', 'Der Ausgang (oranger Anschluss) wandert eine Seite weiter');
     if (e.kind !== 'base' && e.kind !== 'tower') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
@@ -396,7 +436,10 @@
       if (R.phase === 'landed') h += kv('Fracht', Object.keys(R.cargo).filter(r => R.cargo[r] > 0).map(r => R.cargo[r] + ' ' + C.RES[r].name).join(', ') || 'leer');
       if (col.autoTower()) h += '<div class="kv wide"><span>Hinweis</span>In Kapitel 1 arbeitet der Turm noch automatisch. Ab Kapitel 2 musst du ihn programmieren.</div>';
     }
-    if (e.kind === 'base') h += '<div class="kv wide"><span>Lager</span>höchstens ' + C.BASE_CAP + ' je Sorte – für mehr: Lagersilos bauen</div>';
+    if (e.kind === 'base') {
+      const lv = e.level || 1, up = C.BASE_UP[lv + 1];
+      h += kv('Ausbaustufe', lv + ' von 3') + '<div class="kv wide"><span>Lager</span>höchstens ' + C.BASE_CAPS[lv] + ' je Sorte – Überschuss geht verloren. Verteile auf Lagersilos/Kistenlager' + (up ? ' oder baue die Basis aus.' : '.') + '</div>';
+    }
     const w = work(e);
     if (w) h += '<div class="kv wide"><span>Arbeit</span>' + bar(w.pct, 100, '#22d3ee') + ' ' + w.pct + ' % · noch ' + w.rest + ' s</div>';
     if (e.kind === 'rover') h += kv('Akku', Math.round(e.battery) + ' %') + kv('Signale', ['eis', 'erz', 'silizium'].map(r => C.RES[r].name + ' ' + col.signal(e, r)).join(' · ')) + kv('letzte Probe', e.lastProbe == null ? '–' : e.lastProbe ? 'fündig ✅' : 'nichts');
@@ -443,6 +486,42 @@
   }
   // Vorräte der Crew: reichen sie noch einen Sol?
   const warned = {};
+  // Funk-Konsole: was die Rakete sendet, was der Turm antwortet, was zu tun ist
+  let radioKey = '';
+  function renderRadio() {
+    const R = col.rocket, hud = $('radioHud');
+    if (!R || R.phase === 'none') { if (!hud.hidden) hud.hidden = true; radioKey = ''; return; }
+    const tw = col.tower(), auto = col.autoTower(), out = col.cipher ? col.cipher.output : '';
+    const H = n => Math.max(0, Math.ceil(n / C.SOL * 24));
+    let h = '';
+    if (R.phase === 'wait') {
+      h += '<div class="rh-t"><span>📡 Rakete im Anflug – Landeanfrage</span><span>Stufe ' + R.msg.lvl + '</span></div>';
+      h += '<div class="row"><span>Empfangen</span><code>' + R.msg.enc + '</code></div>';
+      h += '<div class="row"><span>Schlüssel</span>' + (R.msg.lvl < 3 ? R.msg.key + ' (Sensor 🔑)' : 'geheim – alle Verschiebungen probieren, Klartext beginnt mit „LANDE“') + '</div>';
+      h += '<div class="row"><span>Turm-Ausgabe</span><code>' + (out || '–') + '</code></div>';
+      if (R.lastSent != null) h += '<div class="row"><span>Gesendet</span><code>' + (R.lastSent || '(leer)') + '</code> ' + (R.lastOk ? '<b class="ok">✓ richtig</b>' : '<b class="bad">✗ falsch – die Rakete landet so nicht</b>') + '</div>';
+      const prog = tw && tw.running;
+      h += '<div class="row hint">' + (auto ? 'Kapitel 1: Der Turm gibt die Landung noch selbst frei.'
+        : !tw ? 'Kein Startturm – die Rakete kann nicht landen!'
+        : !prog ? '⚠ Der Startturm hat kein laufendes Programm. Tippe hier, entschlüssele die Nachricht und sende sie mit „📡 sende Ausgabe als Landefreigabe“.'
+        : R.lastSent == null ? 'Der Turm arbeitet … noch keine Freigabe gesendet.' : 'Prüfe die Turm-Ausgabe: Sie muss genau der Klartext sein.')
+        + ' Die Rakete wartet noch ' + H(2 * C.SOL - (col.tick - R.t)) + ' h.</div>';
+    } else if (R.phase === 'descent' || R.phase === 'abort') {
+      const k = Math.min(100, R.alt / 120 * 100);
+      h += '<div class="rh-t"><span>' + (R.phase === 'abort' ? '↗ Abbruch – die Rakete setzt neu an' : '⬇ Sinkflug – Fangarme rechtzeitig schließen!') + '</span><span>' + Math.round(R.alt) + ' m</span></div>';
+      h += '<div class="row"><span>Höhe</span><div class="alt"><b></b><i style="width:' + k + '%"></i></div></div>';
+      h += '<div class="row"><span>Fangarme</span>' + (tw && tw.arms === 'closed' ? 'geschlossen' : 'offen') + '</div>';
+      h += '<div class="row hint">Grüner Bereich = höchstens 8 m: Erst dann „🦾 Fangarme schließen“. Zu früh → Abbruch, zu spät → harte Landung.</div>';
+    } else if (R.phase === 'landed') {
+      const left = Object.keys(R.cargo).filter(r => R.cargo[r] > 0).map(r => R.cargo[r] + ' ' + C.RES[r].name).join(', ');
+      h += '<div class="rh-t"><span>🛬 Rakete am Turm</span><span>' + (R.samples ? R.samples + ' Probenkisten an Bord' : '') + '</span></div>';
+      h += '<div class="row"><span>Fracht</span>' + (left || 'leer') + '</div>';
+      h += '<div class="row hint">' + (left ? '„📦 entlade Rakete nach …“ – achte auf Platz im Lager.' : 'Leer: „🚀 Rakete starten“, damit die nächste kommen kann.') + '</div>';
+    } else h += '<div class="rh-t"><span>' + (R.phase === 'launch' ? '🚀 Rakete startet' : '↗ Rakete fliegt ohne Landung zurück') + '</span><span>' + Math.round(R.alt) + ' m</span></div>';
+    if (h === radioKey) return; radioKey = h;
+    hud.innerHTML = h; hud.hidden = false;
+    hud.onclick = () => { const t = col.tower(); if (t) { select(t.id); view.focus(t.x, t.y); } };
+  }
   function supplyWarnings() {
     const out = [], n = col.crew.length;
     const need = { o2: 0.01, wasser: col.has('recycle') ? 0.003 : 0.005, nahrung: 0.004 };
@@ -452,7 +531,6 @@
     }
     const e = col.grid.stored / col.grid.cap;
     if (e < 0.15) out.push({ r: 'strom', txt: 'Strom fast leer (' + Math.round(e * 100) + ' %)', bad: e < 0.05 });
-    if (col.rocket && col.rocket.phase === 'wait' && !col.autoTower()) out.push({ r: 'rocket', txt: 'Rakete wartet auf Landefreigabe – Startturm programmieren', bad: col.tick - col.rocket.t > C.SOL });
     if (col.crew.some(p => p.health < 50)) out.push({ r: 'crew', txt: 'Crew geschwächt (♥ ' + Math.round(Math.min(...col.crew.map(p => p.health))) + ' %)', bad: true });
     for (const w of out) if (!warned[w.r + w.bad]) { warned[w.r + w.bad] = true; toast('⚠ ' + w.txt); }
     for (const k in warned) if (!out.some(w => k === w.r + w.bad)) delete warned[k];
@@ -463,6 +541,7 @@
   }
   function renderHud() {
     supplyWarnings();
+    renderRadio();
     const th = $('top').offsetHeight + 'px'; if (renderHud.th !== th) { renderHud.th = th; document.documentElement.style.setProperty('--topH', th); }
     const p = col.phase, hh = Math.floor(p * 24), mm = Math.floor((p * 24 - hh) * 60);
     $('tSol').textContent = 'Sol ' + col.sol;
@@ -473,7 +552,8 @@
     $('eFill').classList.toggle('low', k < 0.15);
     $('eText').textContent = Math.round(g.stored) + ' / ' + g.cap;
     $('eFlow').textContent = '+' + ((g.lastProd || 0) * TPS).toFixed(1) + ' −' + ((g.lastUse || 0) * TPS).toFixed(1);
-    for (const d of $('stock').children) d.querySelector('b').textContent = Math.floor(col.stock[d.dataset.r]);
+    const cap = col.baseCap();
+    for (const d of $('stock').children) { const v = Math.floor(col.stock[d.dataset.r]); d.querySelector('b').textContent = v; d.classList.toggle('full', v >= cap); d.title = (C.RES[d.dataset.r] || {}).name + ': ' + v + ' / ' + cap + ' (Basislager Stufe ' + (col.base().level || 1) + ')'; }
     const hp = col.crew.length ? Math.round(col.crew.reduce((a, p) => a + p.health, 0) / col.crew.length) : null;
     $('crewChip').innerHTML = '🧑‍🚀 ' + col.crew.length + '/' + col.housing() + (hp != null ? ' <span class="' + (hp < 40 ? 'bad' : hp < 70 ? 'warn' : 'ok') + '">♥ ' + hp + '%</span>' : '');
     $('crewChip').title = 'Crew / Plätze im Habitat' + (col.crewLack && col.crewLack.length ? ' – es fehlt: ' + col.crewLack.map(r => C.RES[r].name).join(', ') : '');
