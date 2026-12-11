@@ -1316,11 +1316,15 @@
       if (data.explored && data.explored.length === c.explored.length) for (let i = 0; i < c.explored.length; i++) c.explored[i] = data.explored.charCodeAt(i) === 49 ? 1 : 0;
       else c.explored.fill(1);   // alte Spielstände: alles sichtbar
       for (const o of data.entities) {
+        if (o.kind === 'mech') { o.kind = 'rover'; delete o.cargo; delete o.state; delete o.draft; }   // ältere Spielstände
+        if (!KINDS[o.kind]) continue;
         const e = c.add(o.kind, o.x, o.y);
         Object.assign(e, o);
         if (e.state && compile) { try { c.setProgram(e.id, compile(e.state), e.state); } catch (err) { /* defektes Programm: bleibt aus */ } }
       }
       c.nextId = data.nextId;
+      if (!c.tower())   // ältere Spielstände bekommen den Startturm nachträglich
+        { const m = c.map.center, tt = c.tileAt(m + 3, m - 2); if (tt) { tt.dep = null; tt.type = 'sand'; } if (!c.entityAt(m + 3, m - 2)) c.add('tower', m + 3, m - 2); }
       c.recalcCap();
       c.grid.stored = Math.min(data.grid.stored, c.grid.cap);
       return c;
