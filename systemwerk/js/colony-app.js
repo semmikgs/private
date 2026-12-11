@@ -312,7 +312,7 @@
       btn(e.dirty ? '▶ Übernehmen & starten' : (e.running ? '↻ Neu starten' : '▶ Starten'), apply, e.dirty ? 'dirty' : 'primary', 'Programm übernehmen und von vorn starten');
       if (e.running) btn('■ Stopp', () => { col.stopProgram(e); renderTools(); });
       // gemeinsames Programm für alle Objekte dieser Art
-      const lab = document.createElement('label'); if (e.kind === 'base') lab.style.display = 'none'; lab.className = 'share';
+      const lab = document.createElement('label'); if (e.kind === 'base' || e.kind === 'tower') lab.style.display = 'none'; lab.className = 'share';
       const shareOn = !(col.shareOff || {})[e.kind];
       lab.innerHTML = '<input type="checkbox"' + (shareOn ? ' checked' : '') + '> 🔗 gleiches Programm für alle ' + pluralOf(e.kind);
       lab.title = 'An: Übernehmen gilt für alle ' + pluralOf(e.kind) + ' ohne eigenes Programm – auch für neu gebaute. Aus: nur für dieses Objekt.';
