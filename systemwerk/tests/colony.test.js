@@ -231,5 +231,42 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   check('Mech langsamer als Drohne', col.speed(m) < col.speed(col.entities.find(e => e.kind === 'drone')));
   col.setProgram(m.id, [fly('base')]); run(col, 2);
   check('Mech kann nicht fliegen (Hinweis)', m.error && /gehe zu/.test(m.error.msg), m.error); }
+
+// 17) Logistik: Anschlüsse, Blockade + Abbruch, Basislager, Habitat-Verbund, Greifarm
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl += 60; col.stock.zelle += 20;
+  const b = col.base();
+  for (let x = b.x + 1; x <= b.x + 6; x++) for (let y = b.y - 2; y <= b.y + 3; y++) { const t = col.tileAt(x, y); if (t) { t.dep = null; t.type = 'sand'; } }
+  const ref = col.build('refinery', b.x + 4, b.y).entity; run(col, 35);
+  check('Raffinerie hat genau einen Ein- und Ausgang', ref.pin != null && ref.pout != null && ref.pin !== ref.pout);
+  col.build('belt', b.x + 5, b.y, 0); run(col, 4);
+  check('Band am Rand wird automatisch Ausgang', ref.pout === 0 && col.portState(ref).out);
+  ref.input.erz = 1;
+  col.setProgram(ref.id, [c('c_process', { recipe: 'stahl' }), c('c_process', { recipe: 'wasser' })]); run(col, 10);
+  check('fehlendes Erz blockiert die Raffinerie', ref.retry && /blockiert: fehlt 1 Eisenerz/.test(ref.status || ''), ref.status);
+  check('Sensor „blockiert?“', col.sensor(ref, 'c_blocked') === true);
+  ref.input.eis = 2;
+  col.setProgram(ref.id, [c('c_abort_after', { secs: 3 }), c('c_process', { recipe: 'stahl' }), c('c_process', { recipe: 'wasser' })]); run(col, 30);
+  check('Abbruch-Regel: nach 3 s weiter mit Wasser', ref.outN >= 1 && ref.output === 'wasser' && (col.stats.aborted || 0) >= 1, { out: ref.output, n: ref.outN });
+  col.stock.erz = 79; const d = col.entities.find(e => e.kind === 'drone'); d.battery = 100; d.cargo = { res: 'erz', n: 5 };
+  col.setProgram(d.id, [fly('base'), c('c_unload')]); run(col, 40);
+  check('Basislager begrenzt (' + col.stock.erz + ')', col.stock.erz === C.BASE_CAP && d.cargo && d.cargo.n === 4 && /Basislager voll/.test(d.status || ''), { st: d.status, cargo: d.cargo, err: d.error });
+  col.stock.erz = 200; run(col, 1); check('Überschuss wird gekappt', col.stock.erz === C.BASE_CAP);
+  // Habitate: Dreieck
+  const hx = b.x + 1, hy = b.y + 2;
+  for (const [x, y] of [[hx, hy], [hx + 1, hy], [hx, hy + 1]]) col.build('habitat', x, y);
+  run(col, 35);
+  const habs = col.entities.filter(e => e.kind === 'habitat');
+  check('3 Habitate im Dreieck = Großhabitat (' + col.housing() + ' Plätze)', habs.every(h => h.cluster === 'gross') && col.housing() === 9);
+  col.stock.wasser = 0; run(col, 2);
+  check('Habitat ohne Wasser meldet Mangel', habs.every(h => h.dry)); }
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl += 60; col.stock.zelle += 20;
+  const b = col.base();
+  for (let x = b.x + 1; x <= b.x + 5; x++) for (let y = b.y - 3; y <= b.y + 3; y++) { const t = col.tileAt(x, y); if (t) { t.dep = null; t.type = 'sand'; } }
+  const g = col.build('sorter', b.x + 3, b.y, 3).entity;
+  const o1 = col.build('belt', b.x + 2, b.y, 3).entity, o2 = col.build('belt', b.x + 3, b.y - 1, 4).entity; run(col, 35);
+  col.setProgram(g.id, loop([c('c_sort', { way: 'any' })]));
+  g.item = { res: 'erz', p: 0 }; g.inFrom = 0; run(col, 3); const first = g.lastOut;
+  g.item = { res: 'erz', p: 0 }; run(col, 4);
+  check('Greifarm „reihum“ verteilt auf verschiedene Bänder', first != null && g.lastOut != null && first !== g.lastOut, [first, g.lastOut]); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

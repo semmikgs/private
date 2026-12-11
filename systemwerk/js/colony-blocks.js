@@ -19,7 +19,8 @@
     Object.assign({ type: 'c_heat', message0: '🔥  Heizung auf %1 %', args0: [{ type: 'input_value', name: 'V', check: 'Number' }], inputsInline: true, colour: COL.heat, tooltip: 'Heizleistung 0–100 %. Mehr Leistung = mehr Strom.' }, stmt),
     Object.assign({ type: 'c_process', message0: '🏭  verarbeite zu %1', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name + ' (' + Object.keys(C.RECIPES[k].input).map(i => C.RECIPES[k].input[i] + ' ' + C.RES[i].name).join(', ') + ')', k]) }], colour: COL.work, tooltip: 'Verarbeitet, wenn genug im Eingang liegt. Sonst passiert nichts.' }, stmt),
     Object.assign({ type: 'c_output', message0: '📤  gib aus aufs Band', colour: COL.work, tooltip: 'Legt 1 Einheit auf das Förderband daneben, das vom Gebäude wegführt.' }, stmt),
-    Object.assign({ type: 'c_sort', message0: '🔀  schiebe %1', args0: [{ type: 'field_dropdown', name: 'W', options: [['geradeaus', 'straight'], ['nach links', 'left'], ['nach rechts', 'right']] }], colour: COL.work, tooltip: 'Schiebt das Teil auf das Band in diese Richtung (aus Sicht des Pfeils).' }, stmt),
+    Object.assign({ type: 'c_sort', message0: '🦾  lege auf Band %1', args0: [{ type: 'field_dropdown', name: 'W', options: [['geradeaus', 'straight'], ['halb links', 'left'], ['halb rechts', 'right'], ['scharf links', 'sharp_left'], ['scharf rechts', 'sharp_right'], ['nächstes freies (reihum)', 'any']] }], colour: COL.work, tooltip: 'Der Greifarm nimmt das Teil vom ankommenden Band und legt es auf das Band in dieser Richtung (von der Pfeilrichtung des Greifarms aus gesehen). Ist dort kein freies Band, wartet er.' }, stmt),
+    Object.assign({ type: 'c_abort_after', message0: '⛔  brich Auftrag ab, wenn blockiert seit %1 s', args0: [{ type: 'field_number', name: 'S', value: 10, min: 1, max: 600 }], colour: COL.work, tooltip: 'Regel für den Rest des Programms: Bleibt ein Auftrag (z. B. „verarbeite“) so lange blockiert, weil etwas fehlt oder der Ausgang voll ist, wird er abgebrochen und das Programm macht mit dem nächsten Befehl weiter. Am besten ganz an den Anfang setzen.' }, stmt),
     Object.assign({ type: 'c_split', message0: '🫧  spalte Wasser', colour: COL.work, tooltip: '1 Wasser aus dem Lager → 3 Sauerstoff. Braucht viel Strom.' }, stmt),
     Object.assign({ type: 'c_grow', message0: '🌱  lass Pflanzen wachsen', colour: COL.work, tooltip: '1 Wasser + Licht → 2 Nahrung. Dauert 40 Takte.' }, stmt),
     Object.assign({ type: 'c_lamp', message0: '💡  Pflanzenlampe %1', args0: [{ type: 'field_dropdown', name: 'ON', options: [['an', 'on'], ['aus', 'off']] }], colour: COL.power, tooltip: 'Licht für die Pflanzen in der Nacht – kostet Strom.' }, stmt),
@@ -31,6 +32,7 @@
     { type: 'c_points', message0: '🔬 Forschungspunkte', output: 'Number', colour: COL.sens },
     Object.assign({ type: 'c_take', message0: '📤  nimm aus Lager %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], colour: COL.work, tooltip: 'An der Basis oder einem Lagersilo: lädt diese Ressource in die Drohne.' }, stmt),
     Object.assign({ type: 'c_store_out', message0: '➡️  gib aufs Band %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], colour: COL.work, tooltip: 'Legt 1 Einheit aus dem Lager auf das Förderband daneben, das wegführt.' }, stmt),
+    { type: 'c_blocked', message0: 'blockiert?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, solange der letzte Auftrag blockiert ist (es fehlt etwas oder der Ausgang ist voll).' },
     { type: 'c_can_make', message0: 'kann %1 herstellen?', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name, k]) }], output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, wenn genug im Eingang liegt und der Ausgang Platz hat.' },
     { type: 'c_out_full', message0: 'Ausgang voll?', output: 'Boolean', colour: COL.sens, tooltip: 'Raffinerie: 10 fertige Teile · Bohrer: Puffer voll · Silo: voll' },
     { type: 'c_silo', message0: '🛢 Bestand hier %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], output: 'Number', colour: COL.sens, tooltip: 'Wie viel dieses Gebäude davon gelagert hat.' },
@@ -61,17 +63,17 @@
     { type: 'c_open', message0: 'ausgeklappt?', output: 'Boolean', colour: COL.sens }
   ];
   const ACTIONS = {
-    drone: ['c_fly', 'c_mine', 'c_pickup', 'c_take', 'c_unload', 'c_charge', 'c_repair'],
+    drone: ['c_fly', 'c_mine', 'c_pickup', 'c_take', 'c_unload', 'c_charge', 'c_repair', 'c_abort_after'],
     mech: ['c_walk', 'c_pickup', 'c_take', 'c_unload', 'c_mine', 'c_charge', 'c_repair'],
     base: ['c_store_out'], silo: ['c_store_out'],
-    drill: ['c_drill', 'c_output'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process', 'c_output'],
+    drill: ['c_drill', 'c_output'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process', 'c_output', 'c_abort_after'],
     sorter: ['c_sort'], electrolysis: ['c_split'], greenhouse: ['c_grow', 'c_lamp'], lab: ['c_research']
   };
   const SENSORS = {
-    drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare'],
+    drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare', 'c_blocked'],
     mech: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_silo'],
     drill: ['c_buffer', 'c_out_full', 'c_deposit', 'c_hp'],
-    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_can_make', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
+    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
     sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
   };
   const RADIO = ['c_signal', 'c_wait_signal', 'c_got_signal'];
@@ -143,6 +145,7 @@
       case 'c_panels': return { type: 'c_panels', state: b.getFieldValue('STATE'), id };
       case 'c_heat': return { type: 'c_heat', args: { value: h.exprFrom(b.getInputTargetBlock('V')) }, id };
       case 'c_process': return { type: 'c_process', recipe: b.getFieldValue('R'), id };
+      case 'c_abort_after': return { type: 'c_abort_after', secs: b.getFieldValue('S'), id };
       default: return null;
     }
   };

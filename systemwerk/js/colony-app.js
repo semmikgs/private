@@ -138,7 +138,7 @@
           const r = col.build(k); if (r.ok) select(r.entity.id); else toast(r.msg); return;
         }
         buildKind = buildKind === k ? null : k; lineStart = null; updateBuildBar();
-        if (buildKind) { closePanel(); toast(k === 'belt' ? 'Förderband: Startfeld antippen, dann Endfeld – die Strecke wird gelegt' : d.name + ': tippe auf ein freies Feld' + (d.onDeposit ? ' mit Vorkommen' : '')); } else view.setGhost(null);
+        if (buildKind) { closePanel(); toast(k === 'belt' ? 'Förderband: im Gebäude starten (z. B. Bohrer) und im Gebäude enden (z. B. Raffinerie) – dann ist es an Aus- und Eingang angeschlossen.' : d.name + ': tippe auf ein freies Feld' + (d.onDeposit ? ' mit Vorkommen' : '')); } else view.setGhost(null);
       };
       bb.appendChild(b);
     }
@@ -190,8 +190,22 @@
     return pts;
   }
   function beltTap(tile) {
-    if (!lineStart) { lineStart = tile; toast('Jetzt das Endfeld antippen (gleiches Feld = einzelnes Band ' + ARROWS[buildDir] + ')'); return; }
-    const pts = (lineStart.x === tile.x && lineStart.y === tile.y) ? [{ x: tile.x, y: tile.y, dir: buildDir }] : beltPath(lineStart, tile);
+    const bldAt = t => col.entities.find(e => !C.MOB(e.kind) && e.kind !== 'belt' && e.x === t.x && e.y === t.y);
+    if (!lineStart) {
+      lineStart = tile; const sb = bldAt(tile);
+      toast(sb ? '▶ Start im ' + sb.label + ' – das Band wird an seinem Ausgang angeschlossen. Jetzt das Ziel antippen (am besten das Gebäude, in das es führen soll).'
+        : 'Startfeld gesetzt. Jetzt das Endfeld antippen. Tipp: Damit ein Band angeschlossen ist, im Gebäude starten und im Gebäude enden.');
+      return;
+    }
+    let pts = (lineStart.x === tile.x && lineStart.y === tile.y) ? [{ x: tile.x, y: tile.y, dir: buildDir }] : beltPath(lineStart, tile);
+    // im Gebäude starten/enden: Gebäudefeld weglassen, Ausgang bzw. Eingang dorthin drehen
+    const msgs = [];
+    if (pts.length > 1) {
+      const sb = bldAt(pts[0]), eb = bldAt(pts[pts.length - 1]);
+      if (sb) { pts = pts.slice(1); if (sb.pout != null) { sb.pout = pts[0] ? C.DIRS.findIndex(d => d.x === pts[0].x - sb.x && d.y === pts[0].y - sb.y) : sb.pout; if (sb.pin === sb.pout) sb.pin = (sb.pout + 3) % 6; msgs.push('Ausgang von ' + sb.label + ' angeschlossen'); } }
+      if (eb && pts.length) { pts = pts.slice(0, -1); const last = pts[pts.length - 1]; if (last && eb.pin != null) { eb.pin = C.DIRS.findIndex(d => d.x === last.x - eb.x && d.y === last.y - eb.y); if (eb.pout === eb.pin) eb.pout = (eb.pin + 3) % 6; msgs.push('Eingang von ' + eb.label + ' angeschlossen'); } else if (last) msgs.push('führt in ' + eb.label); }
+      if (!pts.length) { lineStart = null; return toast('Zwischen den Gebäuden ist kein Platz für ein Band'); }
+    }
     let n = 0, why = null;
     for (const p of pts) {
       const ex = col.entities.find(e => e.kind === 'belt' && e.x === p.x && e.y === p.y);
@@ -201,7 +215,7 @@
     }
     lineStart = null;
     if (pts.length === 1 || n === pts.length) buildDir = pts[pts.length - 1].dir;
-    toast(n + ' Förderband' + (n === 1 ? '' : 'stücke') + ' gelegt' + (why ? ' – ' + why : ''));
+    toast(n + ' Förderband' + (n === 1 ? '' : 'stücke') + ' gelegt' + (msgs.length ? ' · ' + msgs.join(' · ') : ' · nicht an Gebäude angeschlossen – im Gebäude starten bzw. enden') + (why ? ' – ' + why : ''));
     updateBuildBar();
   }
   function onHover(x, y) {
@@ -325,6 +339,8 @@
       col.stock.stahl -= 2; e.hp = 100; toast(e.label + ' repariert'); renderTools();
     });
     if (e.kind === 'belt' || e.kind === 'sorter') btn('↻ Drehen', () => { e.dir = (e.dir + 1) % 6; renderPanel(); });
+    if (e.pin != null) btn('↻ Eingang drehen', () => { col.rotatePort(e, 'in'); renderPanel(); }, 'ghost', 'Der Eingang (blauer Anschluss) wandert eine Seite weiter');
+    if (e.pout != null) btn('↻ Ausgang drehen', () => { col.rotatePort(e, 'out'); renderPanel(); }, 'ghost', 'Der Ausgang (oranger Anschluss) wandert eine Seite weiter');
     if (e.kind !== 'base') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
   }
   function confirmDemolish(e) { return global.confirm(e.label + ' wirklich abbauen?'); }
@@ -364,6 +380,15 @@
     let h = '';
     const st = e.building ? '🏗 im Bau' : e.error ? '❌ Fehler' : e.noPower ? '⚡ kein Strom' : e.status ? '⏳ ' + e.status : e.running ? '▶ läuft' : C.KINDS[e.kind].programmable ? '⏸ kein Programm aktiv' : '';
     $('pState').textContent = st;
+    const DN = ['Osten', 'Südosten', 'Südwesten', 'Westen', 'Nordwesten', 'Nordosten'];
+    if (e.pin != null || e.pout != null) {
+      const ps = col.portState(e), part = [];
+      if (e.pin != null) part.push('<b style="color:#38bdf8">⮕ Eingang</b> ' + DN[e.pin] + (ps.in ? ' ✅' : ' <span style="color:#fbbf24">– kein Band</span>'));
+      if (e.pout != null) part.push('<b style="color:#fb923c">⮕ Ausgang</b> ' + DN[e.pout] + (ps.out ? ' ✅' : ' <span style="color:#fbbf24">– kein Band</span>'));
+      h += '<div class="kv wide"><span>Anschlüsse</span>' + part.join(' · ') + '</div>';
+    }
+    if (e.kind === 'habitat') h += kv('Verbund', e.cluster === 'stadt' ? '🏙 Kuppelstadt (4 Plätze)' : e.cluster === 'gross' ? '🏘 Großhabitat (3 Plätze)' : 'einzeln (2 Plätze) – 3 Habitate, die sich gegenseitig berühren, bilden ein Großhabitat') + kv('Wasser', e.dry ? '<span style="color:#f87171">fehlt!</span>' : 'versorgt');
+    if (e.kind === 'base') h += '<div class="kv wide"><span>Lager</span>höchstens ' + C.BASE_CAP + ' je Sorte – für mehr: Lagersilos bauen</div>';
     const w = work(e);
     if (w) h += '<div class="kv wide"><span>Arbeit</span>' + bar(w.pct, 100, '#22d3ee') + ' ' + w.pct + ' % · noch ' + w.rest + ' s</div>';
     if (C.MOB(e.kind)) h += kv('Akku', Math.round(e.battery) + ' %') + kv('Ladung', (e.cargo ? e.cargo.n + ' ' + C.RES[e.cargo.res].name : 'leer') + ' / ' + col.cargoCap(e) + (e.kind === 'mech' && e.cargo ? ' (' + Math.ceil(e.cargo.n / 5) + ' 📦)' : ''));

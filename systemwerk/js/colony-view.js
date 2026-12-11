@@ -111,12 +111,31 @@
     parts.chev = [];
     for (let k = 0; k < 3; k++) { const m = new T.Mesh(chevGeo(), new T.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.85 })); m.position.y = BELT_H + 0.04; tr.add(m); parts.chev.push(m); }
   }
+  // Anschlüsse eines Gebäudes zeichnen
+  function buildPorts(P, g, e, ps) {
+    if (P.ports) g.remove(P.ports);
+    const grp = new T.Group(); P.ports = grp; g.add(grp);
+    const one = (k, isIn, ok) => {
+      const q = new T.Group(), a = k * Math.PI / 3; q.position.set(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4); q.rotation.y = -a;
+      const col = isIn ? 0x0ea5e9 : 0xf97316;
+      q.add(at(box(0.16, BELT_H + 0.06, 0.3, mat(col, { roughness: 0.6 })), 0, (BELT_H + 0.06) / 2, 0));
+      q.add(at(box(0.18, 0.06, 0.34, M.dark), 0, BELT_H + 0.06, 0));
+      const sh = new T.Shape(); sh.moveTo(-0.06, -0.09); sh.lineTo(0.08, 0); sh.lineTo(-0.06, 0.09); sh.closePath();
+      const ar = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: 0xffffff })); ar.rotation.x = -Math.PI / 2; ar.position.y = BELT_H + 0.1;
+      if (isIn) ar.rotation.z = Math.PI;   // zeigt ins Gebäude
+      q.add(ar);
+      q.add(at(new T.Mesh(new T.SphereGeometry(0.045, 8, 6), mat(ok ? 0x22c55e : 0xfbbf24, { emissive: ok ? 0x22c55e : 0xfbbf24, emissiveIntensity: 0.9 })), 0, BELT_H + 0.14, 0.12));
+      grp.add(q);
+    };
+    if (e.pin != null) one(e.pin, true, ps.in);
+    if (e.pout != null) one(e.pout, false, ps.out);
+  }
   // Eingangskante eines Bands: wo ein Band oder Gebäude hineinliefert
   function beltIn(col, e) {
     const straight = (e.dir + 3) % 6, order = [straight, (e.dir + 2) % 6, (e.dir + 4) % 6, (e.dir + 1) % 6, (e.dir + 5) % 6];
     const nb = k => col.entities.find(x => x.x === e.x + C.DIRS[k].x && x.y === e.y + C.DIRS[k].y && !C.MOB(x.kind));
     for (const k of order) { const n = nb(k); if (n && (n.kind === 'belt' || n.kind === 'sorter') && n.dir === (k + 3) % 6) return k; }
-    for (const k of order) { const n = nb(k); if (n && n.kind !== 'belt' && n.kind !== 'sorter') return k; }
+    for (const k of order) { const n = nb(k); if (n && n.pout === (k + 3) % 6) return k; }   // Ausgang eines Gebäudes
     return straight;
   }
 
@@ -221,11 +240,20 @@
       parts.item = at(box(0.17, 0.17, 0.17, M.res_erz), 0, BELT_H + 0.13, 0); g.add(parts.item);
     }
     if (kind === 'sorter') {
-      g.add(at(box(0.85, 0.22, 0.85, M.grey), 0, 0.11, 0));
-      g.add(at(box(0.87, 0.04, 0.87, mat(0x0891b2, { emissive: 0x0891b2, emissiveIntensity: 0.4 })), 0, 0.23, 0));
-      const sh = new T.Shape(); sh.moveTo(-0.25, -0.12); sh.lineTo(0.1, -0.12); sh.lineTo(0.1, -0.25); sh.lineTo(0.35, 0); sh.lineTo(0.1, 0.25); sh.lineTo(0.1, 0.12); sh.lineTo(-0.25, 0.12); sh.closePath();
-      const ar = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: 0xe0f2fe })); ar.rotation.x = -Math.PI / 2; ar.position.y = 0.26; g.add(ar);
-      parts.item = at(box(0.2, 0.2, 0.2, M.res_erz), 0, 0.38, 0); g.add(parts.item);
+      // Greifarm: Plattform auf Bandhöhe, drehbarer Arm
+      g.add(at(cyl(0.16, 0.22, BELT_H - 0.05, M.metal, 8), 0, (BELT_H - 0.05) / 2, 0));
+      const plate = new T.Mesh(new T.CylinderGeometry(HEXR * 0.82, HEXR * 0.82, 0.07, 6), M.grey); plate.rotation.y = Math.PI / 6; plate.position.y = BELT_H - 0.02; plate.castShadow = true; g.add(plate);
+      const sh = new T.Shape(); sh.moveTo(0.12, -0.07); sh.lineTo(0.3, 0); sh.lineTo(0.12, 0.07); sh.closePath();
+      const ar = new T.Mesh(new T.ShapeGeometry(sh), new T.MeshBasicMaterial({ color: 0x22d3ee })); ar.rotation.x = -Math.PI / 2; ar.position.y = BELT_H + 0.02; g.add(ar);
+      const arm = new T.Group(); arm.position.y = BELT_H + 0.02; g.add(arm); parts.arm = arm;
+      arm.add(at(cyl(0.08, 0.09, 0.12, M.orange, 10), 0, 0.06, 0));
+      const up = new T.Group(); up.position.y = 0.12; up.rotation.z = -0.5; arm.add(up);
+      up.add(at(box(0.05, 0.28, 0.05, M.mechBody), 0, 0.14, 0));
+      const fore = new T.Group(); fore.position.y = 0.28; fore.rotation.z = 1.6; up.add(fore);
+      fore.add(at(box(0.04, 0.26, 0.04, M.mechBody), 0, 0.13, 0));
+      const claw = new T.Group(); claw.position.y = 0.26; fore.add(claw);
+      claw.add(at(box(0.1, 0.03, 0.03, M.dark), 0, 0, 0.04)); claw.add(at(box(0.1, 0.03, 0.03, M.dark), 0, 0, -0.04));
+      parts.item = at(box(0.13, 0.13, 0.13, M.res_erz), 0.02, 0.06, 0); claw.add(parts.item);
     }
     if (kind === 'electrolysis') {
       g.add(at(box(0.8, 0.12, 0.6, M.grey), 0, 0.06, 0));
@@ -686,6 +714,37 @@
           g.rotation.y = -dirAngle(e.dir || 0);
           P.item.visible = !!e.item;
           if (e.item) P.item.material = M['res_' + e.item.res];
+          // Arm zeigt zum ankommenden Band, solange er ein Teil hält, sonst zum zuletzt bedienten Ausgang
+          const tgt = e.item ? (e.inFrom != null ? e.inFrom : (e.dir + 3) % 6) : (e.lastOut != null ? e.lastOut : e.dir);
+          const want = -(dirAngle(tgt) - dirAngle(e.dir || 0));
+          let cur = u.armA == null ? want : u.armA, dlt = want - cur;
+          while (dlt > Math.PI) dlt -= 2 * Math.PI; while (dlt < -Math.PI) dlt += 2 * Math.PI;
+          u.armA = cur + dlt * 0.2; P.arm.rotation.y = u.armA;
+        }
+        // Habitat-Verbund: Verbindungsröhren, Kuppel über der Kuppelstadt
+        if (e.kind === 'habitat') {
+          const key = (e.cluster || '-') + ':' + (e.links || []).join(',');
+          if (u.habKey !== key) {
+            u.habKey = key; if (P.links) g.remove(P.links);
+            const grp = new T.Group(); P.links = grp; g.add(grp);
+            const me = W(e.x, e.y);
+            for (const id of e.links || []) {
+              if (id < e.id) continue; const o = col.get(id); if (!o) continue;
+              const ow = W(o.x, o.y), dx = ow.x - me.x, dz = ow.z - me.z, L = Math.hypot(dx, dz);
+              const tube = cyl(0.11, 0.11, L, M.glass, 10); tube.rotation.z = Math.PI / 2; tube.rotation.y = -Math.atan2(dz, dx);
+              tube.position.set(dx / 2, 0.22 + (this.tileHeight(o.x, o.y) - this.tileHeight(e.x, e.y)) / 2, dz / 2); grp.add(tube);
+              const ring = cyl(0.13, 0.13, 0.05, M.orange, 10); ring.rotation.copy(tube.rotation); ring.position.copy(tube.position); grp.add(ring);
+            }
+            if (e.cluster === 'stadt' && (e.links || []).length === 6) {
+              const dome = new T.Mesh(new T.SphereGeometry(1.45, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xbfdbfe, { transparent: true, opacity: 0.22, roughness: 0.1, depthWrite: false }));
+              dome.position.y = 0.05; grp.add(dome);
+            }
+          }
+        }
+        // Anschlüsse (Eingang blau, Ausgang orange) mit Kontrolllampe
+        if (e.pin != null || e.pout != null) {
+          const ps = col.portState(e), key = e.pin + ':' + e.pout + ':' + ps.in + ':' + ps.out;
+          if (u.portKey !== key) { u.portKey = key; buildPorts(P, g, e, ps); }
         }
         if (e.kind === 'belt') {
           // Verlauf neu bauen, wenn sich Ein- oder Ausgang geändert hat (Bogen durchs Sechseck)

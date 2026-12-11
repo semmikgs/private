@@ -8,7 +8,9 @@
   const C = SW.Colony = SW.Colony || {};
 
   /* ---------- Konstanten ---------- */
-  const REF_IN = 20, SILO_CAP = 60, DEPOT_CAP = 80;
+  const REF_IN = 20, SILO_CAP = 60, DEPOT_CAP = 80, BASE_CAP = 80;   // Basis: höchstens 80 je Sorte
+  // Anschlüsse: je Gebäude genau ein Eingang und ein Ausgang (Richtung 0–5)
+  const PORTS = { drill: { out: 0 }, refinery: { in: 3, out: 0 }, silo: { in: 3, out: 0 }, base: { in: 3, out: 0 } };
   const siloTotal = s => Object.values(s.store || {}).reduce((a, b) => a + b, 0);
 
   const SOL = 300;                 // Takte pro Sol (Marstag)
@@ -33,9 +35,9 @@
     solar: { name: 'Solarfeld', icon: '☀️', cost: { stahl: 3, zelle: 2 }, programmable: true, info: 'Erzeugt tagsüber Strom. Im Sturm einklappen, sonst wird es beschädigt.' },
     battery: { name: 'Akku', icon: '🔋', cost: { stahl: 4, zelle: 1 }, programmable: false, info: 'Speichert 200 Energie für die Nacht.' },
     refinery: { name: 'Raffinerie', icon: '🏭', cost: { stahl: 8, zelle: 2 }, programmable: true, info: 'Verarbeitet Rohstoffe: Erz → Stahl, Eis → Wasser, Silizium → Solarzelle.' },
-    habitat: { name: 'Habitat', icon: '🛖', cost: { stahl: 10, zelle: 2 }, programmable: true, info: 'Wohnmodul für 2 Kolonisten. Muss zwischen 15 und 28 °C gehalten werden – die Heizung kostet Strom.' },
+    habitat: { name: 'Habitat', icon: '🛖', cost: { stahl: 10, zelle: 2 }, programmable: true, info: 'Wohnmodul für 2 Kolonisten. Braucht Wasser für die Lebenserhaltung und 15–28 °C (Heizung kostet Strom). 3 Habitate, die sich gegenseitig berühren, werden zum Großhabitat (3 Plätze je Modul, hält Wärme besser); 7 als Blume zur Kuppelstadt (4 Plätze).' },
     belt: { name: 'Förderband', icon: '➡️', cost: { stahl: 1 }, programmable: false, directional: true, info: 'Transportiert Material in Pfeilrichtung. Bohrer und Raffinerie legen mit „gib aus“ darauf ab.' },
-    sorter: { name: 'Sortierer', icon: '🔀', cost: { stahl: 3, zelle: 1 }, programmable: true, directional: true, info: 'Nimmt Teile vom Band und schiebt sie geradeaus, nach links oder rechts. Ohne Programm: immer geradeaus.' },
+    sorter: { name: 'Greifarm', icon: '🦾', cost: { stahl: 3, zelle: 1 }, programmable: true, directional: true, info: 'Verbindungsstück zwischen Bändern: Der Greifarm nimmt Teile vom ankommenden Band und legt sie auf ein angrenzendes wegführendes Band – welches, bestimmt sein Programm. Ohne Programm: geradeaus.' },
     electrolysis: { name: 'Elektrolyse', icon: '🫧', cost: { stahl: 6, zelle: 2 }, programmable: true, info: 'Spaltet Wasser aus dem Lager in Sauerstoff für die Crew. Braucht viel Strom.' },
     lab: { name: 'Labor', icon: '🔬', cost: { stahl: 8, zelle: 3 }, programmable: true, info: 'Hier forscht die Crew (mindestens 1 Kolonist nötig). Forschungspunkte schalten neue Technik frei.' },
     radio: { name: 'Funkmast', icon: '📡', cost: { stahl: 4, zelle: 2 }, programmable: false, info: 'Mit einem Funkmast können sich alle Objekte Signale schicken.' },
@@ -101,7 +103,7 @@
       unlock: [], goals: ['autark'], storms: true, events: true }
   ];
   const ALWAYS = ['base'];
-  Object.assign(C, { REF_IN, SILO_CAP, DEPOT_CAP, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
+  Object.assign(C, { REF_IN, SILO_CAP, DEPOT_CAP, BASE_CAP, PORTS, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
 
   function mulberry32(a) {
     return function () {
@@ -288,6 +290,7 @@
       if (MOB(kind)) { const b = this.base(), d = DIRS[Math.floor(this.rng() * 6)]; e = this.add(kind, b.x + d.x * 0.6, b.y + d.y * 0.6); }
       else { const p = HEX.round(x, y); e = this.add(kind, p.x, p.y, KINDS[kind].directional ? { dir: (dir || 0) % 6 } : null); e.building = kind === 'belt' ? 3 : 30; }
       if (this.shareOff && this.shareOff[kind]) e.own = true;
+      if (kind === 'belt') this.autoPorts(e);
       if (!e.own && this.shared[kind] && this.shared[kind].state && this.compile) { try { this.setProgram(e.id, this.compile(this.shared[kind].state), this.shared[kind].state); } catch (err) { /* */ } }
       this.note('🛠 ' + e.label + ' gebaut.' + (this.shared[kind] && !e.own ? ' Es übernimmt das gemeinsame Programm.' : ''));
       this.emit('build', { id: e.id });
@@ -317,6 +320,7 @@
       if (kind === 'silo' || kind === 'depot') Object.assign(e, { store: {} });
       if (kind === 'habitat') Object.assign(e, { temp: 18, heat: 0 });
       if (kind === 'belt' || kind === 'sorter') Object.assign(e, { dir: e.dir || 0, item: null });
+      if (PORTS[kind]) { if (PORTS[kind].in != null && e.pin == null) e.pin = PORTS[kind].in; if (e.pout == null) e.pout = PORTS[kind].out; }
       if (kind === 'greenhouse') Object.assign(e, { lamp: false, growth: 0 });
       this.entities.push(e);
       this.recalcCap();
@@ -422,7 +426,18 @@
         if (!this.continueAction(e)) return;
         e.busy--;
         if (e.busy > 0) return;
-        if (e.retry) { e.retry = false; this.beginAction(e, e.action); e.workTotal = e.busy; return; }
+        if (e.retry) {
+          if (e.abortAfter && e.blockedSince != null && this.tick - e.blockedSince >= e.abortAfter) {
+            // Abbruch-Regel: blockierten Auftrag aufgeben, Programm läuft weiter
+            this.note('⛔ ' + e.label + ': Auftrag abgebrochen (' + (e.status || 'blockiert') + ')', 'warn');
+            this.stats.aborted = (this.stats.aborted || 0) + 1;
+            e.retry = false; e.status = null; e.blockedSince = null; e.action = { type: 'aborted' };
+          } else {
+            e.retry = false; this.beginAction(e, e.action); e.workTotal = e.busy;
+            if (e.status && e.blockedSince == null) e.blockedSince = this.tick; else if (!e.status) e.blockedSince = null;
+            return;
+          }
+        }
         this.finishAction(e);
         if (!e.gen) return;
       }
@@ -434,6 +449,7 @@
       if (r.done) { e.running = false; e.gen = null; e.action = null; e.blockId = null; return; }
       this.beginAction(e, r.value);
       e.workTotal = e.busy;   // für die Fortschrittsanzeige
+      e.blockedSince = e.retry && e.status ? this.tick : null;
     }
 
     // Ziele für Drohnen
@@ -546,9 +562,14 @@
           const b = this.hereBuilding(e);
           if (!b) return err('Hier steht kein Gebäude zum Abladen.');
           if (b.kind === 'base') {
-            this.stock[e.cargo.res] += e.cargo.n;
-            this.stats.delivered[e.cargo.res] = (this.stats.delivered[e.cargo.res] || 0) + e.cargo.n;
-            this.emit('deliver', { res: e.cargo.res, n: e.cargo.n });
+            const room = this.baseRoom(e.cargo.res);
+            if (room < 1) { e.busy = 2; e.retry = true; e.status = 'blockiert: Basislager voll (' + BASE_CAP + ' ' + RES[e.cargo.res].name + ') – baue ein Lagersilo'; return; }
+            const n2 = Math.min(room, e.cargo.n);
+            this.stock[e.cargo.res] += n2;
+            this.stats.delivered[e.cargo.res] = (this.stats.delivered[e.cargo.res] || 0) + n2;
+            this.emit('deliver', { res: e.cargo.res, n: n2 });
+            e.status = null;
+            if (n2 < e.cargo.n) { e.cargo.n -= n2; e.busy = 4; e.retry = true; return; }   // Rest später
           } else if (b.kind === 'refinery') {
             if (!RAW.includes(e.cargo.res)) return err('Die Raffinerie nimmt nur Rohstoffe an (Eis, Erz, Silizium).');
             if (b.input[e.cargo.res] + e.cargo.n > REF_IN) return err('Der Eingang der Raffinerie ist voll (' + REF_IN + ' ' + RES[e.cargo.res].name + ').');
@@ -583,7 +604,7 @@
           const have = e.kind === 'base' ? Math.floor(this.stock[res]) : (e.store[res] || 0);
           if (have < 1) { e.busy = 2; e.status = 'wartet: kein ' + RES[res].name + ' im Lager'; return; }
           const belt = this.outBelt(e);
-          if (!belt) return err('Neben ' + e.label + ' liegt kein Förderband, das wegführt.');
+          if (!belt) return err('Am Ausgang von ' + e.label + ' liegt kein Förderband. Lege das Band am Ausgang an (oranger Anschluss) oder drehe den Ausgang.');
           if (belt.item || belt.building) { e.busy = 1; e.status = 'wartet: Band belegt'; return; }
           e.status = null;
           if (e.kind === 'base') this.stock[res] -= 1; else e.store[res] -= 1;
@@ -648,7 +669,7 @@
           const has = e.kind === 'drill' ? e.buffer : e.outN;
           if (!has) { e.busy = 1; return; }
           const belt = this.outBelt(e);
-          if (!belt) return err('Neben ' + e.label + ' liegt kein Förderband, das wegführt.');
+          if (!belt) return err('Am Ausgang von ' + e.label + ' liegt kein Förderband. Lege das Band am Ausgang an (oranger Anschluss) oder drehe den Ausgang.');
           if (belt.item || belt.building) { e.busy = 1; return; }   // Band belegt: warten
           const res = e.kind === 'drill' ? e.res : e.output;
           if (e.kind === 'drill') e.buffer--; else { e.outN--; if (!e.outN) e.output = null; }
@@ -657,9 +678,16 @@
           return;
         }
         case 'c_sort': {
-          if (e.kind !== 'sorter') return err('Nur ein Sortierer kann sortieren.');
+          if (e.kind !== 'sorter') return err('Nur ein Greifarm kann Teile weitergeben.');
           if (!e.item) { e.busy = 1; return; }
-          if (!this.pushFrom(e, (e.dir + ({ straight: 0, right: 1, left: 5 })[n.way]) % 6)) { e.busy = 1; return; }
+          let ok = false;
+          if (n.way === 'any') {   // nächstes freie, wegführende Band (reihum)
+            for (let k = 1; k <= 6 && !ok; k++) { const d = ((e.lastOut == null ? e.dir - 1 : e.lastOut) + k + 6) % 6; if (d === e.inFrom) continue; if (this.pushFrom(e, d)) { ok = true; e.lastOut = d; } }
+          } else {
+            const d = (e.dir + ({ straight: 0, right: 1, sharp_right: 2, left: 5, sharp_left: 4 })[n.way]) % 6;
+            ok = this.pushFrom(e, d); if (ok) e.lastOut = d;
+          }
+          if (!ok) { e.busy = 1; return; }
           this.stats.sorted = (this.stats.sorted || 0) + 1;
           e.busy = 2;
           return;
@@ -695,13 +723,17 @@
           e.busy = 10;
           return;
         }
+        case 'c_abort_after': {
+          e.abortAfter = Math.max(1, Math.round(Number(n.secs) || 0) * 2); e.busy = 1;   // 2 Takte = 1 s
+          return;
+        }
         case 'c_process': {
           if (e.kind !== 'refinery') return err('Nur die Raffinerie kann verarbeiten.');
           const r = RECIPES[n.recipe];
-          if (e.output && e.output !== n.recipe) { e.busy = 1; e.status = 'wartet: Ausgang erst leeren (' + RES[e.output].name + ')'; return; }
-          if (e.outN >= 10) { e.busy = 1; e.status = 'wartet: Ausgang voll'; return; }
+          if (e.output && e.output !== n.recipe) { e.busy = 1; e.retry = true; e.status = 'blockiert: Ausgang erst leeren (' + RES[e.output].name + ')'; return; }
+          if (e.outN >= 10) { e.busy = 1; e.retry = true; e.status = 'blockiert: Ausgang voll'; return; }
           const fehlt = Object.keys(r.input).filter(k => e.input[k] < r.input[k]);
-          if (fehlt.length) { e.busy = 1; e.status = 'wartet: fehlt ' + fehlt.map(k => (r.input[k] - e.input[k]) + ' ' + RES[k].name).join(', '); return; }
+          if (fehlt.length) { e.busy = 1; e.retry = true; e.status = 'blockiert: fehlt ' + fehlt.map(k => (r.input[k] - e.input[k]) + ' ' + RES[k].name).join(', '); return; }
           e.status = null;
           for (const k in r.input) e.input[k] -= r.input[k];
           e.recipe = n.recipe; e.need = r.energy;
@@ -791,6 +823,7 @@
     /* --- Sensoren --- */
     sensor(e, s, arg) {
       switch (s) {
+        case 'c_blocked': return !!(e.retry && e.status);
         case 'c_battery': return MOB(e.kind) ? Math.round(e.battery) : 0;
         case 'c_cargo': return e.cargo ? e.cargo.n : 0;
         case 'c_cargo_full': return !!e.cargo && e.cargo.n >= this.cargoCap(e);
@@ -830,14 +863,43 @@
     }
 
     /* --- Habitat --- */
+    // Verbund: 3 Habitate, die sich gegenseitig berühren (Dreieck) = Großhabitat; 7 als Blume = Kuppelstadt
+    habitatGroups() {
+      const habs = this.entities.filter(e => e.kind === 'habitat' && !e.building && e.hp > 0);
+      const key = habs.map(h => h.id + ':' + h.x + ',' + h.y).join('|');
+      if (this._habKey === key) return; this._habKey = key;
+      const at = (x, y) => habs.find(h => h.x === x && h.y === y);
+      for (const h of habs) { h.cluster = null; h.links = []; }
+      // Blumen zuerst
+      for (const c of habs) {
+        const ring = DIRS.map(d => at(c.x + d.x, c.y + d.y));
+        if (ring.every(Boolean) && [c, ...ring].every(h => !h.cluster)) for (const h of [c, ...ring]) { h.cluster = 'stadt'; h.links = [c, ...ring].filter(o => o !== h && wd(o.x, o.y, h.x, h.y) < 1.1).map(o => o.id); }
+      }
+      // Dreiecke: Nachbarn in Richtung d und d+1 bilden ein Dreieck
+      for (const h of habs) {
+        if (h.cluster) continue;
+        for (let d = 0; d < 6 && !h.cluster; d++) {
+          const a = at(h.x + DIRS[d].x, h.y + DIRS[d].y), b = at(h.x + DIRS[(d + 1) % 6].x, h.y + DIRS[(d + 1) % 6].y);
+          if (a && b && !a.cluster && !b.cluster) for (const m of [h, a, b]) { m.cluster = 'gross'; m.links = [h, a, b].filter(o => o !== m).map(o => o.id); }
+        }
+      }
+    }
+    habCap(h) { return h.cluster === 'stadt' ? 4 : h.cluster === 'gross' ? 3 : 2; }
     updateHabitats() {
       const out = this.outsideTemp();
+      this.habitatGroups();
       for (const e of this.entities) {
         if (e.kind !== 'habitat' || e.building) continue;
         let heat = e.heat;
         if (heat > 0 && !this.draw(heat / 100 * 0.35)) { heat = 0; e.noPower = true; } else e.noPower = false;
-        e.temp += (out - e.temp) * (this.has('insul') ? 0.004 : 0.008) + heat / 100 * 0.95;
-        e.comfort = e.temp >= 15 && e.temp <= 28;
+        const loss = (this.has('insul') ? 0.004 : 0.008) * (e.cluster === 'stadt' ? 0.45 : e.cluster === 'gross' ? 0.65 : 1);
+        e.temp += (out - e.temp) * loss + heat / 100 * 0.95;
+        // Lebenserhaltung braucht Wasser
+        const w = 0.003;
+        if (this.stock.wasser >= w) { this.stock.wasser -= w; e.dry = false; }
+        else { e.dry = true; e.hp = Math.max(0, e.hp - 0.03 * this.diff.damage); if (!e.dryWarned) { this.note('💧 ' + e.label + ': kein Wasser für die Lebenserhaltung!', 'warn'); e.dryWarned = true; } }
+        if (!e.dry) e.dryWarned = false;
+        e.comfort = e.temp >= 15 && e.temp <= 28 && !e.dry;
         if (e.temp < 5 || e.temp > 35) {
           e.hp = Math.max(0, e.hp - 0.15 * this.diff.damage);
           if (!e.warned) { this.note('🌡 ' + e.label + ': ' + (e.temp < 5 ? 'zu kalt – Leitungen frieren ein!' : 'überhitzt!'), 'warn'); e.warned = true; }
@@ -856,20 +918,49 @@
     at(x, y) { return this.entities.find(e => !MOB(e.kind) && e.x === x && e.y === y && !e.building); }
     // Band neben einem Gebäude, das von ihm wegführt
     outBelt(b) {
-      const nb = d => { const x = b.x + DIRS[d].x, y = b.y + DIRS[d].y; return this.entities.find(e => e.kind === 'belt' && e.x === x && e.y === y); };
-      for (let d = 0; d < 6; d++) { const t = nb(d); if (t && t.dir === d) return t; }                 // zeigt genau weg
-      for (let d = 0; d < 6; d++) { const t = nb(d); if (t && (t.dir === (d + 1) % 6 || t.dir === (d + 5) % 6)) return t; }   // schräg weg
-      return null;
+      if (b.pout == null) return null;
+      const d = b.pout, x = b.x + DIRS[d].x, y = b.y + DIRS[d].y;
+      const t = this.entities.find(e => (e.kind === 'belt' || e.kind === 'sorter') && e.x === x && e.y === y);
+      if (!t) return null;
+      if (t.kind === 'sorter') return t;
+      return t.dir === (d + 3) % 6 ? null : t;     // jedes Band am Ausgang, das nicht zurück zeigt
     }
+    // Ist das Gebäude an Ein-/Ausgang angeschlossen? (für Anzeige)
+    portState(b) {
+      const r = {};
+      if (b.pout != null) r.out = !!this.outBelt(b);
+      if (b.pin != null) { const d = b.pin, t = this.entities.find(e => (e.kind === 'belt' || e.kind === 'sorter') && e.x === b.x + DIRS[d].x && e.y === b.y + DIRS[d].y); r.in = !!t && (t.kind === 'sorter' || t.dir === (d + 3) % 6); }
+      return r;
+    }
+    // Neues Band neben einem Gebäude: freien Ein-/Ausgang automatisch dorthin drehen
+    autoPorts(belt) {
+      for (let d = 0; d < 6; d++) {
+        const b = this.entities.find(x => PORTS[x.kind] && x.x === belt.x - DIRS[d].x && x.y === belt.y - DIRS[d].y);
+        if (!b) continue;                       // Band liegt in Richtung d vom Gebäude aus
+        const st = this.portState(b);
+        if (belt.dir === (d + 3) % 6) {
+          if (b.pin != null && !st.in && !(b.pout === d && st.out)) { b.pin = d; if (b.pout === d) b.pout = (d + 3) % 6; }
+        } else if (b.pout != null && !st.out && !(b.pin === d && st.in)) { b.pout = d; if (b.pin === d) b.pin = (d + 3) % 6; }
+      }
+    }
+    // Ein-/Ausgang drehen (zum nächsten freien Feld)
+    rotatePort(b, which) {
+      const key = which === 'in' ? 'pin' : 'pout', other = which === 'in' ? 'pout' : 'pin';
+      if (b[key] == null) return;
+      do b[key] = (b[key] + 1) % 6; while (b[key] === b[other]);
+    }
+    // Kapazität der Basis
+    baseRoom(res) { return Math.max(0, BASE_CAP - Math.floor(this.stock[res] || 0)); }
     // Teil eines Bands/Sortierers in Richtung d weitergeben
     pushFrom(e, d) {
       const x = e.x + DIRS[d].x, y = e.y + DIRS[d].y;
       const t = this.at(x, y);
       if (!t || t.hp <= 0) return false;
       const it = e.item;
+      if (t.pin != null && t.pin !== (d + 3) % 6) return false;   // nur über den Eingang
       if (t.kind === 'belt') { if (t.item || t.dir === (d + 3) % 6) return false; t.item = { res: it.res, p: 0 }; }
-      else if (t.kind === 'sorter') { if (t.item) return false; t.item = { res: it.res, p: 0 }; }
-      else if (t.kind === 'base') { this.stock[it.res] += 1; this.stats.delivered[it.res] = (this.stats.delivered[it.res] || 0) + 1; this.stats.beltIn++; this.emit('deliver', { res: it.res, n: 1 }); }
+      else if (t.kind === 'sorter') { if (t.item) return false; t.item = { res: it.res, p: 0 }; t.inFrom = (d + 3) % 6; }
+      else if (t.kind === 'base') { if (this.baseRoom(it.res) < 1) return false; this.stock[it.res] += 1; this.stats.delivered[it.res] = (this.stats.delivered[it.res] || 0) + 1; this.stats.beltIn++; this.emit('deliver', { res: it.res, n: 1 }); }
       else if (t.kind === 'refinery') { if (!RAW.includes(it.res) || t.input[it.res] >= REF_IN) return false; t.input[it.res]++; }
       else if (t.kind === 'silo') { if (siloTotal(t) >= SILO_CAP) return false; t.store[it.res] = (t.store[it.res] || 0) + 1; }
       else return false;
@@ -886,11 +977,11 @@
         if (this.pushFrom(b, b.dir)) moved.add(b);
       }
       // Sortierer ohne laufendes Programm: geradeaus
-      for (const s of this.entities) if (s.kind === 'sorter' && !s.building && s.item && !s.running && s.hp > 0) this.pushFrom(s, s.dir);
+      for (const s of this.entities) if (s.kind === 'sorter' && !s.building && s.item && !s.running && s.hp > 0) { if (this.pushFrom(s, s.dir)) s.lastOut = s.dir; }
     }
 
     /* --- Crew --- */
-    housing() { return this.entities.filter(e => e.kind === 'habitat' && !e.building && e.hp > 0).length * 2; }
+    housing() { this.habitatGroups(); return this.entities.filter(e => e.kind === 'habitat' && !e.building && e.hp > 0).reduce((a, h) => a + this.habCap(h), 0); }
     updateSupply() {
       if (this.tick < this.nextSupply) return;
       this.nextSupply = this.tick + 3 * SOL;
@@ -1007,6 +1098,11 @@
       }
       this.updateHabitats();
       this.updateCrew();
+      // Basislager ist begrenzt: Überschuss geht verloren
+      for (const r in this.stock) if (this.stock[r] > BASE_CAP) {
+        this.stock[r] = BASE_CAP;
+        if (!this.capWarned || this.tick - this.capWarned > SOL) { this.capWarned = this.tick; this.note('📦 Basislager voll (' + RES[r].name + ' ' + BASE_CAP + ') – Überschuss geht verloren. Baue Lagersilos.', 'warn'); }
+      }
       if (this.grid.short) { this.stats.shortTicks++; if (!this.wasShort) this.note('⚡ Stromknappheit! Verbraucher stehen still.', 'warn'); }
       this.wasShort = this.grid.short;
       if (C.checkGoals) C.checkGoals(this);
@@ -1022,7 +1118,7 @@
         shared: this.shared, shareOff: this.shareOff || {}, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
           const o = { id: e.id, kind: e.kind, x: e.x, y: e.y, label: e.label, hp: e.hp, state: e.state, building: e.building };
-          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store']) if (e[k] !== undefined) o[k] = e[k];
+          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store', 'pin', 'pout', 'abortAfter']) if (e[k] !== undefined) o[k] = e[k];
           return o;
         })
       };
