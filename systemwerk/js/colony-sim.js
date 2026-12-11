@@ -287,6 +287,7 @@
       let e;
       if (MOB(kind)) { const b = this.base(), d = DIRS[Math.floor(this.rng() * 6)]; e = this.add(kind, b.x + d.x * 0.6, b.y + d.y * 0.6); }
       else { const p = HEX.round(x, y); e = this.add(kind, p.x, p.y, KINDS[kind].directional ? { dir: (dir || 0) % 6 } : null); e.building = kind === 'belt' ? 3 : 30; }
+      if (this.shareOff && this.shareOff[kind]) e.own = true;
       if (!e.own && this.shared[kind] && this.shared[kind].state && this.compile) { try { this.setProgram(e.id, this.compile(this.shared[kind].state), this.shared[kind].state); } catch (err) { /* */ } }
       this.note('🛠 ' + e.label + ' gebaut.' + (this.shared[kind] && !e.own ? ' Es übernimmt das gemeinsame Programm.' : ''));
       this.emit('build', { id: e.id });
@@ -523,7 +524,7 @@
         case 'c_pickup': {
           if (!drone) return err('Nur Drohnen und Mechs können etwas aufnehmen.');
           const b = this.hereBuilding(e);
-          if (!b) return err('Hier steht kein Gebäude zum Aufnehmen.');
+          if (!b) { const t = this.tileAt(e.x, e.y); return err(t && t.dep ? '„baue ab“ lädt das Material schon selbst ein. „nimm Kiste auf“ brauchst du nur an einem Bohrer oder einer Raffinerie.' : 'Hier steht kein Gebäude, von dem du eine Kiste aufnehmen kannst (Bohrer oder Raffinerie).'); }
           let res = null, avail = 0;
           if (b.kind === 'drill') { res = b.res; avail = b.buffer; }
           else if (b.kind === 'depot' || b.kind === 'silo') return err('Aus ' + b.label + ' holst du mit „nimm aus Lager …“ – dort wählst du, was.');
@@ -1018,7 +1019,7 @@
         v: 2, seed: this.seed, size: this.size, difficulty: this.diffKey, tick: this.tick, stock: this.stock, grid: { stored: this.grid.stored },
         nextId: this.nextId, storm: this.storm, nextStorm: this.nextStorm, crew: this.crew, nextSupply: this.nextSupply, ev: this.ev, mode: this.mode, chapter: this.chapter, research: this.research, signals: this.signals, track: this.track || null, stats: this.stats, goals: this.goals, log: this.log.slice(-40),
         deposits: this.map.tiles.map(t => t && t.dep ? t.amount : null),
-        shared: this.shared, explored: Array.from(this.explored).join(''),
+        shared: this.shared, shareOff: this.shareOff || {}, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
           const o = { id: e.id, kind: e.kind, x: e.x, y: e.y, label: e.label, hp: e.hp, state: e.state, building: e.building };
           for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store']) if (e[k] !== undefined) o[k] = e[k];
@@ -1040,7 +1041,7 @@
       Object.assign(c.stock, data.stock);
       Object.assign(c, { tick: data.tick, storm: data.storm, nextStorm: data.nextStorm, stats: data.stats, goals: data.goals || c.goals, log: data.log || [] });
       data.deposits.forEach((a, i) => { if (a != null) c.map.tiles[i].amount = a; });
-      c.shared = JSON.parse(JSON.stringify(data.shared || {}));
+      c.shared = JSON.parse(JSON.stringify(data.shared || {})); c.shareOff = Object.assign({}, data.shareOff || {});
       c.compile = compile;
       if (data.explored && data.explored.length === c.explored.length) for (let i = 0; i < c.explored.length; i++) c.explored[i] = data.explored.charCodeAt(i) === 49 ? 1 : 0;
       else c.explored.fill(1);   // alte Spielstände: alles sichtbar

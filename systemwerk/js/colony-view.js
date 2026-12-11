@@ -689,7 +689,8 @@
         }
         if (e.kind === 'belt') {
           // Verlauf neu bauen, wenn sich Ein- oder Ausgang geändert hat (Bogen durchs Sechseck)
-          if ((col.tick !== u.beltTick || !P.curve) && (u.beltTick = col.tick, true)) {
+          if (col.tick !== u.beltTick || u.beltDir !== e.dir || u.beltN !== col.entities.length || !P.curve) {
+            u.beltTick = col.tick; u.beltDir = e.dir; u.beltN = col.entities.length;
             const inK = beltIn(col, e), key = inK + ':' + e.dir;
             if (u.beltKey !== key) { u.beltKey = key; buildBelt(P, inK, e.dir); }
           }

@@ -10,9 +10,9 @@
   const defs = [
     Object.assign({ type: 'c_fly', message0: '🚁  fliege zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Die Drohne fliegt zum Ziel. Kostet Akku (im Sturm doppelt).' }, stmt),
     Object.assign({ type: 'c_walk', message0: '🦿  gehe zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Der Mech läuft zum Ziel – langsamer als eine Drohne, aber sparsam.' }, stmt),
-    Object.assign({ type: 'c_mine', message0: '⛏  baue ab', colour: COL.work, tooltip: 'Baut 1 Einheit am Vorkommen ab, auf dem die Drohne steht.' }, stmt),
-    Object.assign({ type: 'c_pickup', message0: '📦  nimm auf', colour: COL.work, tooltip: 'Nimmt Material aus dem Bohrer oder dem Ausgang der Raffinerie (max. 5).' }, stmt),
-    Object.assign({ type: 'c_unload', message0: '📥  lade ab', colour: COL.work, tooltip: 'Lädt die Fracht in die Basis (Lager) oder in die Raffinerie.' }, stmt),
+    Object.assign({ type: 'c_mine', message0: '⛏  baue ab', colour: COL.work, tooltip: 'Baut 1 Einheit am Vorkommen ab, auf dem die Drohne steht, und lädt sie direkt ein.' }, stmt),
+    Object.assign({ type: 'c_pickup', message0: '📦  nimm Kiste auf', colour: COL.work, tooltip: 'Nimmt eine Kiste mit Material vom Bohrer oder aus dem Ausgang der Raffinerie. Nicht nötig nach „baue ab“ – das lädt schon selbst ein. Abladen musst du immer selbst mit „lade ab“.' }, stmt),
+    Object.assign({ type: 'c_unload', message0: '📥  lade ab', colour: COL.work, tooltip: 'Lädt die Fracht ab: an der Basis, einem Lagersilo, einem Kistenlager oder in die Raffinerie. Muss immer selbst gesetzt werden.' }, stmt),
     Object.assign({ type: 'c_charge', message0: '🔌  lade Akku', colour: COL.power, tooltip: 'Lädt den Akku an der Basis voll – kostet Strom aus dem Netz.' }, stmt),
     Object.assign({ type: 'c_drill', message0: '⛏  bohre', colour: COL.work, tooltip: 'Bohrt 1 Einheit in den Puffer. Braucht Strom.' }, stmt),
     Object.assign({ type: 'c_panels', message0: '☀  Solarfeld %1', args0: [{ type: 'field_dropdown', name: 'STATE', options: [['ausklappen', 'out'], ['einklappen', 'in']] }], colour: COL.power, tooltip: 'Eingeklappt erzeugt das Feld keinen Strom, ist aber vor dem Sturm geschützt.' }, stmt),

@@ -46,7 +46,7 @@ body.colony { background: #120804; }
 #log .l { opacity: 0.85; }
 #log .l.warn { color: #fbbf24; } #log .l.bad { color: #fca5a5; } #log .l.good { color: #6ee7b7; }
 
-#panel { position: fixed; top: var(--topH, 56px); right: 0; bottom: 0; width: min(760px, 52vw); background: #0a1120f2; border-left: 1px solid rgba(34,211,238,0.3); transform: translateX(105%); transition: transform .25s ease; z-index: 6; display: flex; flex-direction: column; }
+#panel { --pa: 0.92; position: fixed; top: var(--topH, 56px); right: 0; bottom: 0; width: min(760px, 52vw); background: rgba(10,17,32,var(--pa)); border-left: 1px solid rgba(34,211,238,0.3); transform: translateX(105%); transition: transform .25s ease; z-index: 6; display: flex; flex-direction: column; }
 #panel.open { transform: none; }
 body.panel-open #side { right: calc(min(760px, 52vw) + 12px); }
 .p-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
@@ -144,7 +144,7 @@ body.bb-hidden #buildbar { display: none; }
 .mk.prog { position: absolute; padding-bottom: 4px; }
 .mk.prog::after { content: ''; position: absolute; left: 4px; right: 4px; bottom: 1px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, #22d3ee var(--k, 0%), rgba(255,255,255,0.2) var(--k, 0%)); }
 /* Rubriken der Bausteine: ganze Zeile farbig */
-#panel .blocklyToolbox { background: #0b1220; padding: 6px; }
+#panel .blocklyToolbox { background: rgba(11,18,32,var(--pa)); padding: 6px; }
 #panel .blocklyToolboxCategoryContainer { margin: 0 0 5px; }
 #panel .swcat { border-left: none !important; border-radius: 8px; padding: 0 12px !important; height: auto !important; min-height: 34px; display: flex; align-items: center; line-height: 1.2 !important; opacity: 0.8; transition: opacity .15s, box-shadow .15s; }
 #panel .swcat:hover { opacity: 1; }
@@ -160,3 +160,10 @@ body.bb-hidden #buildbar { display: none; }
 #panel .swcat-6 { background-color: #ec4899 !important; }
 #panel .swcat .blocklyTreeRowContentContainer { display: flex; align-items: center; height: auto; }
 #panel .swcat .blocklyToolboxCategoryLabel { line-height: 1.2 !important; padding: 0 !important; }
+
+/* Durchsichtiges Programmierfenster */
+#panel .blocklyMainBackground { fill: rgba(15,23,42,calc(var(--pa) * 0.85)) !important; stroke: none !important; }
+#panel .blocklyFlyoutBackground { fill: rgba(30,41,59,calc(var(--pa) + 0.05)) !important; }
+#panel #cblockly, #panel .injectionDiv, #panel .blocklySvg { background: transparent !important; background-color: transparent !important; }
+.p-alpha { display: flex; align-items: center; gap: 4px; color: #94a3b8; font-size: 13px; margin-right: 6px; }
+.p-alpha input { width: 80px; accent-color: #22d3ee; }

@@ -15,8 +15,36 @@
   const compile = state => SW.programFromState(state);
 
   /* ---------- Start ---------- */
-  function keepOpen() { const f = ws && ws.getToolbox() && ws.getToolbox().getFlyout(); if (f) f.autoClose = false; }
+  function setAlpha(v) { $('panel').style.setProperty('--pa', v / 100); try { localStorage.setItem('systemwerk-kolonie-alpha', v); } catch (e) { /* */ } }
+  function initAlpha() { const v = +(localStorage.getItem('systemwerk-kolonie-alpha') || 92); $('pAlpha').value = v; setAlpha(v); $('pAlpha').oninput = ev => setAlpha(+ev.target.value); }
+  // Rubrik bleibt offen, bis man sie (oder eine andere) antippt: schließt Blockly sie automatisch, öffnen wir sie wieder.
+  // (autoClose = false würde die Arbeitsfläche dauerhaft um die Breite der Leiste verschieben.)
+  let lastCat = null, catClickAt = 0, catSwitching = false;
+  function keepOpen() { lastCat = null; }
+  function initKeepOpen() {
+    $('cblockly').addEventListener('pointerdown', ev => { if (ev.target.closest && ev.target.closest('.blocklyToolboxCategory, .blocklyTreeRow, .swcat')) catClickAt = Date.now(); }, true);
+    ws.addChangeListener(ev => {
+      if (ev.type !== B.Events.TOOLBOX_ITEM_SELECT || catSwitching) return;
+      if (ev.newItem) lastCat = ev.newItem; else if (Date.now() - catClickAt < 400) lastCat = null;   // nur bewusstes Zuklappen vergisst die Rubrik
+    });
+    const tbx = ws.getToolbox(), f = tbx && tbx.getFlyout(); if (!f) return;
+    const hide = f.hide.bind(f);
+    f.hide = function () {
+      hide();
+      if (catSwitching || !lastCat || Date.now() - catClickAt < 400) return;
+      const id = lastCat;
+      setTimeout(() => {
+        const t = ws.getToolbox(); if (!t || f.isVisible() || lastCat !== id || catSwitching) return;
+        const sel = t.getSelectedItem();
+        const nm = it => it && (it.getName ? it.getName() : it.getId());   // Ereignis liefert den Namen der Rubrik
+        if (sel && nm(sel) === id) { if (sel.getContents) f.show(sel.getContents()); }
+        else { const it = t.getToolboxItems().find(x => nm(x) === id); if (it) t.setSelectedItem(it); }
+      }, 0);
+    };
+  }
+
   function init() {
+    initAlpha();
     C.initBlocks();
     ws = B.inject('cblockly', {
       toolbox: C.toolboxFor('drone'), media: 'vendor/media/', renderer: 'zelos', theme: SW.theme, trashcan: true, sounds: false,
@@ -24,7 +52,7 @@
     });
     SW.registerWorkspaceButtons(ws);
     // Rubrik bleibt offen, bis man sie erneut antippt oder eine andere öffnet
-    keepOpen();
+    initKeepOpen();
     ws.addChangeListener(ev => {
       if (loadingWs || ev.isUiEvent || !wsFor) return;
       const e = col && col.get(wsFor); if (!e) return;
@@ -198,18 +226,31 @@
     $('panel').classList.toggle('noprog', !k.programmable);
     if (k.programmable) {
       loadingWs = true;
-      ws.updateToolbox(C.toolboxFor(e.kind, col)); keepOpen();
+      catSwitching = true; lastCat = null;
+      const tbx = ws.getToolbox(); if (tbx) tbx.clearSelection();
+      ws.updateToolbox(C.toolboxFor(e.kind, col)); catSwitching = false;
       ws.clear();
       B.serialization.workspaces.load(e.state || SW.emptyState(e.label), ws);
       wsBase = B.serialization.workspaces.save(ws);
       if (e.draft) B.serialization.workspaces.load(e.draft, ws);
       loadingWs = false;
       wsFor = id;
-      setTimeout(() => { B.svgResize(ws); ws.scrollCenter(); }, 280);
+      setTimeout(() => { B.svgResize(ws); scrollTop(); }, 280);
+      setTimeout(() => { if (wsFor === id) { B.svgResize(ws); scrollTop(); } }, 700);
     } else wsFor = null;
     renderPanel(); renderTools();
     view.focus(e.x, e.y, 0.25);
     if (k.programmable && autoPause() && speed > 0) { resumeSpeed = speed; setSpeed(0); toast('⏸ Pause, solange du programmierst'); }
+  }
+  // Programm oben links anzeigen (Start-Block oben statt mittig)
+  function scrollTop() {
+    const tops = ws.getTopBlocks(true); if (!tops.length) return ws.scrollCenter();
+    // Blöcke in die linke obere Ecke der Ansicht schieben (ohne „geändert“-Markierung)
+    const bb = ws.getBlocksBoundingBox(), v = ws.getMetricsManager().getViewMetrics(true);
+    const dx = v.left + 24 - bb.left, dy = v.top + 24 - bb.top;
+    if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+    const was = loadingWs; loadingWs = true; B.Events.disable();
+    try { for (const b of tops) b.moveBy(dx, dy); } finally { B.Events.enable(); setTimeout(() => { loadingWs = was; }, 0); }
   }
   let resumeSpeed = 0;
   const autoPause = () => localStorage.getItem('systemwerk-kolonie-autopause') !== '0';
@@ -258,16 +299,15 @@
       if (e.running) btn('■ Stopp', () => { col.stopProgram(e); renderTools(); });
       // gemeinsames Programm für alle Objekte dieser Art
       const lab = document.createElement('label'); if (e.kind === 'base') lab.style.display = 'none'; lab.className = 'share';
-      lab.innerHTML = '<input type="checkbox"' + (e.own ? '' : ' checked') + '> 🔗 gleiches Programm für alle ' + pluralOf(e.kind);
+      const shareOn = !(col.shareOff || {})[e.kind];
+      lab.innerHTML = '<input type="checkbox"' + (shareOn ? ' checked' : '') + '> 🔗 gleiches Programm für alle ' + pluralOf(e.kind);
       lab.title = 'An: Übernehmen gilt für alle ' + pluralOf(e.kind) + ' ohne eigenes Programm – auch für neu gebaute. Aus: nur für dieses Objekt.';
       lab.querySelector('input').onchange = ev => {
-        e.own = !ev.target.checked;
-        if (!e.own && col.shared[e.kind] && col.shared[e.kind].state) {
-          const st = col.shared[e.kind].state;
-          try { col.setProgram(e.id, compile(st), st); } catch (err) { /* */ }
-          e.draft = null; e.dirty = false; select(e.id);
-          toast('🔗 ' + e.label + ' übernimmt das gemeinsame Programm');
-        } else toast(e.own ? '✎ ' + e.label + ' bekommt ein eigenes Programm' : '🔗 gemeinsames Programm');
+        // gilt für alle Objekte dieser Art
+        const on = ev.target.checked;
+        col.shareOff = col.shareOff || {}; if (on) delete col.shareOff[e.kind]; else col.shareOff[e.kind] = true;
+        for (const x of col.entities) if (x.kind === e.kind) x.own = !on;
+        toast(on ? '🔗 Ab jetzt gilt „Starten“ für alle ' + pluralOf(e.kind) : '✎ Jede(r) ' + C.KINDS[e.kind].name + ' hat jetzt ein eigenes Programm');
         renderTools();
       };
       box.appendChild(lab);
