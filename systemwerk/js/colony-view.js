@@ -165,33 +165,58 @@
       parts.cargo = at(box(0.16, 0.16, 0.16, M.res_eis), 0, -0.14, 0); body.add(parts.cargo);
       parts.light = at(new T.Mesh(new T.SphereGeometry(0.03, 6, 4), M.green.clone()), 0, -0.03, 0.14); body.add(parts.light);
     }
-    if (kind === 'mech') {
-      // zweibeiniger Lastenmech; „vorne“ = +x (wie bei der Drohne)
+    if (kind === 'rover') {
+      // sechsrädriger Erkundungsrover; „vorne“ = +x
       const body = new T.Group(); g.add(body); parts.body = body;
-      body.scale.setScalar(0.95);
-      parts.legs = [];
-      for (const side of [-1, 1]) {
-        const hip = new T.Group(); hip.position.set(0, 0.5, side * 0.15); body.add(hip);
-        hip.add(at(box(0.09, 0.26, 0.09, M.mechAccent), 0, -0.13, 0));                 // Oberschenkel
-        const knee = new T.Group(); knee.position.set(0, -0.26, 0); hip.add(knee);
-        const kj = at(cyl(0.05, 0.05, 0.08, M.dark, 8), 0, 0, 0); kj.rotation.x = Math.PI / 2; knee.add(kj);
-        knee.add(at(box(0.07, 0.24, 0.07, M.metal), 0, -0.12, 0));                      // Unterschenkel
-        knee.add(at(box(0.2, 0.035, 0.12, M.dark), 0.03, -0.24, 0));                    // Fuß
-        parts.legs.push({ hip, knee, side });
+      parts.wheels = [];
+      for (const x of [-0.2, 0, 0.2]) for (const z of [-0.2, 0.2]) {
+        const w = cyl(0.075, 0.075, 0.07, M.dark, 12); w.rotation.x = Math.PI / 2; w.position.set(x, 0.075, z); body.add(w); parts.wheels.push(w);
       }
-      const torso = new T.Group(); torso.position.y = 0.5; body.add(torso); parts.torso = torso;
-      torso.add(at(box(0.34, 0.24, 0.38, M.mechBody), 0, 0.14, 0));
-      torso.add(at(box(0.16, 0.12, 0.26, M.glass), 0.15, 0.2, 0));                      // Cockpit
-      torso.add(at(box(0.36, 0.04, 0.4, M.orange), 0, 0.27, 0));
+      for (const z of [-0.2, 0.2]) body.add(at(box(0.48, 0.03, 0.03, M.metal), 0, 0.14, z));
+      body.add(at(box(0.42, 0.1, 0.3, M.mechBody), 0, 0.2, 0));
+      body.add(at(box(0.46, 0.02, 0.36, M.panel), -0.02, 0.26, 0));          // Solardeck
+      body.add(at(box(0.03, 0.26, 0.03, M.metal), 0.15, 0.38, 0.1));        // Mast
+      body.add(at(box(0.08, 0.06, 0.1, M.white), 0.17, 0.52, 0.1));          // Kamerakopf
+      parts.eye = at(new T.Mesh(new T.SphereGeometry(0.02, 6, 4), mat(0x22d3ee, { emissive: 0x22d3ee, emissiveIntensity: 1 })), 0.22, 0.52, 0.1); body.add(parts.eye);
+      parts.drill = at(cyl(0.02, 0.01, 0.16, M.orange, 6), 0.24, 0.12, -0.08); body.add(parts.drill);
+      body.add(at(cyl(0.005, 0.005, 0.2, M.metal, 4), -0.16, 0.36, -0.1));   // Antenne
+      parts.light = at(new T.Mesh(new T.SphereGeometry(0.025, 6, 4), M.green.clone()), -0.12, 0.28, 0.12); body.add(parts.light);
+    }
+    if (kind === 'tower') {
+      // Startturm mit Fangarmen; Landeplatz der Rakete liegt bei +x
+      const lat = mat(0x3f4650, { metalness: 0.6, roughness: 0.5 });
+      g.add(at(box(0.9, 0.12, 0.9, M.grey), 0, 0.06, 0));
+      for (const [x, z] of [[-0.16, -0.16], [0.16, -0.16], [-0.16, 0.16], [0.16, 0.16]]) g.add(at(box(0.06, 4.6, 0.06, lat), x - 0.12, 2.3, z));
+      for (let y = 0.4; y < 4.6; y += 0.45) { g.add(at(box(0.38, 0.04, 0.04, lat), -0.12, y, -0.16)); g.add(at(box(0.38, 0.04, 0.04, lat), -0.12, y, 0.16)); g.add(at(box(0.04, 0.04, 0.38, lat), -0.28, y, 0)); g.add(at(box(0.04, 0.04, 0.38, lat), 0.04, y, 0)); }
+      g.add(at(box(0.46, 0.1, 0.46, M.dark), -0.12, 4.65, 0));
+      parts.beacon = at(new T.Mesh(new T.SphereGeometry(0.05, 8, 6), mat(0xef4444, { emissive: 0xef4444, emissiveIntensity: 1.2 })), -0.12, 4.76, 0); g.add(parts.beacon);
+      // Startplattform (Rakete steht bei x = 0.75)
+      g.add(at(cyl(0.42, 0.46, 0.3, M.grey, 16), 0.75, 0.15, 0));
+      g.add(at(cyl(0.36, 0.36, 0.04, M.dark, 16), 0.75, 0.32, 0));
+      // Fangarme („Stäbchen“): Drehpunkte am Turm
+      parts.arms = [];
+      const carriage = new T.Group(); carriage.position.set(0.1, 3.0, 0); g.add(carriage); parts.carriage = carriage;
+      carriage.add(box(0.12, 0.3, 0.5, lat));
       for (const side of [-1, 1]) {
-        torso.add(at(box(0.12, 0.08, 0.08, M.mechAccent), 0, 0.18, side * 0.23));       // Schulter
-        torso.add(at(box(0.22, 0.05, 0.05, M.metal), 0.1, 0.12, side * 0.25));          // Arm nach vorn
-        torso.add(at(box(0.04, 0.12, 0.05, M.metal), 0.2, 0.07, side * 0.25));          // Greifer
+        const pv = new T.Group(); pv.position.set(0.04, 0, side * 0.22); carriage.add(pv);
+        pv.add(at(box(1.15, 0.14, 0.07, mat(0x52525b, { metalness: 0.6, roughness: 0.4 })), 0.58, 0, 0));
+        pv.add(at(box(0.1, 0.1, 0.1, M.orange), 1.1, 0, -side * 0.04));
+        parts.arms.push({ pv, side });
       }
-      // Kistenträger auf dem Rücken
-      torso.add(at(box(0.04, 0.32, 0.3, M.dark), -0.2, 0.3, 0));
-      parts.crates = new T.Group(); parts.crates.position.set(-0.3, 0.12, 0); torso.add(parts.crates);
-      parts.light = at(new T.Mesh(new T.SphereGeometry(0.03, 6, 4), M.green.clone()), 0.12, 0.31, 0); torso.add(parts.light);
+    }
+    if (kind === 'starship') {
+      const steel = mat(0xd4d8dd, { metalness: 0.35, roughness: 0.35 });
+      g.add(at(cyl(0.3, 0.3, 3.2, steel, 20), 0, 1.6, 0));
+      const nose = new T.Mesh(new T.SphereGeometry(0.3, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2), steel); nose.scale.y = 2.2; nose.position.y = 3.2; nose.castShadow = true; g.add(nose);
+      const tile = mat(0x1f2328, { roughness: 0.9 });
+      const heat = new T.Mesh(new T.CylinderGeometry(0.305, 0.305, 3.2, 20, 1, true, Math.PI / 2, Math.PI), tile); heat.position.y = 1.6; g.add(heat);
+      for (const [y, s2] of [[3.55, 0.55], [0.35, 0.8]]) for (const side of [-1, 1]) {
+        const f = box(0.04, s2, s2 * 0.6, tile); f.position.set(0, y, side * 0.42); f.rotation.x = side * 0.15; g.add(f);
+      }
+      parts.flame = new T.Group(); g.add(parts.flame);
+      for (const z of [-0.12, 0.12]) for (const x of [-0.1, 0.1]) {
+        const fl = new T.Mesh(new T.ConeGeometry(0.07, 0.9, 8), new T.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.8 })); fl.rotation.x = Math.PI; fl.position.set(x, -0.45, z); parts.flame.add(fl);
+      }
     }
     if (kind === 'depot') {
       g.add(at(box(0.85, 0.06, 0.85, M.grey), 0, 0.03, 0));
@@ -306,7 +331,7 @@
     parts.smoke = new T.Group(); parts.smoke.visible = false; g.add(parts.smoke);
     for (let k = 0; k < 3; k++) parts.smoke.add(new T.Mesh(new T.SphereGeometry(0.08, 6, 4), new T.MeshBasicMaterial({ color: 0x3f3f46, transparent: true, opacity: 0.6, depthWrite: false })));
     // unsichtbarer Trefferkörper für die Auswahl (so groß wie das Feld)
-    const HB = { drone: [0.8, 0.6, 0.8], mech: [0.5, 0.8, 0.5], belt: [0.75, 0.6, 0.75], radio: [0.7, 1.6, 0.7], drill: [0.85, 1.2, 0.85] };
+    const HB = { drone: [0.8, 0.6, 0.8], rover: [0.55, 0.6, 0.55], tower: [0.8, 4.8, 0.8], belt: [0.75, 0.6, 0.75], radio: [0.7, 1.6, 0.7], drill: [0.85, 1.2, 0.85] };
     const hb = HB[kind] || [0.95, 0.9, 0.95];
     parts.hit = new T.Mesh(new T.BoxGeometry(hb[0], hb[1], hb[2]), new T.MeshBasicMaterial({ visible: false }));
     parts.hit.position.y = hb[1] / 2;
@@ -582,7 +607,26 @@
       this.scene.add(streak); this.scene.add(flash); this.scene.add(crater);
       (this.fx = this.fx || []).push({ t: 0, x, y, h, streak, flash, crater, type: 'impact' });
     }
-    supply(x, y) {
+    // Fahrspuren: zwei dunkle Streifen, verblassen nach und nach
+    addTrack(x1, z1, x2, z2, h) {
+      if (!this.tracks) {
+        this.tracks = []; this.trackGeo = new T.PlaneGeometry(1, 0.05); this.trackGeo.rotateX(-Math.PI / 2);
+      }
+      const ang = Math.atan2(z2 - z1, x2 - x1), L = Math.hypot(x2 - x1, z2 - z1), nx = -Math.sin(ang), nz = Math.cos(ang);
+      for (const s of [-0.2, 0.2]) {
+        let m = this.tracks.length >= 360 ? this.tracks.shift() : null;
+        if (!m) { m = new T.Mesh(this.trackGeo, new T.MeshBasicMaterial({ color: 0x3b1608, transparent: true, opacity: 0.5, depthWrite: false })); this.scene.add(m); }
+        m.position.set((x1 + x2) / 2 + nx * s, h + 0.02, (z1 + z2) / 2 + nz * s); m.rotation.y = -ang; m.scale.x = L + 0.02;
+        m.userData.born = this.time; m.material.opacity = 0.5; m.visible = true;
+        this.tracks.push(m);
+      }
+    }
+    fadeTracks() {
+      if (!this.tracks) return;
+      for (const m of this.tracks) { const age = this.time - m.userData.born; m.material.opacity = Math.max(0, 0.5 * (1 - age / 90)); m.visible = m.material.opacity > 0.01; }
+    }
+    supply(x, y) { /* Landung zeigt jetzt der Startturm */ }
+    supplyOld(x, y) {
       const r = model('rocket');
       r.userData.parts.scaffold.visible = false;
       this.scene.add(r);
@@ -641,7 +685,7 @@
         const mob = C.MOB(e.kind);
         const gh = mob ? this.heightAt(u.vx, u.vy) : this.tileHeight(e.x, e.y);
         const gw = W(u.vx, u.vy);
-        if (mob) u.gh = u.gh == null ? gh : u.gh + (gh - u.gh) * (e.kind === 'mech' ? 0.2 : 0.1);
+        if (mob) u.gh = u.gh == null ? gh : u.gh + (gh - u.gh) * (e.kind === 'rover' ? 0.25 : 0.1);
         g.position.set(gw.x, mob ? u.gh : gh, gw.z);
         P.scaffold.visible = !!e.building;
         if (e.building) { const k = 1 - e.building / 30; g.children.forEach(ch => { if (ch !== P.scaffold) ch.scale.y = Math.max(0.05, k); }); }
@@ -661,22 +705,41 @@
           P.light.material.color.set(e.error ? 0xef4444 : e.battery < 25 ? 0xfbbf24 : 0x22c55e);
           P.light.material.emissive.copy(P.light.material.color);
         }
-        if (e.kind === 'mech') {
-          const walking = e.action && e.action.type === 'c_walk' && e.busy > 0 && !e.error;
-          u.walk = (u.walk || 0) + (walking ? 0.2 : 0);
-          u.wk = (u.wk == null ? 0 : u.wk) + ((walking ? 1 : 0) - (u.wk || 0)) * 0.15;
-          P.body.rotation.y = -(e.heading || 0);
-          P.legs.forEach(L => {
-            const ph = u.walk + (L.side > 0 ? Math.PI : 0);
-            L.hip.rotation.z = Math.sin(ph) * 0.55 * u.wk;
-            L.knee.rotation.z = -Math.max(0, Math.cos(ph)) * 0.7 * u.wk;
-          });
-          const working = e.action && ['c_mine', 'c_repair', 'c_pickup', 'c_unload', 'c_take'].includes(e.action.type) && e.busy > 0;
-          P.body.position.y = Math.abs(Math.sin(u.walk)) * 0.04 * u.wk - (working ? 0.06 + Math.sin(t * 8) * 0.02 : 0);
-          P.torso.rotation.z = working ? -0.15 : 0;
-          if (e.cargo) fillCrates(P.crates, e.cargo.res, Math.ceil(e.cargo.n / 5), 0.13, 1, 2); else fillCrates(P.crates, '-', 0, 0.13, 1, 2);
+        if (e.kind === 'rover') {
+          const driving = e.action && (e.action.type === 'c_drive' || e.action.type === 'c_drive_dir') && e.busy > 0 && !e.error;
+          let dh = (-(e.heading || 0)) - P.body.rotation.y; while (dh > Math.PI) dh -= 2 * Math.PI; while (dh < -Math.PI) dh += 2 * Math.PI;
+          P.body.rotation.y += dh * 0.2;
+          if (driving) P.wheels.forEach(w => { w.rotation.y += 0.25; });
+          P.body.position.y = driving ? Math.sin(t * 14) * 0.008 : 0;
+          const probing = e.action && e.action.type === 'c_probe' && e.busy > 0;
+          P.drill.position.y = probing ? 0.02 + Math.sin(t * 12) * 0.02 : 0.12; if (probing) P.drill.rotation.y += 0.6;
+          P.eye.material.emissiveIntensity = 0.6 + Math.sin(t * 4) * 0.4;
           P.light.material.color.set(e.error ? 0xef4444 : e.battery < 25 ? 0xfbbf24 : 0x22c55e);
           P.light.material.emissive.copy(P.light.material.color);
+          // Fahrspuren im Staub
+          if (!u.track) u.track = { x: gw.x, z: gw.z };
+          const mv = Math.hypot(gw.x - u.track.x, gw.z - u.track.z);
+          if (mv > 0.12) { this.addTrack(u.track.x, u.track.z, gw.x, gw.z, (mob ? u.gh : gh)); u.track = { x: gw.x, z: gw.z }; }
+        }
+        if (e.kind === 'tower') {
+          const R = col.rocket || { phase: 'none' }, closed = e.arms === 'closed';
+          P.arms.forEach(A => { const want = closed ? -A.side * 0.12 : A.side * 0.9; A.pv.rotation.y += (want - A.pv.rotation.y) * 0.12; });
+          P.beacon.material.emissiveIntensity = (Math.sin(t * 5) > 0) ? 1.6 : 0.2;
+          // Rakete
+          if (!this.ship) { this.ship = model('starship'); this.ship.userData.parts.scaffold.visible = false; this.ship.userData.parts.hit.visible = false; this.scene.add(this.ship); }
+          const show = R.phase !== 'none';
+          this.ship.visible = show;
+          if (show) {
+            const base = gh + 0.34, catchY = 3.0 - 1.9;   // Rakete an den Armen: Mitte der Hülle auf Armhöhe
+            const altW = (R.alt || 0) * 0.16;
+            let y = base + altW + (R.phase === 'landed' && closed ? catchY : 0);
+            if (R.phase === 'landed' && !closed) y = base;
+            u.shipY = u.shipY == null ? y : u.shipY + (y - u.shipY) * 0.2;
+            this.ship.position.set(gw.x + 0.75, u.shipY, gw.z);
+            const burn = R.phase === 'descent' || R.phase === 'abort' || R.phase === 'launch' || R.phase === 'leave';
+            this.ship.userData.parts.flame.visible = burn;
+            if (burn) this.ship.userData.parts.flame.scale.y = 0.8 + Math.random() * 0.5;
+          }
         }
         if (e.kind === 'depot') {
           const keys = Object.keys(e.store).filter(r => e.store[r] >= 1);
@@ -794,7 +857,7 @@
       for (const d of this.depMeshes) {
         const t = d.userData.tile;
         if (t.amount === d.userData.last) continue;
-        if (!col.isExplored(d.userData.x, d.userData.y)) { d.visible = false; d.userData.last = t.amount; continue; }
+        if (!col.isExplored(d.userData.x, d.userData.y) || t.hidden) { d.visible = false; d.userData.last = t.amount; continue; }
         d.userData.last = t.amount;
         const k = t.amount <= 0 ? 0 : 0.45 + Math.min(1, t.amount / 200) * 0.65;
         d.visible = t.amount > 0;
@@ -844,7 +907,7 @@
         this.dust.position.set(this.target.x, this.target.y, this.target.z);
       }
       this.syncEntities(selectedId);
-      this.updateFx(dt);
+      this.updateFx(dt); this.fadeTracks();
       this.renderer.render(this.scene, this.camera);
     }
   }

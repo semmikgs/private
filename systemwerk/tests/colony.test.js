@@ -11,6 +11,12 @@ const c = (type, extra) => Object.assign({ type, id: type + (uid++) }, extra || 
 const num = v => ({ type: 'num', v }), sens = (s, arg) => ({ type: 'sensor', s, arg }), cmp = (a, op, b) => ({ type: 'cmp', op, a, b });
 const fly = t => c('c_fly', { target: t });
 const loop = body => [c('forever', { body })];
+// Turm-Programm: Landeanfrage entschlüsseln (Schlüssel vom Sensor), Rakete fangen, entladen, starten
+const towerProg = () => loop([
+  c('if', { cond: sens('c_rocket_wait'), then: [c('clear'), c('foreach', { body: [c('if', { cond: { type: 'isletter', a: { type: 'curletter' } }, then: [c('write', { value: { type: 'shift', a: { type: 'curletter' }, b: { type: 'arith', op: 'MINUS', a: num(0), b: sens('c_key') } } })], else: [c('write', { value: { type: 'curletter' } })] })] }), c('c_clearance')] }),
+  c('if', { cond: { type: 'and', a: cmp(sens('c_rocket_alt'), 'LE', num(6)), b: cmp(sens('c_rocket_alt'), 'GE', num(1)) }, then: [c('c_catch')] }),
+  c('if', { cond: sens('c_rocket_landed'), then: [c('if', { cond: cmp(sens('c_rocket_cargo'), 'GT', num(0)), then: [c('c_unload_rocket', { dest: 'base' })], else: [c('c_launch')] })] })
+]);
 const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
 
 // 1) Drohne baut Eis ab und liefert
@@ -32,7 +38,7 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
 { const col = new C.Colony({ seed: 7 });
   const b = col.base();
   // Erz-Vorkommen suchen
-  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t && t.dep === 'erz') { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
+  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t && t.dep === 'erz' && !t.hidden) { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
   const r1 = col.build('drill', ore.x, ore.y); check('Bohrer gebaut', r1.ok, r1);
   const r0 = col.build('drill', b.x + 3, b.y + 3); check('Bohrer ohne Vorkommen verweigert', !r0.ok);
   const r2 = col.build('refinery', b.x - 2, b.y - 2); check('Raffinerie gebaut', r2.ok, r2);
@@ -85,7 +91,7 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
 // 8) Förderband: Bohrer → Bänder → Basis
 { const col = new C.Colony({ seed: 7 });
   const b = col.base();
-  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t && t.dep === 'erz') { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
+  let ore = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t && t.dep === 'erz' && !t.hidden) { const x = i % col.size, y = Math.floor(i / col.size); if (!ore || Math.hypot(x - b.x, y - b.y) < Math.hypot(ore.x - b.x, ore.y - b.y)) ore = { x, y }; } }
   // künstlich: Erzfeld direkt neben einer Bandstrecke zur Basis
   const t0 = col.tileAt(b.x + 4, b.y); t0.dep = 'erz'; t0.amount = 50; t0.type = 'sand';
   for (const x of [b.x + 1, b.x + 2, b.x + 3]) { col.tileAt(x, b.y).dep = null; col.tileAt(x, b.y).type = 'sand'; }
@@ -115,7 +121,8 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   col.setProgram(h.id, loop([c('if', { cond: cmp(sens('c_temp_in'), 'LT', num(20)), then: [c('c_heat', { value: 100 })], else: [c('c_heat', { value: 0 })] })]));
   col.build('battery', b.x - 3, b.y + 2); col.build('solar', b.x + 3, b.y + 3); col.build('solar', b.x + 4, b.y + 3);
   col.nextSupply = col.tick + 40;
-  run(col, 60);
+  col.setProgram(col.tower().id, towerProg());
+  run(col, 160);
   check('Nachschub bringt 2 Kolonisten', col.crew.length === 2, col.crew);
   col.stock.o2 = 0; let crisis = false, lost = false;
   for (let i = 0; i < 400; i++) { col.step(); if (col.events.some(e => e.type === 'crisis')) crisis = true; if (col.events.some(e => e.type === 'lost')) lost = true; }
@@ -218,20 +225,41 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   run(col, 60);
   check('Drohne holt Eis aus dem Lager und lagert im Silo (' + (silo.store.eis || 0) + ')', silo.store.eis === 5 && col.stock.eis === 7 && !d.error, d.error); }
 
-// 16) Mech: läuft, trägt Kisten zwischen Basis und Kistenlager, kann nicht fliegen
-{ const col = new C.Colony({ seed: 7 }); col.stock.stahl += 40; col.stock.zelle += 10; col.stock.erz = 30;
-  const b = col.base();
-  const r = col.build('mech'); check('Mech baubar', r.ok, r.msg); const m = r.entity;
-  for (const d of [[3, 1], [3, 2]]) { const t = col.tileAt(b.x + d[0], b.y + d[1]); t.dep = null; t.type = 'sand'; }
-  const dep = col.build('depot', b.x + 3, b.y + 1).entity; run(col, 35);
-  col.setProgram(m.id, loop([c('c_walk', { target: 'base' }), c('c_take', { res: 'erz' }), c('c_walk', { target: 'depot' }), c('c_unload')]));
-  run(col, 120);
-  check('Mech bringt Erz ins Kistenlager (' + (dep.store.erz || 0) + ')', (dep.store.erz || 0) >= 20 && !m.error, m.error);
-  check('Mech trägt 20 pro Gang', col.cargoCap(m) === 20);
-  check('Mech langsamer als Drohne', col.speed(m) < col.speed(col.entities.find(e => e.kind === 'drone')));
-  col.setProgram(m.id, [fly('base')]); run(col, 2);
-  check('Mech kann nicht fliegen (Hinweis)', m.error && /gehe zu/.test(m.error.msg), m.error); }
-
+// 16) Rover: Signal messen, in Signalrichtung fahren, Bohrprobe deckt Vorkommen auf
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl += 40; col.stock.zelle += 10;
+  const r = col.build('rover'); check('Rover baubar', r.ok, r.msg); const rv = r.entity;
+  const hidden = col.map.tiles.filter(t => t && t.hidden).length, known = col.map.tiles.filter(t => t && t.dep && !t.hidden).length;
+  check('Anfangs nur wenige bekannte Vorkommen (' + known + ' bekannt, ' + hidden + ' verborgen)', known > 0 && hidden > known * 2);
+  // Rover nahe an ein verborgenes Eis-Vorkommen setzen
+  let tgt = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t && t.hidden && t.dep === 'eis') { tgt = { x: i % col.size, y: Math.floor(i / col.size) }; break; } }
+  rv.x = tgt.x - 4; rv.y = tgt.y; rv.battery = 100;
+  const s0 = col.sensor(rv, 'c_scan', 'eis');
+  col.setProgram(rv.id, [c('c_drive_dir', { n: 1, dir: 'sig_eis' }), c('c_drive_dir', { n: 1, dir: 'sig_eis' }), c('c_drive_dir', { n: 1, dir: 'sig_eis' }), c('c_probe')]);
+  run(col, 80);
+  check('Signal wird stärker (' + s0 + ' → ' + col.sensor(rv, 'c_scan', 'eis') + ')', col.sensor(rv, 'c_scan', 'eis') >= s0 || !col.map.tiles[tgt.y * col.size + tgt.x].hidden);
+  check('Bohrprobe entdeckt Eis', !col.map.tiles[tgt.y * col.size + tgt.x].hidden && (col.stats.found || 0) >= 1 && !rv.error, rv.error);
+  col.setProgram(rv.id, [fly('base')]); run(col, 2);
+  check('Rover kann nicht fliegen (Hinweis)', rv.error && /fahre zu/.test(rv.error.msg), rv.error);
+  const d = col.entities.find(e => e.kind === 'drone'); d.x = tgt.x - 3; d.y = tgt.y; col.setProgram(d.id, [c('c_mine')]); run(col, 2);
+  const hid2 = col.map.tiles.findIndex(t => t && t.hidden && t.dep === 'erz');
+  check('verborgenes Vorkommen nicht baubar', /bekannten|erkundet/.test(col.canBuild('drill', hid2 % col.size, Math.floor(hid2 / col.size)) || '')); }
+// 16b) Startturm: Stufe 3 (Schlüssel unbekannt) – Probieren mit „Ausgabe enthält LANDE“
+{ const col = new C.Colony({ seed: 3 }); col.stats.landings = 5;
+  const tw = col.tower(); check('Startturm steht von Anfang an', !!tw);
+  const tryAll = c('for', { name: 'k', from: num(1), to: num(25), body: [c('if', { cond: sens('c_rocket_wait'), then: [
+    c('clear'), c('foreach', { body: [c('if', { cond: { type: 'isletter', a: { type: 'curletter' } }, then: [c('write', { value: { type: 'shift', a: { type: 'curletter' }, b: { type: 'var', name: 'k' } } })], else: [c('write', { value: { type: 'curletter' } })] })] }),
+    c('if', { cond: { type: 'outcontains', a: { type: 'text', v: 'LANDE' } }, then: [c('c_clearance')] }) ] })] });
+  col.setProgram(tw.id, loop([c('if', { cond: sens('c_rocket_wait'), then: [tryAll] }),
+    c('if', { cond: { type: 'and', a: cmp(sens('c_rocket_alt'), 'LE', num(6)), b: cmp(sens('c_rocket_alt'), 'GE', num(1)) }, then: [c('c_catch')] })]));
+  col.nextSupply = col.tick + 2; run(col, 3);
+  check('Stufe 3: Schlüssel-Sensor verrät nichts', col.rocket.msg.lvl === 3 && col.sensor(tw, 'c_key') === 0);
+  run(col, 600);
+  check('Rakete nach Probieren gelandet und gefangen', col.rocket.phase === 'landed' && (col.stats.decoded || 0) === 1 && tw.hp === 100, { phase: col.rocket.phase, hp: tw.hp });
+  // zu früh schließen → Abbruch
+  const col2 = new C.Colony({ seed: 3 }); const t2 = col2.tower();
+  col2.nextSupply = col2.tick + 2; run(col2, 3);
+  col2.cipher.output = col2.rocket.msg.plain; col2.setProgram(t2.id, [c('c_clearance'), c('c_catch')]); run(col2, 8);
+  check('Fangarme zu früh → Rakete bricht ab', col2.rocket.phase === 'abort' && (col2.stats.catchFails || 0) === 1, col2.rocket.phase); }
 // 17) Logistik: Anschlüsse, Blockade + Abbruch, Basislager, Habitat-Verbund, Greifarm
 { const col = new C.Colony({ seed: 7 }); col.stock.stahl += 60; col.stock.zelle += 20;
   const b = col.base();

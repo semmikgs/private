@@ -122,7 +122,7 @@
   }
 
   /* ---------- Bauleiste ---------- */
-  const BUILD = ['drone', 'mech', 'drill', 'belt', 'sorter', 'silo', 'depot', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
+  const BUILD = ['drone', 'rover', 'drill', 'belt', 'sorter', 'silo', 'depot', 'solar', 'battery', 'rtg', 'refinery', 'habitat', 'electrolysis', 'greenhouse', 'lab', 'radio'];
   const ARROWS = ['→', '↘', '↙', '←', '↖', '↗'];   // 6 Richtungen im Sechseck-Raster
   function buildBar() {
     const bb = $('buildbar'); bb.innerHTML = '';
@@ -134,7 +134,7 @@
         if (C.MOB(k)) {
           if (!col.unlocked(k)) return toast(d.name + ' ist noch nicht freigeschaltet');
           if (!col.affordable(k)) return toast('Nicht genug Material: ' + fmtCost(d.cost));
-          if (!global.confirm('Neue' + (k === 'mech' ? 'n Mech' : ' Drohne') + ' bauen? Kosten: ' + fmtCost(d.cost))) return;
+          if (!global.confirm('Neue' + (k === 'rover' ? 'n Rover' : ' Drohne') + ' bauen? Kosten: ' + fmtCost(d.cost))) return;
           const r = col.build(k); if (r.ok) select(r.entity.id); else toast(r.msg); return;
         }
         buildKind = buildKind === k ? null : k; lineStart = null; updateBuildBar();
@@ -300,7 +300,7 @@
     renderTools();
     resume();
   }
-  const PLURAL = { drone: 'Drohnen', drill: 'Bohrern', solar: 'Solarfeldern', habitat: 'Habitaten', refinery: 'Raffinerien', sorter: 'Sortierern', electrolysis: 'Elektrolysen', greenhouse: 'Gewächshäusern', lab: 'Laboren' };
+  const PLURAL = { rover: 'Rovern', drone: 'Drohnen', drill: 'Bohrern', solar: 'Solarfeldern', habitat: 'Habitaten', refinery: 'Raffinerien', sorter: 'Sortierern', electrolysis: 'Elektrolysen', greenhouse: 'Gewächshäusern', lab: 'Laboren' };
   const pluralOf = k => PLURAL[k] || C.KINDS[k].name;
   function renderTools() {
     const e = col.get(selected), box = $('pTools');
@@ -341,7 +341,7 @@
     if (e.kind === 'belt' || e.kind === 'sorter') btn('↻ Drehen', () => { e.dir = (e.dir + 1) % 6; renderPanel(); });
     if (e.pin != null) btn('↻ Eingang drehen', () => { col.rotatePort(e, 'in'); renderPanel(); }, 'ghost', 'Der Eingang (blauer Anschluss) wandert eine Seite weiter');
     if (e.pout != null) btn('↻ Ausgang drehen', () => { col.rotatePort(e, 'out'); renderPanel(); }, 'ghost', 'Der Ausgang (oranger Anschluss) wandert eine Seite weiter');
-    if (e.kind !== 'base') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
+    if (e.kind !== 'base' && e.kind !== 'tower') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
   }
   function confirmDemolish(e) { return global.confirm(e.label + ' wirklich abbauen?'); }
 
@@ -388,10 +388,19 @@
       h += '<div class="kv wide"><span>Anschlüsse</span>' + part.join(' · ') + '</div>';
     }
     if (e.kind === 'habitat') h += kv('Verbund', e.cluster === 'stadt' ? '🏙 Kuppelstadt (4 Plätze)' : e.cluster === 'gross' ? '🏘 Großhabitat (3 Plätze)' : 'einzeln (2 Plätze) – 3 Habitate, die sich gegenseitig berühren, bilden ein Großhabitat') + kv('Wasser', e.dry ? '<span style="color:#f87171">fehlt!</span>' : 'versorgt');
+    if (e.kind === 'tower') {
+      const R = col.rocket || { phase: 'none' }, PH = { none: 'keine – nächste in ' + Math.max(0, Math.ceil((col.nextSupply - col.tick) / C.SOL * 24)) + ' h', wait: '📡 wartet auf Landefreigabe', descent: '⬇ Sinkflug', abort: '↗ Abbruch, setzt neu an', landed: '🛬 am Turm', launch: '🚀 startet', leave: '↗ fliegt zurück' };
+      h += kv('Rakete', PH[R.phase] + (R.phase !== 'none' && R.phase !== 'landed' ? ' · ' + Math.round(R.alt) + ' m' : '')) + kv('Fangarme', e.arms === 'closed' ? 'geschlossen' : 'offen');
+      if (R.phase === 'wait' && R.msg) h += '<div class="kv wide"><span>Landeanfrage</span><code>' + R.msg.enc + '</code> · Stufe ' + R.msg.lvl + (R.msg.lvl < 3 ? ' (Schlüssel bekannt)' : ' (Schlüssel geheim – probieren!)') + '</div>';
+      if (col.cipher) h += '<div class="kv wide"><span>Ausgabe</span><code>' + (col.cipher.output || '–') + '</code></div>';
+      if (R.phase === 'landed') h += kv('Fracht', Object.keys(R.cargo).filter(r => R.cargo[r] > 0).map(r => R.cargo[r] + ' ' + C.RES[r].name).join(', ') || 'leer');
+      if (col.autoTower()) h += '<div class="kv wide"><span>Hinweis</span>In Kapitel 1 arbeitet der Turm noch automatisch. Ab Kapitel 2 musst du ihn programmieren.</div>';
+    }
     if (e.kind === 'base') h += '<div class="kv wide"><span>Lager</span>höchstens ' + C.BASE_CAP + ' je Sorte – für mehr: Lagersilos bauen</div>';
     const w = work(e);
     if (w) h += '<div class="kv wide"><span>Arbeit</span>' + bar(w.pct, 100, '#22d3ee') + ' ' + w.pct + ' % · noch ' + w.rest + ' s</div>';
-    if (C.MOB(e.kind)) h += kv('Akku', Math.round(e.battery) + ' %') + kv('Ladung', (e.cargo ? e.cargo.n + ' ' + C.RES[e.cargo.res].name : 'leer') + ' / ' + col.cargoCap(e) + (e.kind === 'mech' && e.cargo ? ' (' + Math.ceil(e.cargo.n / 5) + ' 📦)' : ''));
+    if (e.kind === 'rover') h += kv('Akku', Math.round(e.battery) + ' %') + kv('Signale', ['eis', 'erz', 'silizium'].map(r => C.RES[r].name + ' ' + col.signal(e, r)).join(' · ')) + kv('letzte Probe', e.lastProbe == null ? '–' : e.lastProbe ? 'fündig ✅' : 'nichts');
+    if (e.kind === 'drone') h += kv('Akku', Math.round(e.battery) + ' %') + kv('Ladung', (e.cargo ? e.cargo.n + ' ' + C.RES[e.cargo.res].name : 'leer') + ' / ' + col.cargoCap(e) + '');
     if (e.kind === 'drill') h += kv('Rohstoff', e.res ? C.RES[e.res].name : '–') + kv('Puffer', e.buffer + ' / 10') + kv('Vorkommen', (col.tileAt(e.x, e.y) || {}).amount);
     if (e.kind === 'solar') h += kv('Zustand', Math.round(e.hp) + ' %') + kv('Stellung', e.open ? 'ausgeklappt' : 'eingeklappt') + kv('Tageslicht', Math.round(col.daylight() * 100) + ' %');
     if (e.kind === 'refinery') h += refineryInfo(e);
@@ -443,6 +452,7 @@
     }
     const e = col.grid.stored / col.grid.cap;
     if (e < 0.15) out.push({ r: 'strom', txt: 'Strom fast leer (' + Math.round(e * 100) + ' %)', bad: e < 0.05 });
+    if (col.rocket && col.rocket.phase === 'wait' && !col.autoTower()) out.push({ r: 'rocket', txt: 'Rakete wartet auf Landefreigabe – Startturm programmieren', bad: col.tick - col.rocket.t > C.SOL });
     if (col.crew.some(p => p.health < 50)) out.push({ r: 'crew', txt: 'Crew geschwächt (♥ ' + Math.round(Math.min(...col.crew.map(p => p.health))) + ' %)', bad: true });
     for (const w of out) if (!warned[w.r + w.bad]) { warned[w.r + w.bad] = true; toast('⚠ ' + w.txt); }
     for (const k in warned) if (!out.some(w => k === w.r + w.bad)) delete warned[k];
@@ -507,7 +517,7 @@
       if (w && !e.error && !e.building && !e.noPower) { txt = (e.kind === 'refinery' && e.recipe ? '⚙ ' + C.RES[e.recipe].name + ' ' : '') + w.rest + ' s'; cls = 'mk lbl prog'; }
       else if (!txt && e.kind === 'refinery' && e.recipe) txt = '⚙ ' + C.RES[e.recipe].name;
       if (!txt) continue;
-      const p = view.screenPos(e.x, e.y, e.kind === 'drone' ? 1.5 : e.kind === 'mech' ? 1.3 : 1.4);
+      const p = view.screenPos(e.x, e.y, e.kind === 'drone' ? 1.5 : e.kind === 'rover' ? 1.0 : e.kind === 'tower' ? 3.2 : 1.4);
       if (!p.vis) continue;
       seen.add(e.id);
       let m = markers.get(e.id);
@@ -658,6 +668,8 @@
           if (ev.type === 'warn') toast({ meteor: '☄ Meteoritenwarnung!', cold: '🥶 Kältewelle im Anmarsch', flare: '🌞 Sonneneruption droht!' }[ev.kind]);
           if (ev.type === 'event') toast({ meteor: '☄ Meteoritenschauer!', cold: '🥶 Kältewelle!', flare: '🌞 Sonneneruption!', defect: '⚙ Defekt in der Kolonie!' }[ev.kind]);
           if (ev.type === 'impact') view.impact(ev.x, ev.y);
+          if (ev.type === 'found') toast('🧪 Neues ' + C.RES[ev.res].name + '-Vorkommen entdeckt!');
+          if (ev.type === 'rocket' && ev.phase === 'wait') toast('📡 Rakete im Anflug – der Startturm muss die Landeanfrage entschlüsseln!');
           if (ev.type === 'supply') { view.supply(ev.x, ev.y); toast('🚀 Nachschub gelandet' + (ev.crew ? ' – ' + ev.crew + ' neue Kolonisten!' : '')); }
           if (ev.type === 'lost' && !col.diff.rewind) { lost(); break; }
           if (ev.type === 'crisis') { crisis(ev); break; }

@@ -9,7 +9,15 @@
 
   const defs = [
     Object.assign({ type: 'c_fly', message0: '🚁  fliege zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Die Drohne fliegt zum Ziel. Kostet Akku (im Sturm doppelt).' }, stmt),
-    Object.assign({ type: 'c_walk', message0: '🦿  gehe zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Der Mech läuft zum Ziel – langsamer als eine Drohne, aber sparsam.' }, stmt),
+    Object.assign({ type: 'c_drive', message0: '🚙  fahre zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Der Rover fährt zum Ziel – langsam, aber sparsam. Er hinterlässt Spuren im Staub.' }, stmt),
+    Object.assign({ type: 'c_drive_dir', message0: '🚙  fahre %1 Felder nach %2', args0: [{ type: 'field_number', name: 'N', value: 3, min: 1, max: 20 }, { type: 'field_dropdown', name: 'D', options: [['Osten', '0'], ['Südosten', '1'], ['Südwesten', '2'], ['Westen', '3'], ['Nordwesten', '4'], ['Nordosten', '5'], ['zum Eis-Signal', 'sig_eis'], ['zum Erz-Signal', 'sig_erz'], ['zum Silizium-Signal', 'sig_silizium'], ['zufällig', 'rnd']] }], colour: COL.move, tooltip: 'Der Rover fährt geradeaus in eine Himmelsrichtung – oder in die Richtung, aus der ein Signal kommt.' }, stmt),
+    Object.assign({ type: 'c_probe', message0: '🧪  nimm Bohrprobe', colour: COL.work, tooltip: 'Der Rover bohrt hier eine Probe. Liegt ein verborgenes Vorkommen in der Nähe (1 Feld), wird es entdeckt und sichtbar.' }, stmt),
+    Object.assign({ type: 'c_clearance', message0: '📡  sende Ausgabe als Landefreigabe', colour: COL.move, tooltip: 'Sendet den Text in der Ausgabe an die Rakete. Stimmt er mit der entschlüsselten Landeanfrage überein, beginnt der Sinkflug.' }, stmt),
+    Object.assign({ type: 'c_catch', message0: '🦾  Fangarme schließen', colour: COL.work, tooltip: 'Fängt die Rakete – aber nur, wenn sie höchstens 8 m hoch ist! Zu früh: Die Rakete bricht ab. Zu spät: harte Landung.' }, stmt),
+    Object.assign({ type: 'c_arms_open', message0: '🦾  Fangarme öffnen', colour: COL.work }, stmt),
+    Object.assign({ type: 'c_unload_rocket', message0: '📦  entlade Rakete nach %1', args0: [{ type: 'field_dropdown', name: 'T', options: [['Basis', 'base'], ['Lagersilo', 'silo'], ['Kistenlager', 'depot']] }], colour: COL.work, tooltip: 'Bringt bis zu 10 Teile der Fracht ins Lager.' }, stmt),
+    Object.assign({ type: 'c_load_rocket', message0: '🧪  belade Rakete mit 5 %1 (Proben zur Erde)', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS.slice(0, 3) }], colour: COL.work, tooltip: 'Packt 5 Teile aus dem Basislager als Probenkiste in die Rakete. Beim Start gibt jede Kiste 2 Forschungspunkte.' }, stmt),
+    Object.assign({ type: 'c_launch', message0: '🚀  Rakete starten', colour: COL.move, tooltip: 'Schickt die Rakete zurück. Erst danach kann die nächste kommen.' }, stmt),
     Object.assign({ type: 'c_mine', message0: '⛏  baue ab', colour: COL.work, tooltip: 'Baut 1 Einheit am Vorkommen ab, auf dem die Drohne steht, und lädt sie direkt ein.' }, stmt),
     Object.assign({ type: 'c_pickup', message0: '📦  nimm Kiste auf', colour: COL.work, tooltip: 'Nimmt eine Kiste mit Material vom Bohrer oder aus dem Ausgang der Raffinerie. Nicht nötig nach „baue ab“ – das lädt schon selbst ein. Abladen musst du immer selbst mit „lade ab“.' }, stmt),
     Object.assign({ type: 'c_unload', message0: '📥  lade ab', colour: COL.work, tooltip: 'Lädt die Fracht ab: an der Basis, einem Lagersilo, einem Kistenlager oder in die Raffinerie. Muss immer selbst gesetzt werden.' }, stmt),
@@ -32,6 +40,13 @@
     { type: 'c_points', message0: '🔬 Forschungspunkte', output: 'Number', colour: COL.sens },
     Object.assign({ type: 'c_take', message0: '📤  nimm aus Lager %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], colour: COL.work, tooltip: 'An der Basis oder einem Lagersilo: lädt diese Ressource in die Drohne.' }, stmt),
     Object.assign({ type: 'c_store_out', message0: '➡️  gib aufs Band %1', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS }], colour: COL.work, tooltip: 'Legt 1 Einheit aus dem Lager auf das Förderband daneben, das wegführt.' }, stmt),
+    { type: 'c_scan', message0: '📶 Signal %1 (0–100)', args0: [{ type: 'field_dropdown', name: 'R', options: RESOPTS.slice(0, 3) }], output: 'Number', colour: COL.sens, tooltip: 'Stärke des Signals eines verborgenen Vorkommens: 0 = nichts in Reichweite (14 Felder), 100 = direkt hier.' },
+    { type: 'c_found', message0: 'letzte Probe fündig?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_key', message0: '🔑 Schlüssel', output: 'Number', colour: COL.sens, tooltip: 'Verschiebung der Landeanfrage. Ab Stufe 3 bleibt der Schlüssel geheim (0) – dann probieren!' },
+    { type: 'c_rocket_alt', message0: '🚀 Raketenhöhe (m)', output: 'Number', colour: COL.sens, tooltip: '-1 = keine Rakete unterwegs.' },
+    { type: 'c_rocket_wait', message0: 'Landeanfrage wartet?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_rocket_landed', message0: 'Rakete am Turm?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_rocket_cargo', message0: 'Fracht in der Rakete', output: 'Number', colour: COL.sens },
     { type: 'c_blocked', message0: 'blockiert?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, solange der letzte Auftrag blockiert ist (es fehlt etwas oder der Ausgang ist voll).' },
     { type: 'c_can_make', message0: 'kann %1 herstellen?', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name, k]) }], output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, wenn genug im Eingang liegt und der Ausgang Platz hat.' },
     { type: 'c_out_full', message0: 'Ausgang voll?', output: 'Boolean', colour: COL.sens, tooltip: 'Raffinerie: 10 fertige Teile · Bohrer: Puffer voll · Silo: voll' },
@@ -64,14 +79,16 @@
   ];
   const ACTIONS = {
     drone: ['c_fly', 'c_mine', 'c_pickup', 'c_take', 'c_unload', 'c_charge', 'c_repair', 'c_abort_after'],
-    mech: ['c_walk', 'c_pickup', 'c_take', 'c_unload', 'c_mine', 'c_charge', 'c_repair'],
+    rover: ['c_drive', 'c_drive_dir', 'c_probe', 'c_charge'],
+    tower: ['c_clearance', 'c_catch', 'c_arms_open', 'c_unload_rocket', 'c_load_rocket', 'c_launch'],
     base: ['c_store_out'], silo: ['c_store_out'],
     drill: ['c_drill', 'c_output'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process', 'c_output', 'c_abort_after'],
     sorter: ['c_sort'], electrolysis: ['c_split'], greenhouse: ['c_grow', 'c_lamp'], lab: ['c_research']
   };
   const SENSORS = {
     drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare', 'c_blocked'],
-    mech: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_silo'],
+    rover: ['c_scan', 'c_found', 'c_battery', 'c_at'],
+    tower: ['c_rocket_wait', 'c_key', 'c_rocket_alt', 'c_rocket_landed', 'c_rocket_cargo', 'c_blocked'],
     drill: ['c_buffer', 'c_out_full', 'c_deposit', 'c_hp'],
     base: ['c_silo'], silo: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
     sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
@@ -101,6 +118,7 @@
     const groups = [
       [C.KINDS[kind].name, ACTIONS[kind] || []],
       ['Funk', col && col.has('radio') ? RADIO : []],
+      ['Text & Schlüssel', kind === 'tower' ? ['sw_foreach', 'sw_letter', 'sw_isletter', 'sw_shift', 'sw_pos', 'sw_write', 'sw_clear', 'sw_outcontains', 'sw_text'] : []],
       ['Steuerung', CTRL],
       ['Sensoren', (SENSORS[kind] || []).concat(COMMON_SENS)],
       ['Bedingungen', LOGIC],
@@ -108,7 +126,7 @@
       ['Eigene Blöcke', FUNCS]
     ];
     // Rubriken: Antippen klappt die Bausteine der Rubrik auf, erneutes Antippen wieder zu
-    const COLS = ['#f97316', '#0ea5e9', '#a855f7', '#14b8a6', '#22c55e', '#eab308', '#ec4899'];
+    const COLS = ['#f97316', '#0ea5e9', '#6366f1', '#a855f7', '#14b8a6', '#22c55e', '#eab308', '#ec4899'];
     const contents = [];
     groups.forEach(([label, list], i) => {
       if (!list.length) return;
@@ -121,7 +139,7 @@
   };
 
   // Block → Ausdruck / Befehl (Erweiterung der Systemwerk-Übersetzung)
-  const SENS_ARG = { c_at: 'W', c_stock: 'R', c_input: 'R', c_item_is: 'R', c_got_signal: 'N', c_can_make: 'R', c_silo: 'R' };
+  const SENS_ARG = { c_scan: 'R', c_at: 'W', c_stock: 'R', c_input: 'R', c_item_is: 'R', c_got_signal: 'N', c_can_make: 'R', c_silo: 'R' };
   SW.exprHook = function (b) {
     if (/^c_/.test(b.type) && !ACTIONS_ALL.includes(b.type)) {
       let arg = SENS_ARG[b.type] ? b.getFieldValue(SENS_ARG[b.type]) : undefined;
@@ -135,7 +153,11 @@
   SW.nodeHook = function (b, h) {
     const id = b.id;
     switch (b.type) {
-      case 'c_fly': case 'c_walk': return { type: b.type, target: b.getFieldValue('T'), id };
+      case 'c_fly': case 'c_drive': return { type: b.type, target: b.getFieldValue('T'), id };
+      case 'c_drive_dir': return { type: 'c_drive_dir', n: b.getFieldValue('N'), dir: b.getFieldValue('D'), id };
+      case 'c_probe': case 'c_clearance': case 'c_catch': case 'c_arms_open': case 'c_launch': return { type: b.type, id };
+      case 'c_unload_rocket': return { type: 'c_unload_rocket', dest: b.getFieldValue('T'), id };
+      case 'c_load_rocket': return { type: 'c_load_rocket', res: b.getFieldValue('R'), id };
       case 'c_mine': case 'c_pickup': case 'c_unload': case 'c_charge': case 'c_drill': case 'c_output': case 'c_split': case 'c_grow': case 'c_repair': return { type: b.type, id };
       case 'c_research': return { type: 'c_research', id };
       case 'c_take': case 'c_store_out': return { type: b.type, res: b.getFieldValue('R'), id };
