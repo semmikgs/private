@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>Anwesenheit · MTV Handball</title>
+<link rel="icon" href="lib/mtv_logo.png">
+<link rel="apple-touch-icon" href="lib/mtv_logo.png">
+<link rel="stylesheet" href="lib/app.css?v=1">
+<script src="config.js?v=1"></script>
+</head>
+<body>
+<header>
+  <img src="lib/mtv_logo.png" alt="MTV">
+  <h1 id="kopf">Anwesenheit<small id="unter">Handball</small></h1>
+  <button class="ib" id="b-kind" hidden>Kind ▾</button>
+</header>
+<main id="app"><div class="leer">lädt …</div></main>
+<footer><a href="https://lehrkram.de/impressum/">Impressum</a> · <a href="https://lehrkram.de/datenschutz/">Datenschutz</a> · <a href="trainer.html">Trainer</a></footer>
+
+<dialog id="dlg-ab"><form method="dialog" class="in">
+  <h3>Absage</h3>
+  <p class="muted" id="ab-was"></p>
+  <label>Grund (freiwillig, sieht nur der Trainer)</label>
+  <div class="chips" id="ab-gruende"></div>
+  <label>Nachricht an den Trainer (freiwillig)<textarea name="notiz" maxlength="200" placeholder="z. B. kommt später"></textarea></label>
+  <div class="row"><button class="btn pri" value="ok">Absagen</button><button class="btn" value="x">Abbrechen</button></div>
+</form></dialog>
+
+<dialog id="dlg-kind"><div class="in">
+  <h3>Kinder auf diesem Gerät</h3>
+  <div id="kind-liste"></div>
+  <form class="row" id="f-kind2" style="margin-top:10px"><input name="code" placeholder="Code eines weiteren Kindes" autocapitalize="characters" autocomplete="off" class="grow"><button class="btn pri">Hinzufügen</button></form>
+  <div class="row" style="margin-top:12px"><button class="btn" id="kind-zu">Schließen</button></div>
+</div></dialog>
+
+<script src="lib/kalender.js?v=1"></script>
+<script src="lib/basis.js?v=1"></script>
+<script src="lib/eltern.js?v=1"></script>
+</body>
+</html>

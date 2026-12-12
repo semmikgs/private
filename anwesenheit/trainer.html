@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex">
+<title>Anwesenheit · Trainer</title>
+<link rel="icon" href="lib/mtv_logo.png">
+<link rel="apple-touch-icon" href="lib/mtv_logo.png">
+<link rel="stylesheet" href="lib/app.css?v=1">
+<link rel="stylesheet" href="lib/trainer.css?v=1">
+<script src="config.js?v=1"></script>
+</head>
+<body>
+<header>
+  <img src="lib/mtv_logo.png" alt="MTV">
+  <h1>Anwesenheit<small id="unter">Trainerbereich</small></h1>
+  <select id="sel-gruppe" class="ib" hidden aria-label="Gruppe"></select>
+  <button class="ib" id="b-menu" hidden aria-label="Menü">☰</button>
+</header>
+<nav id="menu" class="menu" hidden></nav>
+<main id="app"><div class="leer">lädt …</div></main>
+<footer><a href="https://lehrkram.de/impressum/">Impressum</a> · <a href="https://lehrkram.de/datenschutz/">Datenschutz</a> · <a href="./">Elternansicht</a></footer>
+<div id="druck"></div>
+
+<dialog id="dlg-termin"><div class="in" id="termin-in"></div></dialog>
+<dialog id="dlg-form"><form method="dialog" class="in" id="f-termin"></form></dialog>
+<dialog id="dlg-info"><div class="in" id="info-in"></div></dialog>
+
+<script src="lib/kalender.js?v=1"></script>
+<script src="/lib/lehrkram.js"></script>
+<script src="lib/basis.js?v=1"></script>
+<script type="module" src="lib/trainer.js?v=1"></script>
+</body>
+</html>

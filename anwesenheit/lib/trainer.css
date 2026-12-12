@@ -1,0 +1,37 @@
+.menu{position:sticky;top:59px;z-index:4;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:6px;padding:8px 14px;overflow-x:auto;flex-wrap:wrap;justify-content:flex-end}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{border:0;background:#fff;padding:7px 10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:var(--muted);min-width:36px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on.j{background:var(--ok);color:#fff}
+.seg button.on.n{background:var(--red);color:#fff}
+.seg button.on.o{background:#ddd;color:var(--ink)}
+.seg:has(button:disabled){opacity:.6}
+.tl{width:100%;border-collapse:collapse}
+.tl td{padding:7px 4px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:14px}
+.tl td.nm{width:99%}
+.tl .nt{display:block;font-size:12px;color:var(--muted)}
+.tl select{font-size:13px;padding:5px 6px}
+.selbar{position:sticky;bottom:10px;z-index:3;background:var(--dark);color:#fff;border-radius:14px;padding:10px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.selbar select,.selbar .btn{font-size:14px}
+.zeiten td{padding:3px 3px}
+.zeiten input[type=time]{width:105px;padding:6px 7px}
+.zeiten input[type=text]{width:100%;padding:6px 8px}
+.zeiten label{display:flex;align-items:center;gap:5px;margin:0;color:var(--ink);font-size:14px;font-weight:600}
+.zeiten input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+.codebox{border:2px solid var(--red)}
+.codebox .c{font:700 15px ui-monospace,Menlo,monospace;letter-spacing:1px;color:var(--red)}
+.vl{display:grid;grid-template-columns:70px 1fr 44px;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+.vl .bar{height:12px}
+.sortbar th{cursor:pointer}
+/* QR-Karten (Druck) */
+.karten{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.karte{border:1px dashed #bbb;padding:6mm;height:66mm;display:flex;gap:5mm;align-items:center;break-inside:avoid;font-family:Helvetica,Arial,sans-serif;color:#222}
+.karte .q svg{width:42mm;height:42mm;display:block}
+.karte .t{flex:1;min-width:0}
+.karte img{height:11mm;display:block;margin-bottom:2mm}
+.karte b{display:block;font-size:15pt;margin:1mm 0}
+.karte .g{font-size:9pt;color:#555}
+.karte .cd{font:700 11pt ui-monospace,Menlo,monospace;color:var(--red);margin-top:2mm;letter-spacing:.5px}
+.karte .h{font-size:8pt;color:#555;margin-top:2mm;line-height:1.3}
+#sel-gruppe{max-width:320px;text-overflow:ellipsis}
+@media(max-width:600px){header h1{font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}header h1 small{display:none}#sel-gruppe{max-width:44vw;font-size:13px}header img{height:34px}}

@@ -1,0 +1,535 @@
+/* Trainerbereich: Gruppen, Termine, Spieler (Codes/QR), Anwesenheit, Statistik, Sparte, Admin */
+import qrcode from './qrcode.mjs';
+
+const { $, esc, toast, ART, ARTPILL, GRUENDE, MON, titel, zeit, kurz, datumBox, plusTage, saisonStart, monat } = window.ANW;
+const K = window.Kal, L = window.Lehrkram, A = window.APP_CONFIG;
+const ELTERN_URL = new URL('./', location.href).href;
+const WT = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
+
+let ich = null, gid = null, tab = 'termine', D = null, zeigVergangen = false, kalStart = null, auswahl = new Set();
+let statZeit = 'saison', statArt = 'alle', statSort = 'quote', spartZeit = 'saison', neueCodes = null;
+
+const rpc = (fn, args) => {
+  if (!L.angemeldet()) return Promise.reject(new Error('Sitzung abgelaufen – bitte neu anmelden.'));
+  return L.lehrkraft.rpc(fn, args || {}, 'public');
+};
+const gruppe = () => ich && ich.gruppen.find(g => g.id === gid);
+const rw = () => !!(gruppe() && gruppe().schreiben);
+const jetzt = () => new Date(Date.now() + (D ? D.versatz : 0));
+const vorbei = t => jetzt() >= new Date(t.beginnt);
+const dm = s => s ? new Date(s).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' }) : '–';
+
+function qrSvg(text) {
+  const q = qrcode(0, 'M'); q.addData(text); q.make();
+  const n = q.getModuleCount(); let p = '';
+  for (let z = 0; z < n; z++) for (let s = 0; s < n; s++) if (q.isDark(z, s)) p += `M${s} ${z}h1v1h-1z`;
+  return `<svg viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges"><rect x="-2" y="-2" width="${n + 4}" height="${n + 4}" fill="#fff"/><path d="${p}" fill="#111"/></svg>`;
+}
+async function knopf(b, fn) { if (b) b.disabled = true; try { return await fn(); } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } }
+
+// ============================================================
+//  Anmeldung
+// ============================================================
+function loginMaske(meldung) {
+  $('#app').innerHTML = `<div class="card" style="max-width:400px;margin:24px auto;border-top:4px solid var(--red)">
+    <h2>Trainer-Anmeldung</h2><p class="muted">Mit deinem lehrkram-Konto (Bereich Handball). Noch kein Konto oder keine Freigabe? <a href="/konto/">Hier registrieren bzw. beantragen</a>.</p>
+    <form id="f-login"><input type="email" name="e" placeholder="E-Mail" autocomplete="username" required style="width:100%;margin-bottom:8px">
+    <input type="password" name="p" placeholder="Passwort" autocomplete="current-password" required style="width:100%;margin-bottom:10px">
+    <button class="btn pri" style="width:100%">Anmelden</button><p class="hinweis warn" id="login-err">${esc(meldung || '')}</p></form></div>`;
+  $('#f-login').addEventListener('submit', async e => {
+    e.preventDefault(); $('#login-err').textContent = '…';
+    try { await L.anmelden(e.target.e.value.trim(), e.target.p.value); start(); } catch (x) { $('#login-err').textContent = x.message; }
+  });
+}
+
+async function start() {
+  if (!L.angemeldet()) return loginMaske();
+  try { ich = await rpc('anw_t_start'); }
+  catch (e) { if (/Sitzung|JWT|401/.test(e.message)) { L.abmelden(); return loginMaske('Bitte neu anmelden.'); } return loginMaske(e.message); }
+  $('#unter').textContent = ich.email;
+  const gespeichert = localStorage.getItem('anw_t_gruppe');
+  if (!gid || !ich.gruppen.some(g => g.id === gid)) gid = (ich.gruppen.find(g => g.id === gespeichert) || ich.gruppen.find(g => g.eigene) || ich.gruppen[0] || {}).id || null;
+  if (!gid && tab !== 'admin' && tab !== 'sparte') tab = 'neu';
+  kopf(); await laden();
+}
+
+function kopf() {
+  const sel = $('#sel-gruppe');
+  sel.hidden = !ich.gruppen.length;
+  sel.innerHTML = ich.gruppen.map(g => `<option value="${g.id}" ${g.id === gid ? 'selected' : ''}>${esc(g.name)}${g.schreiben ? '' : ' (lesen)'}</option>`).join('')
+    + (ich.trainer ? '<option value="+">+ Neue Gruppe</option>' : '');
+  $('#b-menu').hidden = false;
+  const tabs = gid ? [['termine', 'Termine'], ['kalender', 'Kalender'], ['spieler', 'Spieler'], ['statistik', 'Statistik'], ['gruppe', 'Gruppe']] : [];
+  if (ich.sparte) tabs.push(['sparte', 'Sparte']);
+  if (ich.admin) tabs.push(['admin', 'Admin']);
+  $('#menu').hidden = false;
+  $('#menu').innerHTML = `<div class="tabs" style="margin:0;flex:1">${tabs.map(([k, v]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+}
+
+async function laden() {
+  if (gid && !['sparte', 'admin', 'neu'].includes(tab)) {
+    try {
+      const d = await rpc('anw_t_daten', { p_gruppe: gid, p_von: '2000-01-01', p_bis: '2100-12-31' });
+      d.versatz = new Date(d.jetzt) - Date.now();
+      d.tn = new Map(d.teilnahme.map(x => [x.t + '|' + x.s, x]));
+      D = d;
+    } catch (e) { toast(e.message); }
+  }
+  zeichnen();
+}
+
+function zeichnen() {
+  kopf();
+  const f = { termine: vTermine, kalender: vKalender, spieler: vSpieler, statistik: vStatistik, gruppe: vGruppe, sparte: vSparte, admin: vAdmin, neu: vNeu }[tab] || vTermine;
+  f();
+}
+
+$('#menu').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; auswahl.clear(); laden(); } });
+$('#b-menu').addEventListener('click', () => {
+  $('#info-in').innerHTML = `<h3>Konto</h3><p class="muted">${esc(ich.email)}${ich.sparte ? ' · Spartenleitung' : ''}${ich.admin ? ' · Admin' : ''}</p>
+    <div class="row"><a class="btn" href="/konto/">lehrkram-Konto</a><a class="btn" href="./">Elternansicht</a><button class="btn del" id="b-out">Abmelden</button><button class="btn" id="b-zu">Schließen</button></div>`;
+  $('#dlg-info').showModal();
+  $('#b-out').onclick = () => { L.abmelden(); location.reload(); };
+  $('#b-zu').onclick = () => $('#dlg-info').close();
+});
+$('#sel-gruppe').addEventListener('change', e => {
+  if (e.target.value === '+') { tab = 'neu'; zeichnen(); return; }
+  gid = e.target.value; localStorage.setItem('anw_t_gruppe', gid);
+  if (['neu', 'sparte', 'admin'].includes(tab)) tab = 'termine';
+  laden();
+});
+
+// ============================================================
+//  Neue Gruppe
+// ============================================================
+function vNeu() {
+  if (!ich.trainer) { $('#app').innerHTML = '<div class="card leer">Du siehst als Spartenleitung alle Gruppen. Zum Anlegen eigener Gruppen brauchst du die Freigabe für Handball.</div>'; return; }
+  $('#app').innerHTML = `<div class="card" style="max-width:520px;margin:10px auto"><h2>${ich.gruppen.length ? 'Neue Gruppe' : 'Willkommen! Lege deine erste Trainingsgruppe an'}</h2>
+    <form id="f-neu" class="row"><input name="n" class="grow" placeholder="z. B. mJD – männliche D-Jugend" required><button class="btn pri">Anlegen</button></form>
+    <p class="hinweis">Danach: Trainingszeiten eintragen (Reiter „Gruppe“), Spieler anlegen und QR-Karten an die Eltern geben.</p></div>`;
+  $('#f-neu').addEventListener('submit', e => { e.preventDefault(); knopf(e.submitter, async () => {
+    gid = await rpc('anw_t_gruppe', { p: { name: e.target.n.value, frist_std: 2, zeiten: [] } });
+    localStorage.setItem('anw_t_gruppe', gid); tab = 'gruppe'; await start(); toast('Gruppe angelegt – jetzt Trainingszeiten eintragen');
+  }); });
+}
+
+// ============================================================
+//  Termine
+// ============================================================
+function zaehle(t) {
+  const sp = D.spieler.filter(s => s.aktiv);
+  let ja = 0, nein = 0, da = 0, erf = 0;
+  for (const s of sp) { const x = D.tn.get(t.id + '|' + s.id); if (!x) continue; if (x.a === 'ja') ja++; if (x.a === 'nein') nein++; if (x.da != null) { erf++; if (x.da) da++; } }
+  return { ja, nein, offen: sp.length - ja - nein, da, erf, n: sp.length };
+}
+function terminZeile(t) {
+  const z = zaehle(t), alt = vorbei(t);
+  return `<div class="card" data-open="${t.id}" style="cursor:pointer;padding:12px"><div class="term ${t.abgesagt ? 'aus' : ''}">${datumBox(t)}<div class="info">
+    <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}</div>
+    <div class="titel">${esc(titel(t))}</div><div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
+    ${t.abgesagt ? '' : `<div class="zahl"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span><span class="o">? ${z.offen}</span>${alt ? `<span style="margin-left:auto" class="${z.erf ? '' : 'o'}">${z.erf ? `da ${z.da}/${z.n}` : 'Anwesenheit offen'}</span>` : ''}</div>`}
+  </div></div></div>`;
+}
+function vTermine() {
+  const heute = K.today();
+  const kommend = D.termine.filter(t => !vorbei(t) || t.datum === heute);
+  const alt = D.termine.filter(t => vorbei(t) && t.datum !== heute).reverse();
+  const offenAnw = alt.filter(t => !t.abgesagt && zaehle(t).erf === 0 && t.datum >= plusTage(heute, -21));
+  let h = rw() ? `<div class="row" style="margin-bottom:12px"><button class="btn pri" data-neu="training">+ Training</button><button class="btn pri" data-neu="spiel">+ Spiel</button><button class="btn" data-neu="sonstiges">+ Termin</button></div>` : '';
+  if (rw() && offenAnw.length) h += `<div class="card" style="background:#fff4e5;border-color:#f5c27a"><b>Anwesenheit nachtragen</b><div class="muted">${offenAnw.length} Termin(e) der letzten 3 Wochen ohne Anwesenheit:</div>
+    <div class="row" style="margin-top:6px">${offenAnw.slice(0, 6).map(t => `<button class="btn sm" data-open="${t.id}">${kurz(t.datum)} ${ART[t.art]}</button>`).join('')}</div></div>`;
+  h += kommend.length ? kommend.slice(0, 40).map(terminZeile).join('') : '<div class="card leer">Keine kommenden Termine. Trainings am schnellsten über „Kalender“ → „Regelmäßige Trainings eintragen“.</div>';
+  h += `<div class="row" style="justify-content:center;margin:8px 0"><button class="btn sm" id="b-alt">${zeigVergangen ? 'Vergangene ausblenden' : `Vergangene Termine (${alt.length})`}</button></div>`;
+  if (zeigVergangen) h += alt.map(terminZeile).join('');
+  $('#app').innerHTML = h;
+  $('#b-alt').onclick = () => { zeigVergangen = !zeigVergangen; vTermine(); };
+}
+$('#app').addEventListener('click', e => {
+  const o = e.target.closest('[data-open]'); if (o) { terminDetail(o.dataset.open); return; }
+  const n = e.target.closest('[data-neu]'); if (n) { terminForm(null, n.dataset.neu); }
+});
+
+// ---------- Termin-Detail: Zu-/Absagen + Anwesenheit ----------
+function terminDetail(tid) {
+  const t = D.termine.find(x => x.id === tid); if (!t) return;
+  const z = zaehle(t), alt = vorbei(t), schreib = rw();
+  const sp = D.spieler.filter(s => s.aktiv || D.tn.has(t.id + '|' + s.id));
+  const seg = (s, x) => `<div class="seg" data-s="${s.id}" data-k="a">
+      <button class="j ${x && x.a === 'ja' ? 'on' : ''}" data-v="ja" ${schreib ? '' : 'disabled'} title="zugesagt">✓</button>
+      <button class="n ${x && x.a === 'nein' ? 'on' : ''}" data-v="nein" ${schreib ? '' : 'disabled'} title="abgesagt">✗</button>
+      <button class="o ${!x || !x.a ? 'on' : ''}" data-v="" ${schreib ? '' : 'disabled'} title="keine Rückmeldung">?</button></div>`;
+  const segDa = (s, x) => `<div class="seg" data-s="${s.id}" data-k="da">
+      <button class="j ${x && x.da === true ? 'on' : ''}" data-v="true" ${schreib ? '' : 'disabled'} title="war da">da</button>
+      <button class="n ${x && x.da === false ? 'on' : ''}" data-v="false" ${schreib ? '' : 'disabled'} title="fehlte">fehlt</button></div>`;
+  const zeilen = sp.map(s => {
+    const x = D.tn.get(t.id + '|' + s.id);
+    const nt = x && (x.a === 'nein' || x.n) ? [x.g ? GRUENDE[x.g] : '', x.spaet && x.a === 'nein' ? 'kurzfristig' : '', x.n ? '„' + x.n + '“' : '', x.von === 'trainer' ? 'vom Trainer' : ''].filter(Boolean).join(' · ') : '';
+    return `<tr><td class="nm">${s.nummer ? `<span class="muted">${esc(s.nummer)}</span> ` : ''}<b>${esc(s.anzeige)}</b>${s.aktiv ? '' : ' <span class="muted">(inaktiv)</span>'}${nt ? `<span class="nt">${esc(nt)}</span>` : ''}</td>
+      <td>${seg(s, x)}</td>${alt || t.datum === K.today() ? `<td>${segDa(s, x)}</td>` : ''}</tr>`;
+  }).join('');
+  const offen = sp.filter(s => s.aktiv && !(D.tn.get(t.id + '|' + s.id) || {}).a).map(s => s.anzeige);
+  $('#termin-in').innerHTML = `<div class="term ${t.abgesagt ? 'aus' : ''}">${datumBox(t)}<div class="info">
+      <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}</div>
+      <div class="titel">${esc(titel(t))}</div><div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
+      ${t.notiz ? `<div class="sub">📝 ${esc(t.notiz)}</div>` : ''}
+      <div class="zahl"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span><span class="o">? ${z.offen}</span>${z.erf ? `<span>da ${z.da}/${z.n}</span>` : ''}</div>
+      <div class="hinweis">Rückmeldefrist: ${esc(kurz(K.iso(new Date(t.frist))))} ${new Date(t.frist).toTimeString().slice(0, 5)} Uhr</div></div></div>
+    ${schreib ? `<div class="row" style="margin:12px 0"><button class="btn sm" id="d-edit">Bearbeiten</button><button class="btn sm" id="d-aus">${t.abgesagt ? 'Findet doch statt' : 'Fällt aus'}</button>
+      ${!t.abgesagt && !alt && offen.length ? '<button class="btn sm" id="d-erinn">Erinnerung teilen</button>' : ''}
+      ${(alt || t.datum === K.today()) && !t.abgesagt ? '<button class="btn sm pri" id="d-alle">Zusagen → da</button>' : ''}
+      <button class="btn sm del" id="d-del">Löschen</button></div>` : ''}
+    <table class="tl">${zeilen || '<tr><td class="muted">Noch keine Spieler in der Gruppe.</td></tr>'}</table>
+    ${(alt || t.datum === K.today()) ? '<p class="hinweis">„da/fehlt“ = tatsächliche Anwesenheit (für die Statistik).</p>' : ''}
+    <div class="row" style="margin-top:12px"><button class="btn" id="d-zu">Schließen</button></div>`;
+  const dlg = $('#dlg-termin'); if (!dlg.open) dlg.showModal();
+  $('#d-zu').onclick = () => dlg.close();
+  if (!schreib) return;
+  $('#d-edit').onclick = () => { dlg.close(); terminForm(t); };
+  $('#d-aus').onclick = e => knopf(e.target, async () => {
+    if (!t.abgesagt && !confirm('Termin als „fällt aus“ markieren? Die Eltern sehen das sofort.')) return;
+    await rpc('anw_t_termine', { p_gruppe: gid, p_termine: [Object.assign({}, t, { abgesagt: !t.abgesagt })] }); await laden(); terminDetail(tid);
+  });
+  $('#d-del').onclick = e => knopf(e.target, async () => {
+    if (!confirm('Termin mit allen Zu-/Absagen endgültig löschen? (Tipp: „Fällt aus“ behält die Rückmeldungen.)')) return;
+    await rpc('anw_t_termine_loeschen', { p_ids: [tid] }); dlg.close(); await laden(); toast('Gelöscht');
+  });
+  if ($('#d-alle')) $('#d-alle').onclick = e => knopf(e.target, async () => {
+    const ein = sp.filter(s => s.aktiv).map(s => { const x = D.tn.get(t.id + '|' + s.id) || {}; return x.a === 'ja' ? { s: s.id, da: true } : x.a === 'nein' ? { s: s.id, da: false } : null; }).filter(Boolean);
+    await rpc('anw_t_teilnahme', { p_termin: tid, p_eintraege: ein }); await laden(); terminDetail(tid); toast('Übernommen – Abweichungen einfach antippen');
+  });
+  if ($('#d-erinn')) $('#d-erinn').onclick = () => teilen(`${A.verein.kurz} ${gruppe().name}: ${ART[t.art]} ${K.wd(t.datum)} ${t.datum.slice(8, 10)}.${t.datum.slice(5, 7)}.${t.beginn ? ' um ' + (t.treffpunkt || t.beginn) + ' Uhr' : ''}\nNoch keine Rückmeldung: ${offen.join(', ')}\nBitte kurz zu- oder absagen: ${ELTERN_URL}`);
+  $('#termin-in').querySelectorAll('.seg').forEach(sg => sg.addEventListener('click', async e => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    const sid = sg.dataset.s, k = sg.dataset.k, x = D.tn.get(t.id + '|' + sid) || {};
+    let ein;
+    if (k === 'a') ein = { s: sid, a: b.dataset.v || null };
+    else { const v = b.dataset.v === 'true'; ein = { s: sid, da: x.da === v ? null : v }; }
+    await knopf(null, async () => { await rpc('anw_t_teilnahme', { p_termin: tid, p_eintraege: [ein] }); await laden(); terminDetail(tid); });
+  }));
+}
+
+function teilen(text) {
+  if (navigator.share) navigator.share({ text }).catch(() => {});
+  else navigator.clipboard.writeText(text).then(() => toast('Text kopiert – z. B. in die WhatsApp-Gruppe einfügen'), () => prompt('Text kopieren:', text));
+}
+
+// ---------- Termin anlegen/bearbeiten ----------
+function zeitFuer(datum) {
+  const wt = ((K.parse(datum).getDay() + 6) % 7) + 1;
+  return (gruppe().zeiten || []).find(z => +z.tag === wt) || null;
+}
+function terminForm(t, art) {
+  const neu = !t;
+  t = t || { art: art || 'training', datum: K.today(), beginn: '', ende: '', treffpunkt: '', ort: '', titel: '', heim: null, notiz: '' };
+  if (neu && t.art === 'training') { const z = zeitFuer(t.datum) || (gruppe().zeiten || [])[0]; if (z) Object.assign(t, { beginn: z.beginn, ende: z.ende, ort: z.ort || '' }); }
+  const f = $('#f-termin');
+  f.innerHTML = `<h3>${neu ? 'Neuer Termin' : 'Termin bearbeiten'}</h3>
+    <label>Art<select name="art">${Object.entries(ART).map(([k, v]) => `<option value="${k}" ${t.art === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+    <div class="row"><label class="grow">Datum<input type="date" name="datum" value="${t.datum}" required></label></div>
+    <div class="row"><label class="grow" data-nur="spiel">Treffpunkt<input type="time" name="treffpunkt" value="${t.treffpunkt || ''}"></label>
+      <label class="grow"><span data-txt="beginn">${t.art === 'spiel' ? 'Anwurf' : 'Beginn'}</span><input type="time" name="beginn" value="${t.beginn || ''}"></label>
+      <label class="grow">Ende<input type="time" name="ende" value="${t.ende || ''}"></label></div>
+    <label><span data-txt="titel">${t.art === 'spiel' ? 'Gegner' : 'Titel (optional)'}</span><input name="titel" value="${esc(t.titel || '')}" maxlength="80"></label>
+    <label data-nur="spiel">Heim / Auswärts<select name="heim"><option value="">–</option><option value="true" ${t.heim === true ? 'selected' : ''}>Heim</option><option value="false" ${t.heim === false ? 'selected' : ''}>Auswärts</option></select></label>
+    <label>Ort / Halle<input name="ort" value="${esc(t.ort || '')}" maxlength="120"></label>
+    <label>Hinweis für Eltern (optional)<input name="notiz" value="${esc(t.notiz || '')}" maxlength="200" placeholder="z. B. Fahrer gesucht, Trikots mitbringen"></label>
+    ${neu ? '<label data-nur="spiel,sonstiges">Wiederholen<select name="wdh"><option value="0">nein</option><option value="1">jede Woche, 4×</option><option value="2">jede Woche, 8×</option></select></label>' : ''}
+    <div class="row"><button class="btn pri" value="ok">Speichern</button><button class="btn" value="x" formnovalidate>Abbrechen</button></div>`;
+  const sicht = () => {
+    const a = f.art.value;
+    f.querySelectorAll('[data-nur]').forEach(el => el.hidden = !el.dataset.nur.split(',').includes(a));
+    f.querySelector('[data-txt=beginn]').textContent = a === 'spiel' ? 'Anwurf' : 'Beginn';
+    f.querySelector('[data-txt=titel]').textContent = a === 'spiel' ? 'Gegner' : 'Titel (optional)';
+  };
+  sicht(); f.art.onchange = sicht;
+  f.datum.onchange = () => { if (neu && f.art.value === 'training') { const z = zeitFuer(f.datum.value); if (z) { f.beginn.value = z.beginn; f.ende.value = z.ende; f.ort.value = z.ort || f.ort.value; } } };
+  const dlg = $('#dlg-form');
+  dlg.onclose = () => {
+    if (dlg.returnValue !== 'ok') return;
+    const a = f.art.value, basis = { id: neu ? null : t.id, art: a, datum: f.datum.value, beginn: f.beginn.value, ende: f.ende.value,
+      treffpunkt: a === 'spiel' ? f.treffpunkt.value : '', titel: f.titel.value, heim: a === 'spiel' && f.heim.value ? f.heim.value === 'true' : null,
+      ort: f.ort.value, notiz: f.notiz.value, abgesagt: neu ? false : t.abgesagt };
+    const liste = [basis], wdh = neu && a !== 'training' ? +(f.wdh ? f.wdh.value : 0) * 4 : 0;
+    for (let i = 1; i < wdh; i++) liste.push(Object.assign({}, basis, { datum: plusTage(basis.datum, 7 * i) }));
+    knopf(null, async () => { await rpc('anw_t_termine', { p_gruppe: gid, p_termine: liste }); await laden(); toast(liste.length > 1 ? liste.length + ' Termine gespeichert' : 'Gespeichert'); });
+  };
+  dlg.returnValue = ''; dlg.showModal();
+}
+
+// ============================================================
+//  Kalender (Mehrfachauswahl wie in der Abrechnung)
+// ============================================================
+function vKalender() {
+  if (!kalStart) { const d = new Date(); kalStart = new Date(d.getFullYear(), d.getMonth(), 1); }
+  const tage = {};
+  for (const t of D.termine) {
+    const cls = t.abgesagt ? 'aus' : t.art === 'spiel' ? 'sp' : 'tr';
+    if (tage[t.datum]) tage[t.datum].cls += ' mehr'; else tage[t.datum] = { cls, title: ART[t.art] + ' ' + (t.beginn || '') };
+  }
+  let h = `<div class="card"><div class="row" style="margin-bottom:10px"><button class="btn sm" data-k="-3">‹</button><div class="grow" style="text-align:center;font-weight:700">${MON[kalStart.getMonth()]} – ${MON[(kalStart.getMonth() + 2) % 12]} ${new Date(kalStart.getFullYear(), kalStart.getMonth() + 2, 1).getFullYear()}</div><button class="btn sm" data-k="3">›</button></div><div class="months">`;
+  for (let i = 0; i < 3; i++) { const x = new Date(kalStart.getFullYear(), kalStart.getMonth() + i, 1); h += monat(x.getFullYear(), x.getMonth(), tage, { sel: auswahl }); }
+  h += `</div><div class="legend"><span><i style="border:2px solid var(--red)"></i>Training</span><span><i style="background:var(--dark)"></i>Spiel/Termin</span><span><i style="background:#eee"></i>fällt aus</span><span><i style="background:repeating-linear-gradient(135deg,#ddd 0 3px,#f8f8f8 3px 6px)"></i>Ferien/Feiertag</span><span><i style="box-shadow:0 0 0 2px #2563eb inset"></i>ausgewählt</span></div>
+    <p class="hinweis">${rw() ? 'Freie Tage antippen = auswählen (mehrere möglich), dann unten „Training anlegen“. Tage mit Termin öffnen den Termin.' : 'Tage mit Termin antippen zum Öffnen.'}</p></div>`;
+  if (rw()) h += `<div class="card"><b>Regelmäßige Trainings eintragen</b><div class="muted">${(gruppe().zeiten || []).length ? (gruppe().zeiten.map(z => WT[z.tag] + ' ' + z.beginn + '–' + z.ende).join(', ') + ' · Ferien und Feiertage (Niedersachsen) werden ausgelassen, vorhandene Trainings nicht doppelt angelegt.') : 'Zuerst unter „Gruppe“ die Trainingszeiten eintragen.'}</div>
+    ${(gruppe().zeiten || []).length ? `<form class="row" id="f-serie" style="margin-top:8px"><label class="muted">von <input type="date" name="von" value="${K.today()}"></label><label class="muted">bis <input type="date" name="bis" value="${(+K.today().slice(0, 4) + (+K.today().slice(5, 7) >= 7 ? 1 : 0)) + '-06-30'}"></label><button class="btn pri">Vorschau</button></form>` : ''}</div>`;
+  if (auswahl.size) {
+    const zs = gruppe().zeiten || [];
+    h += `<div class="selbar"><b>${auswahl.size} Tag(e)</b><select id="sel-zeit">${zs.map((z, i) => `<option value="${i}">${z.beginn}–${z.ende}${z.ort ? ' · ' + esc(z.ort) : ''}</option>`).join('')}<option value="x">andere Zeit …</option></select>
+      <button class="btn sm pri" id="b-sel-ok">Training anlegen</button><button class="btn sm" id="b-sel-x">Auswahl leeren</button></div>`;
+  }
+  $('#app').innerHTML = h;
+  $('#app').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { kalStart = new Date(kalStart.getFullYear(), kalStart.getMonth() + +b.dataset.k, 1); vKalender(); });
+  $('#app').querySelectorAll('[data-tag]').forEach(b => b.onclick = () => {
+    const s = b.dataset.tag, ts = D.termine.filter(t => t.datum === s);
+    if (ts.length === 1) return terminDetail(ts[0].id);
+    if (ts.length > 1) return tagWahl(s, ts);
+    if (!rw()) return;
+    auswahl.has(s) ? auswahl.delete(s) : auswahl.add(s); vKalender();
+  });
+  if ($('#b-sel-x')) $('#b-sel-x').onclick = () => { auswahl.clear(); vKalender(); };
+  if ($('#b-sel-ok')) $('#b-sel-ok').onclick = e => knopf(e.target, async () => {
+    let z = (gruppe().zeiten || [])[+$('#sel-zeit').value];
+    if (!z) {
+      const b = prompt('Beginn (HH:MM)', '18:30'); if (!b) return; const en = prompt('Ende (HH:MM)', '20:00'); if (!en) return;
+      z = { beginn: b, ende: en, ort: (gruppe().zeiten[0] || {}).ort || '' };
+    }
+    const liste = [...auswahl].sort().map(d => ({ art: 'training', datum: d, beginn: z.beginn, ende: z.ende, ort: z.ort || '' }));
+    await rpc('anw_t_termine', { p_gruppe: gid, p_termine: liste }); auswahl.clear(); await laden(); toast(liste.length + ' Training(s) angelegt');
+  });
+  if ($('#f-serie')) $('#f-serie').onsubmit = e => { e.preventDefault(); serieVorschau(e.target.von.value, e.target.bis.value); };
+}
+function tagWahl(s, ts) {
+  $('#info-in').innerHTML = `<h3>${kurz(s)}</h3>${ts.map(t => `<button class="btn" style="width:100%;margin-bottom:6px;text-align:left" data-w="${t.id}">${ART[t.art]} · ${esc(titel(t))} ${t.beginn || ''}</button>`).join('')}<button class="btn" id="b-zu2">Schließen</button>`;
+  $('#dlg-info').showModal();
+  $('#info-in').querySelectorAll('[data-w]').forEach(b => b.onclick = () => { $('#dlg-info').close(); terminDetail(b.dataset.w); });
+  $('#b-zu2').onclick = () => $('#dlg-info').close();
+}
+function serieVorschau(von, bis) {
+  const zs = gruppe().zeiten || [], liste = [], frei = [];
+  if (!von || !bis || bis < von) return toast('Zeitraum prüfen');
+  const vorhanden = new Set(D.termine.filter(t => t.art === 'training').map(t => t.datum + '|' + (t.beginn || '')));
+  for (let d = von; d <= bis; d = plusTage(d, 1)) {
+    const wt = ((K.parse(d).getDay() + 6) % 7) + 1;
+    for (const z of zs.filter(z => +z.tag === wt)) {
+      if (K.frei(d)) { frei.push(d); continue; }
+      if (vorhanden.has(d + '|' + z.beginn)) continue;
+      if (d === K.today() && z.beginn && new Date(d + 'T' + z.beginn) < new Date()) continue;
+      liste.push({ art: 'training', datum: d, beginn: z.beginn, ende: z.ende, ort: z.ort || '' });
+    }
+  }
+  $('#info-in').innerHTML = `<h3>${liste.length} Trainings anlegen?</h3>
+    <p class="muted">${kurz(von)} bis ${kurz(bis)} · ${frei.length} Termine fallen auf Ferien/Feiertage und werden ausgelassen.</p>
+    <div style="max-height:40vh;overflow:auto;font-size:13px;columns:2">${liste.map(t => `<div>${kurz(t.datum)} ${t.beginn}</div>`).join('') || '<div class="muted">Nichts Neues anzulegen.</div>'}</div>
+    <div class="row" style="margin-top:12px">${liste.length ? '<button class="btn pri" id="b-serie-ok">Anlegen</button>' : ''}<button class="btn" id="b-serie-x">Abbrechen</button></div>`;
+  $('#dlg-info').showModal();
+  $('#b-serie-x').onclick = () => $('#dlg-info').close();
+  if ($('#b-serie-ok')) $('#b-serie-ok').onclick = e => knopf(e.target, async () => {
+    for (let i = 0; i < liste.length; i += 100) await rpc('anw_t_termine', { p_gruppe: gid, p_termine: liste.slice(i, i + 100) });
+    $('#dlg-info').close(); await laden(); toast(liste.length + ' Trainings angelegt');
+  });
+}
+
+// ============================================================
+//  Spieler + Codes/QR
+// ============================================================
+function vSpieler() {
+  const sp = D.spieler;
+  let h = '';
+  if (neueCodes && neueCodes.length) {
+    h += `<div class="card codebox"><b>Neue Zugänge (${neueCodes.length})</b><p class="muted" style="margin:4px 0 8px">Die Codes werden nur jetzt angezeigt (gespeichert ist nur eine Prüfsumme). Jetzt drucken oder teilen – geht ein Code verloren: „Neuer Code“.</p>
+      <table class="list">${neueCodes.map((c, i) => `<tr><td><b>${esc(c.anzeige)}</b></td><td class="c"><span class="c">${c.code}</span></td><td class="r"><button class="btn sm" data-teil="${i}">Teilen</button></td></tr>`).join('')}</table>
+      <div class="row" style="margin-top:10px"><button class="btn pri" id="b-druck">QR-Karten drucken</button><button class="btn" id="b-codes-x">Fertig</button></div></div>`;
+  }
+  if (rw()) h += `<div class="card"><b>Spieler hinzufügen</b><p class="muted" style="margin:2px 0 8px">Ein Spieler pro Zeile, optional mit Trikotnummer: <i>Ben 7</i>. Nur Vorname bzw. Spitzname – so sehen ihn auch die anderen Eltern.</p>
+    <form id="f-sp"><textarea name="t" placeholder="Ben 7&#10;Luca&#10;Mats K."></textarea><div class="row" style="margin-top:8px"><button class="btn pri">Anlegen + Codes erzeugen</button></div></form></div>`;
+  const aktiv = sp.filter(s => s.aktiv), nie = aktiv.filter(s => !s.zuletzt);
+  h += `<div class="card"><div class="row" style="margin-bottom:6px"><b class="grow">${aktiv.length} aktive Spieler</b>${rw() && aktiv.length ? `<button class="btn sm" id="b-alle-qr">QR-Karten für alle</button>${nie.length && nie.length < aktiv.length ? `<button class="btn sm" id="b-nie-qr">nur noch nicht angemeldete (${nie.length})</button>` : ''}` : ''}</div>
+    <table class="list"><tr><th>Nr</th><th>Name</th><th>Eltern angemeldet</th><th></th></tr>
+    ${sp.map(s => `<tr style="${s.aktiv ? '' : 'opacity:.5'}"><td>${esc(s.nummer || '')}</td><td><b>${esc(s.anzeige)}</b>${s.aktiv ? '' : ' (inaktiv)'}</td>
+      <td>${s.zuletzt ? '<span class="pill ok">✓ ' + dm(s.zuletzt) + '</span>' : '<span class="pill warn">noch nicht</span>'}</td>
+      <td class="r">${rw() ? `<button class="btn sm" data-sp="code" data-id="${s.id}">Neuer Code</button> <button class="btn sm" data-sp="edit" data-id="${s.id}">…</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Noch keine Spieler.</td></tr>'}</table></div>`;
+  $('#app').innerHTML = h;
+  if ($('#f-sp')) $('#f-sp').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => {
+    const zeilen = e.target.t.value.split('\n').map(z => z.trim()).filter(Boolean); if (!zeilen.length) return;
+    const neu = [];
+    for (const z of zeilen) {
+      const m = z.match(/^(.*?)[\s,;]+(\d{1,3})$/), anzeige = m ? m[1].trim() : z, nummer = m ? m[2] : '';
+      const r = await rpc('anw_t_spieler', { p: { gruppe: gid, anzeige, nummer } });
+      neu.push({ id: r.id, anzeige, code: r.code });
+    }
+    neueCodes = neu; await laden(); toast(neu.length + ' Spieler angelegt');
+  }); };
+  if ($('#b-codes-x')) $('#b-codes-x').onclick = () => { if (confirm('Codes gedruckt bzw. weitergegeben? Danach sind sie nicht mehr sichtbar.')) { neueCodes = null; vSpieler(); } };
+  if ($('#b-druck')) $('#b-druck').onclick = () => drucken(neueCodes);
+  $('#app').querySelectorAll('[data-teil]').forEach(b => b.onclick = () => {
+    const c = neueCodes[+b.dataset.teil];
+    teilen(`Hallo! Hier ist der Zugang für ${c.anzeige} zur Anwesenheit (${A.verein.kurz} ${gruppe().name}):\n${ELTERN_URL}?code=${c.code}\n\nLink einmal öffnen, das Handy merkt sich den Zugang. Dort sagt ihr zu Training und Spielen zu oder ab. Code: ${c.code}`);
+  });
+  const massen = async (liste, b) => {
+    if (!confirm(`Für ${liste.length} Spieler neue Codes erzeugen und QR-Karten drucken?\nDie alten Codes dieser Spieler gelten danach nicht mehr (Eltern müssen den neuen QR-Code einmal scannen).`)) return;
+    await knopf(b, async () => {
+      const r = await rpc('anw_t_neue_codes', { p_ids: liste.map(s => s.id) }), m = new Map(r.map(x => [x.id, x.code]));
+      neueCodes = liste.map(s => ({ id: s.id, anzeige: s.anzeige, code: m.get(s.id) })); vSpieler(); drucken(neueCodes);
+    });
+  };
+  if ($('#b-alle-qr')) $('#b-alle-qr').onclick = e => massen(aktiv, e.target);
+  if ($('#b-nie-qr')) $('#b-nie-qr').onclick = e => massen(nie, e.target);
+  $('#app').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => spielerAktion(b.dataset.sp, sp.find(s => s.id === b.dataset.id), b));
+}
+async function spielerAktion(a, s, b) {
+  if (a === 'code') {
+    if (!confirm(`Neuen Code für ${s.anzeige} erzeugen? Der alte Code gilt danach nicht mehr.`)) return;
+    return knopf(b, async () => { const r = await rpc('anw_t_neue_codes', { p_ids: [s.id] }); neueCodes = [{ id: s.id, anzeige: s.anzeige, code: r[0].code }]; await laden(); });
+  }
+  $('#info-in').innerHTML = `<h3>${esc(s.anzeige)}</h3><form id="f-sp-ed"><label>Name (Vorname/Spitzname)<input name="a" value="${esc(s.anzeige)}" maxlength="40"></label>
+    <label>Trikotnummer<input name="n" value="${esc(s.nummer || '')}" maxlength="3" inputmode="numeric"></label>
+    <div class="row"><button class="btn pri">Speichern</button><button type="button" class="btn" id="sp-akt">${s.aktiv ? 'Inaktiv setzen' : 'Wieder aktiv'}</button><button type="button" class="btn del" id="sp-del">Löschen</button><button type="button" class="btn" id="sp-x">Abbrechen</button></div>
+    <p class="hinweis">Inaktiv: Spieler verschwindet aus Listen und Zählung, Statistik bleibt erhalten, Code funktioniert nicht mehr. Löschen entfernt alle Daten des Spielers.</p></form>`;
+  $('#dlg-info').showModal();
+  const zu = () => $('#dlg-info').close();
+  $('#sp-x').onclick = zu;
+  $('#f-sp-ed').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => { await rpc('anw_t_spieler', { p: { id: s.id, anzeige: e.target.a.value, nummer: e.target.n.value } }); zu(); await laden(); }); };
+  $('#sp-akt').onclick = e => knopf(e.target, async () => { await rpc('anw_t_spieler', { p: { id: s.id, aktiv: !s.aktiv } }); zu(); await laden(); });
+  $('#sp-del').onclick = e => knopf(e.target, async () => { if (!confirm(`${s.anzeige} mit allen Zu-/Absagen endgültig löschen?`)) return; await rpc('anw_t_spieler_loeschen', { p_id: s.id }); zu(); await laden(); toast('Gelöscht'); });
+}
+function drucken(liste) {
+  $('#druck').innerHTML = `<div class="karten">${liste.map(c => `<div class="karte"><div class="q">${qrSvg(ELTERN_URL + '?code=' + c.code)}</div>
+    <div class="t"><img src="lib/mtv_logo.png" alt=""><div class="g">${esc(A.verein.kurz)} · ${esc(gruppe().name)}</div><b>${esc(c.anzeige)}</b>
+    <div class="h">QR-Code mit der Handykamera scannen und zu Training &amp; Spielen zu- oder absagen. Das Handy merkt sich den Zugang.</div>
+    <div class="cd">${c.code}</div><div class="h">${esc(ELTERN_URL.replace(/^https?:\/\//, ''))}</div></div></div>`).join('')}</div>`;
+  setTimeout(() => window.print(), 150);
+}
+
+// ============================================================
+//  Statistik
+// ============================================================
+function zeitraum(w) {
+  const h = K.today(), y = +h.slice(0, 4), m = +h.slice(5, 7), q = Math.floor((m - 1) / 3);
+  if (w === 'saison') return [saisonStart(h), h];
+  if (w === 'vorsaison') { const s = saisonStart(h); return [(+s.slice(0, 4) - 1) + '-08-01', plusTage(s, -1)]; }
+  if (w === '30') return [plusTage(h, -30), h];
+  if (w === 'quartal') return [`${y}-${String(q * 3 + 1).padStart(2, '0')}-01`, h];
+  return ['2000-01-01', h];
+}
+const ZR = { saison: 'Saison', quartal: 'Quartal', '30': '30 Tage', vorsaison: 'Vorsaison', alles: 'Alles' };
+function statistik(termine, spieler) {
+  const rows = spieler.map(s => {
+    const r = { s, termine: 0, ja: 0, nein: 0, offen: 0, da: 0, erf: 0, spaet: 0, gr: {} };
+    for (const t of termine) {
+      if (t.datum < s.erstellt.slice(0, 10) && !D.tn.has(t.id + '|' + s.id)) continue;
+      r.termine++;
+      const x = D.tn.get(t.id + '|' + s.id) || {};
+      if (x.a === 'ja') r.ja++; else if (x.a === 'nein') { r.nein++; if (x.spaet) r.spaet++; if (x.g) r.gr[x.g] = (r.gr[x.g] || 0) + 1; } else r.offen++;
+      if (x.da != null) { r.erf++; if (x.da) r.da++; }
+    }
+    r.quote = r.erf ? r.da / r.erf : r.termine ? r.ja / r.termine : 0;
+    r.rueck = r.termine ? (r.ja + r.nein) / r.termine : 0;
+    return r;
+  });
+  return rows;
+}
+function vStatistik() {
+  const [von, bis] = zeitraum(statZeit);
+  const termine = D.termine.filter(t => !t.abgesagt && vorbei(t) && t.datum >= von && t.datum <= bis && (statArt === 'alle' || t.art === statArt));
+  const spieler = D.spieler.filter(s => s.aktiv);
+  const rows = statistik(termine, spieler);
+  const sortf = { quote: (a, b) => b.quote - a.quote, name: (a, b) => a.s.anzeige.localeCompare(b.s.anzeige), nein: (a, b) => b.nein - a.nein, offen: (a, b) => b.offen - a.offen }[statSort];
+  rows.sort(sortf);
+  const sum = rows.reduce((a, r) => { a.ja += r.ja; a.nein += r.nein; a.termine += r.termine; a.da += r.da; a.erf += r.erf; a.spaet += r.spaet; for (const k in r.gr) a.gr[k] = (a.gr[k] || 0) + r.gr[k]; return a; }, { ja: 0, nein: 0, termine: 0, da: 0, erf: 0, spaet: 0, gr: {} });
+  const pct = v => isFinite(v) ? Math.round(v * 100) + ' %' : '–';
+  const chips = (obj, akt, attr) => `<div class="tabs" style="margin-bottom:8px">${Object.entries(obj).map(([k, v]) => `<button ${attr}="${k}" class="${akt === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+  const verlauf = termine.slice(-16).map(t => { const z = zaehle(t); const v = z.erf ? z.da / z.n : z.ja / (z.n || 1);
+    return `<div class="vl"><span>${kurz(t.datum)}</span><div class="bar ${t.art === 'spiel' ? '' : ''}"><i style="width:${Math.round(v * 100)}%;background:${t.art === 'spiel' ? 'var(--dark)' : 'var(--ok)'}"></i></div><span class="muted">${z.erf ? z.da : z.ja}/${z.n}</span></div>`; }).join('');
+  let h = `<div class="card">${chips(ZR, statZeit, 'data-zr')}${chips({ alle: 'Alle Termine', training: 'Training', spiel: 'Spiele' }, statArt, 'data-art')}
+    <div class="muted" style="margin-bottom:10px">${kurz(von)}${von.slice(0, 4)} – ${kurz(bis)}${bis.slice(0, 4)} · ${termine.length} stattgefundene Termine</div>
+    <div class="kpi"><div><b>${termine.length ? (sum.ja / termine.length).toFixed(1) : '–'}</b><span>Ø Zusagen je Termin</span></div>
+      <div><b>${pct((sum.ja + sum.nein) / sum.termine)}</b><span>Rückmeldequote</span></div>
+      <div><b>${sum.erf ? pct(sum.da / sum.erf) : '–'}</b><span>Anwesenheit (erfasst)</span></div>
+      <div><b>${sum.spaet}</b><span>kurzfristige Absagen</span></div></div></div>`;
+  h += `<div class="card"><div class="row"><b class="grow">Spieler</b><button class="btn sm" id="b-csv">CSV</button></div>
+    <table class="list sortbar"><tr><th data-so="name">Name</th><th class="c">Term.</th><th class="c" style="color:var(--ok)">✓</th><th class="c" data-so="nein" style="color:var(--red)">✗</th><th class="c" data-so="offen">?</th><th class="c">da</th><th data-so="quote">Quote ▾</th></tr>
+    ${rows.map(r => `<tr><td><b>${esc(r.s.anzeige)}</b>${r.spaet ? ` <span class="pill warn" title="kurzfristige Absagen">${r.spaet}× kurzfr.</span>` : ''}</td><td class="c">${r.termine}</td><td class="c">${r.ja}</td><td class="c">${r.nein}</td><td class="c">${r.offen}</td><td class="c">${r.erf ? r.da + '/' + r.erf : '–'}</td>
+      <td><div class="row" style="gap:6px;flex-wrap:nowrap"><div class="bar grow ${r.quote < .5 ? 'rot' : ''}"><i style="width:${Math.round(r.quote * 100)}%"></i></div><span class="muted" style="width:38px;text-align:right">${r.termine ? Math.round(r.quote * 100) + '%' : '–'}</span></div></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Keine Daten im Zeitraum.</td></tr>'}</table>
+    <p class="hinweis">Quote = tatsächlich da ÷ erfasste Termine; solange keine Anwesenheit erfasst ist: Zusagen ÷ Termine. Termine vor dem Anlegen eines Spielers zählen nicht.</p></div>`;
+  h += `<div class="row" style="align-items:flex-start"><div class="card grow" style="min-width:260px"><b>Verlauf (letzte ${Math.min(16, termine.length)})</b><div style="margin-top:8px">${verlauf || '<span class="muted">–</span>'}</div></div>
+    <div class="card grow" style="min-width:220px"><b>Absagegründe</b>${Object.keys(sum.gr).length ? `<table class="list">${Object.entries(sum.gr).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<tr><td>${GRUENDE[k]}</td><td class="r">${v}</td></tr>`).join('')}</table>` : '<p class="muted">Keine angegeben.</p>'}</div></div>`;
+  $('#app').innerHTML = h;
+  $('#app').querySelectorAll('[data-zr]').forEach(b => b.onclick = () => { statZeit = b.dataset.zr; vStatistik(); });
+  $('#app').querySelectorAll('[data-art]').forEach(b => b.onclick = () => { statArt = b.dataset.art; vStatistik(); });
+  $('#app').querySelectorAll('[data-so]').forEach(b => b.onclick = () => { statSort = b.dataset.so; vStatistik(); });
+  $('#b-csv').onclick = () => {
+    const kopf = ['Spieler', 'Nr', 'Termine', 'Zusagen', 'Absagen', 'offen', 'da', 'erfasst', 'kurzfristig', 'Quote %'];
+    const z = rows.map(r => [r.s.anzeige, r.s.nummer || '', r.termine, r.ja, r.nein, r.offen, r.da, r.erf, r.spaet, Math.round(r.quote * 100)]);
+    const csv = '﻿' + [kopf, ...z].map(l => l.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(';')).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    a.download = `Anwesenheit_${gruppe().name.replace(/[^\wäöüÄÖÜß-]+/g, '_')}_${von}_${bis}.csv`; a.click();
+  };
+}
+
+// ============================================================
+//  Gruppe: Name, Frist, Trainingszeiten, Co-Trainer
+// ============================================================
+function vGruppe() {
+  const g = gruppe(), z = g.zeiten || [];
+  if (!rw()) { $('#app').innerHTML = `<div class="card"><h2>${esc(g.name)}</h2><p class="muted">Trainer: ${esc(g.trainer)} · nur lesen (Spartenleitung)</p></div>`; return; }
+  const zeile = i => { const x = z.filter(q => +q.tag === i); const a = x[0] || {};
+    return `<tr><td><label><input type="checkbox" name="t${i}" ${x.length ? 'checked' : ''}>${WT[i].slice(0, 2)}</label></td>
+      <td><input type="time" name="b${i}" value="${a.beginn || '18:30'}"></td><td><input type="time" name="e${i}" value="${a.ende || '20:00'}"></td>
+      <td style="width:100%"><input type="text" name="o${i}" value="${esc(a.ort || '')}" placeholder="Halle"></td></tr>`; };
+  $('#app').innerHTML = `<div class="card"><h2>Gruppe</h2><form id="f-gr">
+      <label class="muted">Name<input name="n" value="${esc(g.name)}" style="width:100%;margin-top:3px" maxlength="60"></label>
+      <div style="margin:12px 0 4px" class="muted">Rückmeldefrist</div>
+      <select name="f">${[0, 1, 2, 3, 4, 6, 12, 24, 48].map(h => `<option value="${h}" ${g.frist_std === h ? 'selected' : ''}>${h ? h + ' Std. vor Beginn' : 'bis Beginn'}</option>`).join('')}</select>
+      <p class="hinweis">Nach der Frist können Eltern nur noch absagen (wird als „kurzfristig“ markiert). Bei Spielen zählt der Treffpunkt.</p>
+      <div style="margin:12px 0 4px" class="muted">Regelmäßige Trainingszeiten</div>
+      <table class="zeiten">${[1, 2, 3, 4, 5, 6, 7].map(zeile).join('')}</table>
+      <div class="row" style="margin-top:12px"><button class="btn pri">Speichern</button></div></form></div>
+    <div class="card"><h2>Co-Trainer</h2><p class="muted">Co-Trainer können alles in dieser Gruppe bearbeiten. Sie brauchen ein lehrkram-Konto mit Handball-Freigabe.</p>
+      ${g.cotrainer.map(m => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(m)}</span>${g.eigene || ich.admin ? `<button class="btn sm del" data-co="${esc(m)}">entfernen</button>` : ''}</div>`).join('') || '<p class="muted">Keine.</p>'}
+      ${g.eigene || ich.admin ? '<form class="row" id="f-co" style="margin-top:8px"><input type="email" name="m" class="grow" placeholder="E-Mail des Co-Trainers" required><button class="btn">Hinzufügen</button></form>' : ''}</div>
+    <div class="card"><h2>Für die Eltern</h2><p class="muted">Elternseite: <b>${esc(ELTERN_URL)}</b> – jedes Kind bekommt einen eigenen Code/QR (Reiter „Spieler“). Eltern sehen Vornamen und Zu-/Absagen der Gruppe, Gründe und Nachrichten nur du.</p>
+      <button class="btn sm" id="b-link">Link teilen</button></div>
+    ${g.eigene || ich.admin ? `<div class="card"><button class="btn del" id="b-gr-del">Gruppe löschen</button> <span class="muted">löscht Spieler, Termine und Statistik dieser Gruppe</span></div>` : ''}`;
+  $('#f-gr').onsubmit = e => { e.preventDefault(); const f = e.target; knopf(e.submitter, async () => {
+    const zeiten = [1, 2, 3, 4, 5, 6, 7].filter(i => f['t' + i].checked).map(i => ({ tag: i, beginn: f['b' + i].value, ende: f['e' + i].value, ort: f['o' + i].value.trim() }));
+    await rpc('anw_t_gruppe', { p: { id: gid, name: f.n.value, frist_std: +f.f.value, zeiten } }); await start(); toast('Gespeichert');
+  }); };
+  if ($('#f-co')) $('#f-co').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => { await rpc('anw_t_cotrainer', { p_gruppe: gid, p_email: e.target.m.value, p_an: true }); await start(); toast('Co-Trainer eingetragen'); }); };
+  $('#app').querySelectorAll('[data-co]').forEach(b => b.onclick = () => knopf(b, async () => { await rpc('anw_t_cotrainer', { p_gruppe: gid, p_email: b.dataset.co, p_an: false }); await start(); }));
+  $('#b-link').onclick = () => teilen(`Zu- und Absagen für ${g.name} (${A.verein.kurz}): ${ELTERN_URL}\nDen persönlichen Code/QR für euer Kind bekommt ihr von mir.`);
+  if ($('#b-gr-del')) $('#b-gr-del').onclick = e => knopf(e.target, async () => {
+    if (prompt(`Zum Löschen den Gruppennamen eingeben: ${g.name}`) !== g.name) return toast('Abgebrochen');
+    await rpc('anw_t_gruppe_loeschen', { p_id: gid }); gid = null; tab = 'termine'; await start(); toast('Gruppe gelöscht');
+  });
+}
+
+// ============================================================
+//  Sparte + Admin
+// ============================================================
+async function vSparte() {
+  const [von, bis] = zeitraum(spartZeit);
+  $('#app').innerHTML = '<div class="leer">lädt …</div>';
+  let liste; try { liste = await rpc('anw_s_uebersicht', { p_von: von, p_bis: bis }); } catch (e) { $('#app').innerHTML = `<div class="card leer">${esc(e.message)}</div>`; return; }
+  const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '–';
+  const t = liste.reduce((s, g) => { for (const k of ['spieler', 'training', 'spiele', 'plaetze', 'ja', 'nein', 'spaet', 'da', 'erfasst']) s[k] = (s[k] || 0) + g[k]; return s; }, {});
+  $('#app').innerHTML = `<div class="card"><h2>Spartenübersicht Handball</h2>
+    <div class="tabs">${Object.entries(ZR).map(([k, v]) => `<button data-sz="${k}" class="${spartZeit === k ? 'on' : ''}">${v}</button>`).join('')}</div>
+    <div class="kpi"><div><b>${liste.length}</b><span>Gruppen</span></div><div><b>${t.spieler || 0}</b><span>aktive Spieler</span></div>
+      <div><b>${(t.training || 0) + (t.spiele || 0)}</b><span>Termine (${t.training || 0} Tr. / ${t.spiele || 0} Sp.)</span></div><div><b>${pct(t.da, t.erfasst)}</b><span>Anwesenheit</span></div></div></div>
+    <div class="card" style="overflow-x:auto"><table class="list"><tr><th>Gruppe</th><th>Trainer</th><th class="c">Spieler</th><th class="c">Training</th><th class="c">Spiele</th><th class="c">Zusagen</th><th class="c">Rückmeldung</th><th class="c">Anwesenheit</th><th class="c">kurzfr.</th><th>Gründe</th></tr>
+    ${liste.map(g => `<tr data-gr="${g.id}" style="cursor:pointer"><td><b>${esc(g.name)}</b></td><td class="muted">${esc(g.trainer || '')}</td><td class="c">${g.spieler}</td><td class="c">${g.training}</td><td class="c">${g.spiele}</td>
+      <td class="c">${pct(g.ja, g.plaetze)}</td><td class="c">${pct(g.ja + g.nein, g.plaetze)}</td><td class="c">${pct(g.da, g.erfasst)}</td><td class="c">${g.spaet}</td>
+      <td class="muted" style="font-size:12px">${Object.entries(g.gruende || {}).map(([k, v]) => GRUENDE[k] + ' ' + v).join(', ')}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Noch keine Gruppen.</td></tr>'}</table>
+    <p class="hinweis">Zeile antippen öffnet die Gruppe (nur lesen, sofern nicht deine eigene). Zusagen/Rückmeldung bezogen auf alle möglichen Teilnahmen (aktive Spieler × stattgefundene Termine).</p></div>`;
+  $('#app').querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { spartZeit = b.dataset.sz; vSparte(); });
+  $('#app').querySelectorAll('[data-gr]').forEach(r => r.onclick = async () => { gid = r.dataset.gr; tab = 'statistik'; statZeit = spartZeit; await start(); });
+}
+async function vAdmin() {
+  $('#app').innerHTML = '<div class="leer">lädt …</div>';
+  let k; try { k = await rpc('anw_a_konten'); } catch (e) { $('#app').innerHTML = `<div class="card leer">${esc(e.message)}</div>`; return; }
+  $('#app').innerHTML = `<div class="card"><h2>Spartenleitung festlegen</h2><p class="muted">Spartenleiter sehen alle Gruppen (nur lesen) und die Spartenübersicht. Trainer werden unter <a href="/konto/#admin">/konto/</a> für Handball freigeschaltet.</p>
+    <table class="list">${k.map(u => `<tr><td>${esc(u.email)}${u.admin ? ' <span class="pill so">Admin</span>' : ''}</td><td class="r"><label style="display:inline-flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" data-sparte="${u.id}" ${u.sparte ? 'checked' : ''} style="width:20px;height:20px;accent-color:var(--red)">Spartenleitung</label></td></tr>`).join('')}</table></div>`;
+  $('#app').querySelectorAll('[data-sparte]').forEach(c => c.onchange = () => knopf(null, async () => { await rpc('anw_a_sparte', { p_nutzer: c.dataset.sparte, p_an: c.checked }); toast('Gespeichert'); }));
+}
+
+start();

@@ -1,0 +1,496 @@
+-- ============================================================
+--  Anwesenheit (MTV Handball) – Zu-/Absagen für Training und Spiele
+--  Tabellen und Funktionen mit Präfix "anw_" im Schema public.
+--
+--  Einspielen auf dem Server (mehrfach ausführbar, nichts vorher ausfüllen):
+--    docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < anwesenheit/server/setup.sql
+--
+--  Rollen
+--    Eltern/Spieler : persönlicher Code je Spieler (nur Prüfsumme gespeichert), kein Konto
+--    Trainer        : lehrkram-Konto mit Freigabe für den Bereich "handball"
+--    Sparte         : vom Admin ernannt, sieht alle Gruppen (nur lesen) + Statistik
+--    Admin          : Admin der Plattform (kern.ist_admin())
+--  Kein direkter Tabellenzugriff – alles über die Funktionen unten.
+-- ============================================================
+
+create extension if not exists pgcrypto with schema extensions;
+
+-- ---------- Tabellen ----------
+create table if not exists public.anw_gruppe (
+  id        uuid primary key default gen_random_uuid(),
+  besitzer  uuid not null references auth.users on delete cascade,
+  name      text not null,
+  frist_std int  not null default 2 check (frist_std between 0 and 168),  -- Rückmeldefrist: Stunden vor Beginn
+  zeiten    jsonb not null default '[]'::jsonb,                           -- [{tag:1..7, beginn:'18:30', ende:'20:00', ort:'…'}]
+  erstellt  timestamptz not null default now()
+);
+
+create table if not exists public.anw_cotrainer (
+  gruppe uuid not null references public.anw_gruppe on delete cascade,
+  nutzer uuid not null references auth.users on delete cascade,
+  primary key (gruppe, nutzer)
+);
+
+create table if not exists public.anw_sparte (
+  nutzer   uuid primary key references auth.users on delete cascade,
+  erstellt timestamptz not null default now()
+);
+
+create table if not exists public.anw_spieler (
+  id        uuid primary key default gen_random_uuid(),
+  gruppe    uuid not null references public.anw_gruppe on delete cascade,
+  anzeige   text not null,          -- Vorname bzw. Alias, so sehen ihn auch die anderen Eltern
+  nummer    text,                   -- Trikotnummer (optional)
+  aktiv     boolean not null default true,
+  code_hash text unique,            -- SHA-256 des Codes, nie der Code selbst
+  erstellt  timestamptz not null default now(),
+  zuletzt   timestamptz
+);
+create index if not exists anw_spieler_gruppe on public.anw_spieler (gruppe);
+
+create table if not exists public.anw_termin (
+  id         uuid primary key default gen_random_uuid(),
+  gruppe     uuid not null references public.anw_gruppe on delete cascade,
+  art        text not null default 'training' check (art in ('training', 'spiel', 'sonstiges')),
+  datum      date not null,
+  beginn     time,
+  ende       time,
+  treffpunkt time,                  -- bei Spielen: Treffpunkt
+  ort        text,
+  titel      text,                  -- Spiel: Gegner, sonst freier Titel
+  heim       boolean,
+  notiz      text,
+  abgesagt   boolean not null default false,
+  erstellt   timestamptz not null default now()
+);
+create index if not exists anw_termin_gruppe_datum on public.anw_termin (gruppe, datum);
+
+create table if not exists public.anw_teilnahme (
+  termin      uuid not null references public.anw_termin on delete cascade,
+  spieler     uuid not null references public.anw_spieler on delete cascade,
+  antwort     text check (antwort in ('ja', 'nein')),
+  grund       text check (grund in ('krank', 'verletzt', 'schule', 'familie', 'urlaub', 'sonstiges')),
+  notiz       text,
+  antwort_am  timestamptz,
+  antwort_von text check (antwort_von in ('eltern', 'trainer')),
+  da          boolean,              -- vom Trainer nachgetragen: tatsächlich da?
+  primary key (termin, spieler)
+);
+create index if not exists anw_teilnahme_spieler on public.anw_teilnahme (spieler);
+
+alter table public.anw_gruppe    enable row level security;
+alter table public.anw_cotrainer enable row level security;
+alter table public.anw_sparte    enable row level security;
+alter table public.anw_spieler   enable row level security;
+alter table public.anw_termin    enable row level security;
+alter table public.anw_teilnahme enable row level security;
+revoke all on public.anw_gruppe, public.anw_cotrainer, public.anw_sparte, public.anw_spieler,
+              public.anw_termin, public.anw_teilnahme from public, anon, authenticated;
+
+-- ---------- Hilfsfunktionen ----------
+create or replace function public.anw_hash(p_code text) returns text
+language sql immutable set search_path = public, extensions as $$
+  select encode(digest(upper(regexp_replace(coalesce(p_code, ''), '[^A-Za-z0-9]', '', 'g')), 'sha256'), 'hex')
+$$;
+
+create or replace function public.anw_neuer_code() returns text
+language plpgsql volatile set search_path = public, extensions as $$
+declare a text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; b bytea := gen_random_bytes(8); s text := ''; i int;
+begin
+  for i in 0..7 loop s := s || substr(a, (get_byte(b, i) % 32) + 1, 1); end loop;
+  return 'ANW-' || substr(s, 1, 4) || '-' || substr(s, 5, 4);
+end $$;
+
+-- Beginn eines Termins (Treffpunkt zählt, falls gesetzt) als Zeitpunkt in deutscher Zeit
+create or replace function public.anw_beginn(t public.anw_termin) returns timestamptz
+language sql stable set search_path = public as $$
+  select (t.datum + coalesce(t.treffpunkt, t.beginn, time '00:00')) at time zone 'Europe/Berlin'
+$$;
+
+create or replace function public.anw_frist(t public.anw_termin) returns timestamptz
+language sql stable set search_path = public as $$
+  select public.anw_beginn(t) - make_interval(hours => (select g.frist_std from public.anw_gruppe g where g.id = t.gruppe))
+$$;
+
+create or replace function public.anw_ist_trainer() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and kern.hat_freigabe('handball')
+$$;
+
+create or replace function public.anw_ist_sparte() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and (kern.ist_admin()
+     or exists (select 1 from public.anw_sparte s where s.nutzer = auth.uid()))
+$$;
+
+-- Darf das aktuelle Konto Gruppe g sehen (schreiben = false) bzw. bearbeiten (schreiben = true)?
+create or replace function public.anw_darf(g uuid, schreiben boolean) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (
+    select 1 from public.anw_gruppe gr
+    where gr.id = g and (
+      (public.anw_ist_trainer() and (gr.besitzer = auth.uid() or kern.ist_admin()
+        or exists (select 1 from public.anw_cotrainer c where c.gruppe = gr.id and c.nutzer = auth.uid())))
+      or (not schreiben and public.anw_ist_sparte())))
+$$;
+
+create or replace function public.anw_termin_json(t public.anw_termin) returns jsonb
+language sql stable set search_path = public as $$
+  select jsonb_build_object('id', t.id, 'art', t.art, 'datum', t.datum,
+    'beginn', to_char(t.beginn, 'HH24:MI'), 'ende', to_char(t.ende, 'HH24:MI'),
+    'treffpunkt', to_char(t.treffpunkt, 'HH24:MI'), 'ort', t.ort, 'titel', t.titel, 'heim', t.heim,
+    'notiz', t.notiz, 'abgesagt', t.abgesagt, 'beginnt', public.anw_beginn(t), 'frist', public.anw_frist(t))
+$$;
+
+-- ============================================================
+--  Eltern (mit Code, ohne Konto)
+-- ============================================================
+create or replace function public.anw_eltern(p_code text, p_bis date default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare sp anw_spieler; gr anw_gruppe; saison date; erg jsonb;
+begin
+  update anw_spieler set zuletzt = now() where code_hash = anw_hash(p_code) and aktiv returning * into sp;
+  if sp.id is null then raise exception 'Code ungültig'; end if;
+  select * into gr from anw_gruppe where id = sp.gruppe;
+  saison := make_date(extract(year from current_date)::int - case when extract(month from current_date) < 8 then 1 else 0 end, 8, 1);
+
+  select jsonb_build_object(
+    'spieler', jsonb_build_object('id', sp.id, 'anzeige', sp.anzeige, 'nummer', sp.nummer),
+    'gruppe',  jsonb_build_object('name', gr.name, 'frist_std', gr.frist_std),
+    'jetzt',   now(),
+    'team',    coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'anzeige', s.anzeige, 'nummer', s.nummer) order by s.anzeige)
+                         from anw_spieler s where s.gruppe = gr.id and s.aktiv), '[]'),
+    'termine', coalesce((
+      select jsonb_agg(anw_termin_json(t) || jsonb_build_object(
+          'meine', (select jsonb_build_object('antwort', x.antwort, 'grund', x.grund, 'notiz', x.notiz,
+                                              'spaet', x.antwort_von = 'eltern' and x.antwort_am > anw_frist(t), 'da', x.da)
+                    from anw_teilnahme x where x.termin = t.id and x.spieler = sp.id),
+          'team', coalesce((select jsonb_agg(jsonb_build_object('s', x.spieler, 'a', x.antwort))
+                            from anw_teilnahme x join anw_spieler s on s.id = x.spieler
+                            where x.termin = t.id and s.aktiv and x.antwort is not null), '[]'))
+        order by t.datum, t.beginn nulls first)
+      from anw_termin t
+      where t.gruppe = gr.id and t.datum >= current_date - 1
+        and t.datum <= coalesce(p_bis, current_date + 70)), '[]'),
+    'bilanz', (
+      select jsonb_build_object(
+        'termine', count(*),
+        'zusagen', count(*) filter (where x.antwort = 'ja'),
+        'absagen', count(*) filter (where x.antwort = 'nein'),
+        'da',      count(*) filter (where x.da),
+        'erfasst', count(*) filter (where x.da is not null))
+      from anw_termin t left join anw_teilnahme x on x.termin = t.id and x.spieler = sp.id
+      where t.gruppe = gr.id and not t.abgesagt and t.datum >= saison and anw_beginn(t) < now())
+  ) into erg;
+  return erg;
+end $$;
+
+create or replace function public.anw_eltern_antwort(p_code text, p_termin uuid, p_antwort text,
+                                                     p_grund text default null, p_notiz text default null) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare sp anw_spieler; t anw_termin; alt text; spaet boolean;
+begin
+  select * into sp from anw_spieler where code_hash = anw_hash(p_code) and aktiv;
+  if sp.id is null then raise exception 'Code ungültig'; end if;
+  select * into t from anw_termin where id = p_termin and gruppe = sp.gruppe;
+  if t.id is null then raise exception 'Termin nicht gefunden'; end if;
+  if t.abgesagt then raise exception 'Der Termin fällt aus.'; end if;
+  if anw_beginn(t) <= now() then raise exception 'Der Termin hat schon begonnen.'; end if;
+  if p_antwort is not null and p_antwort not in ('ja', 'nein') then raise exception 'Ungültige Antwort'; end if;
+  if p_antwort is distinct from 'nein' then p_grund := null; end if;
+  if p_grund is not null and p_grund not in ('krank', 'verletzt', 'schule', 'familie', 'urlaub', 'sonstiges') then p_grund := 'sonstiges'; end if;
+
+  select antwort into alt from anw_teilnahme where termin = t.id and spieler = sp.id;
+  spaet := now() > anw_frist(t);
+  -- Nach der Frist: Absagen gehen noch (werden als kurzfristig markiert), Zusagen/Zurücknehmen nicht
+  if spaet and p_antwort is distinct from 'nein' and p_antwort is distinct from alt then
+    raise exception 'Die Rückmeldefrist ist abgelaufen. Zusagen bitte direkt beim Trainer.';
+  end if;
+
+  insert into anw_teilnahme (termin, spieler, antwort, grund, notiz, antwort_am, antwort_von)
+  values (t.id, sp.id, p_antwort, p_grund, nullif(left(trim(coalesce(p_notiz, '')), 200), ''), now(), 'eltern')
+  on conflict (termin, spieler) do update
+    set antwort = excluded.antwort, grund = excluded.grund, notiz = excluded.notiz,
+        antwort_am = excluded.antwort_am, antwort_von = excluded.antwort_von;
+  update anw_spieler set zuletzt = now() where id = sp.id;
+  return jsonb_build_object('ok', true, 'spaet', spaet);
+end $$;
+
+-- ============================================================
+--  Trainer (lehrkram-Konto, Bereich handball) und Sparte
+-- ============================================================
+create or replace function public.anw_t_start() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not (anw_ist_trainer() or anw_ist_sparte()) then
+    raise exception 'Keine Freigabe für Handball. Bitte unter /konto/ beantragen.';
+  end if;
+  return jsonb_build_object(
+    'email',   (select email from auth.users where id = auth.uid()),
+    'trainer', anw_ist_trainer(),
+    'sparte',  anw_ist_sparte(),
+    'admin',   kern.ist_admin(),
+    'gruppen', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'id', g.id, 'name', g.name, 'frist_std', g.frist_std, 'zeiten', g.zeiten,
+          'eigene', g.besitzer = auth.uid(), 'schreiben', anw_darf(g.id, true),
+          'trainer', (select email from auth.users where id = g.besitzer),
+          'cotrainer', coalesce((select jsonb_agg(u.email order by u.email) from anw_cotrainer c
+                                 join auth.users u on u.id = c.nutzer where c.gruppe = g.id), '[]'),
+          'spieler', (select count(*) from anw_spieler s where s.gruppe = g.id and s.aktiv))
+        order by (g.besitzer = auth.uid()) desc, g.name)
+      from anw_gruppe g where anw_darf(g.id, false)), '[]'));
+end $$;
+
+create or replace function public.anw_t_gruppe(p jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare gid uuid := nullif(p->>'id', '')::uuid; n text := nullif(trim(coalesce(p->>'name', '')), '');
+begin
+  if gid is null then
+    if not anw_ist_trainer() then raise exception 'Keine Freigabe für Handball.'; end if;
+    if n is null then raise exception 'Bitte einen Namen angeben.'; end if;
+    insert into anw_gruppe (besitzer, name, frist_std, zeiten)
+    values (auth.uid(), n, coalesce((p->>'frist_std')::int, 2), coalesce(p->'zeiten', '[]'))
+    returning id into gid;
+  else
+    if not anw_darf(gid, true) then raise exception 'Keine Berechtigung.'; end if;
+    update anw_gruppe set
+      name      = coalesce(n, name),
+      frist_std = coalesce((p->>'frist_std')::int, frist_std),
+      zeiten    = coalesce(p->'zeiten', zeiten)
+    where id = gid;
+  end if;
+  return gid;
+end $$;
+
+create or replace function public.anw_t_gruppe_loeschen(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from anw_gruppe where id = p_id and (besitzer = auth.uid() or kern.ist_admin()) and anw_ist_trainer()) then
+    raise exception 'Nur der Trainer, der die Gruppe angelegt hat, kann sie löschen.';
+  end if;
+  delete from anw_gruppe where id = p_id;
+end $$;
+
+create or replace function public.anw_t_cotrainer(p_gruppe uuid, p_email text, p_an boolean) returns void
+language plpgsql security definer set search_path = public as $$
+declare n uuid;
+begin
+  if not exists (select 1 from anw_gruppe where id = p_gruppe and (besitzer = auth.uid() or kern.ist_admin()) and anw_ist_trainer()) then
+    raise exception 'Nur der Trainer, der die Gruppe angelegt hat, kann Co-Trainer eintragen.';
+  end if;
+  select id into n from auth.users where lower(email) = lower(trim(p_email));
+  if n is null then raise exception 'Kein lehrkram-Konto mit dieser E-Mail. Der Co-Trainer muss sich zuerst unter /konto/ registrieren.'; end if;
+  if p_an then insert into anw_cotrainer values (p_gruppe, n) on conflict do nothing;
+  else delete from anw_cotrainer where gruppe = p_gruppe and nutzer = n; end if;
+end $$;
+
+create or replace function public.anw_t_daten(p_gruppe uuid, p_von date, p_bis date) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not anw_darf(p_gruppe, false) then raise exception 'Keine Berechtigung.'; end if;
+  return jsonb_build_object(
+    'jetzt', now(),
+    'spieler', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'anzeige', s.anzeige, 'nummer', s.nummer,
+                 'aktiv', s.aktiv, 'zuletzt', s.zuletzt, 'erstellt', s.erstellt, 'code', s.code_hash is not null) order by s.aktiv desc, s.anzeige)
+               from anw_spieler s where s.gruppe = p_gruppe), '[]'),
+    'termine', coalesce((select jsonb_agg(anw_termin_json(t) order by t.datum, t.beginn nulls first)
+               from anw_termin t where t.gruppe = p_gruppe and t.datum between p_von and p_bis), '[]'),
+    'teilnahme', coalesce((select jsonb_agg(jsonb_build_object('t', x.termin, 's', x.spieler, 'a', x.antwort,
+                 'g', x.grund, 'n', x.notiz, 'am', x.antwort_am, 'von', x.antwort_von, 'da', x.da,
+                 'spaet', x.antwort_von = 'eltern' and x.antwort_am > anw_frist(t)))
+               from anw_teilnahme x join anw_termin t on t.id = x.termin
+               where t.gruppe = p_gruppe and t.datum between p_von and p_bis), '[]'));
+end $$;
+
+create or replace function public.anw_t_spieler(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare sid uuid := nullif(p->>'id', '')::uuid; g uuid; c text; n text := nullif(trim(coalesce(p->>'anzeige', '')), '');
+begin
+  if sid is null then
+    g := (p->>'gruppe')::uuid;
+    if not anw_darf(g, true) then raise exception 'Keine Berechtigung.'; end if;
+    if n is null then raise exception 'Bitte einen Namen angeben.'; end if;
+    c := anw_neuer_code();
+    insert into anw_spieler (gruppe, anzeige, nummer, code_hash)
+    values (g, left(n, 40), nullif(trim(coalesce(p->>'nummer', '')), ''), anw_hash(c)) returning id into sid;
+    return jsonb_build_object('id', sid, 'code', c);
+  end if;
+  select gruppe into g from anw_spieler where id = sid;
+  if g is null or not anw_darf(g, true) then raise exception 'Keine Berechtigung.'; end if;
+  update anw_spieler set
+    anzeige = coalesce(left(n, 40), anzeige),
+    nummer  = case when p ? 'nummer' then nullif(trim(coalesce(p->>'nummer', '')), '') else nummer end,
+    aktiv   = coalesce((p->>'aktiv')::boolean, aktiv)
+  where id = sid;
+  return jsonb_build_object('id', sid);
+end $$;
+
+-- Neue Codes (einzeln oder für mehrere Spieler, z. B. zum Drucken der QR-Karten)
+create or replace function public.anw_t_neue_codes(p_ids uuid[]) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r record; c text; erg jsonb := '[]';
+begin
+  for r in select id, gruppe from anw_spieler where id = any (p_ids) loop
+    if not anw_darf(r.gruppe, true) then raise exception 'Keine Berechtigung.'; end if;
+    c := anw_neuer_code();
+    update anw_spieler set code_hash = anw_hash(c) where id = r.id;
+    erg := erg || jsonb_build_object('id', r.id, 'code', c);
+  end loop;
+  return erg;
+end $$;
+
+create or replace function public.anw_t_spieler_loeschen(p_id uuid) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not anw_darf((select gruppe from anw_spieler where id = p_id), true) then raise exception 'Keine Berechtigung.'; end if;
+  delete from anw_spieler where id = p_id;
+end $$;
+
+-- Termine anlegen/ändern: [{id?, art, datum, beginn, ende, treffpunkt, ort, titel, heim, notiz, abgesagt}]
+create or replace function public.anw_t_termine(p_gruppe uuid, p_termine jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare e jsonb; n int := 0; tid uuid;
+begin
+  if not anw_darf(p_gruppe, true) then raise exception 'Keine Berechtigung.'; end if;
+  for e in select * from jsonb_array_elements(coalesce(p_termine, '[]')) loop
+    tid := nullif(e->>'id', '')::uuid;
+    if tid is null then
+      insert into anw_termin (gruppe, art, datum, beginn, ende, treffpunkt, ort, titel, heim, notiz, abgesagt)
+      values (p_gruppe, coalesce(e->>'art', 'training'), (e->>'datum')::date,
+              nullif(e->>'beginn', '')::time, nullif(e->>'ende', '')::time, nullif(e->>'treffpunkt', '')::time,
+              nullif(trim(coalesce(e->>'ort', '')), ''), nullif(trim(coalesce(e->>'titel', '')), ''),
+              (e->>'heim')::boolean, nullif(trim(coalesce(e->>'notiz', '')), ''), coalesce((e->>'abgesagt')::boolean, false));
+    else
+      update anw_termin set
+        art = coalesce(e->>'art', art), datum = coalesce((e->>'datum')::date, datum),
+        beginn = nullif(e->>'beginn', '')::time, ende = nullif(e->>'ende', '')::time,
+        treffpunkt = nullif(e->>'treffpunkt', '')::time,
+        ort = nullif(trim(coalesce(e->>'ort', '')), ''), titel = nullif(trim(coalesce(e->>'titel', '')), ''),
+        heim = (e->>'heim')::boolean, notiz = nullif(trim(coalesce(e->>'notiz', '')), ''),
+        abgesagt = coalesce((e->>'abgesagt')::boolean, abgesagt)
+      where id = tid and gruppe = p_gruppe;
+      if not found then raise exception 'Termin gehört nicht zu dieser Gruppe.'; end if;
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+create or replace function public.anw_t_termine_loeschen(p_ids uuid[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if exists (select 1 from anw_termin where id = any (p_ids) and not anw_darf(gruppe, true)) then
+    raise exception 'Keine Berechtigung.';
+  end if;
+  delete from anw_termin where id = any (p_ids);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Zu-/Absagen und Anwesenheit setzen: [{s: spieler, a?: 'ja'|'nein'|null, g?: grund, n?: notiz, da?: true|false|null}]
+create or replace function public.anw_t_teilnahme(p_termin uuid, p_eintraege jsonb) returns int
+language plpgsql security definer set search_path = public as $$
+declare g uuid; e jsonb; n int := 0; sid uuid;
+begin
+  select gruppe into g from anw_termin where id = p_termin;
+  if g is null or not anw_darf(g, true) then raise exception 'Keine Berechtigung.'; end if;
+  for e in select * from jsonb_array_elements(coalesce(p_eintraege, '[]')) loop
+    sid := (e->>'s')::uuid;
+    if not exists (select 1 from anw_spieler where id = sid and gruppe = g) then continue; end if;
+    insert into anw_teilnahme (termin, spieler) values (p_termin, sid) on conflict do nothing;
+    if e ? 'a' then
+      update anw_teilnahme set antwort = e->>'a',
+        grund = case when e->>'a' = 'nein' then nullif(e->>'g', '') end,
+        notiz = case when e ? 'n' then nullif(left(trim(coalesce(e->>'n', '')), 200), '') else notiz end,
+        antwort_am = now(), antwort_von = 'trainer'
+      where termin = p_termin and spieler = sid;
+    end if;
+    if e ? 'da' then
+      update anw_teilnahme set da = (e->>'da')::boolean where termin = p_termin and spieler = sid;
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- ============================================================
+--  Sparte: Übersicht über alle Gruppen
+-- ============================================================
+create or replace function public.anw_s_uebersicht(p_von date, p_bis date) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not anw_ist_sparte() then raise exception 'Nur für die Spartenleitung.'; end if;
+  return coalesce((
+    select jsonb_agg(z order by z->>'name') from (
+      select jsonb_build_object(
+        'id', g.id, 'name', g.name,
+        'trainer', (select email from auth.users where id = g.besitzer),
+        'spieler', (select count(*) from anw_spieler s where s.gruppe = g.id and s.aktiv),
+        'training', count(distinct t.id) filter (where t.art = 'training'),
+        'spiele',   count(distinct t.id) filter (where t.art = 'spiel'),
+        'plaetze',  count(s.id),
+        'ja',       count(x.spieler) filter (where x.antwort = 'ja'),
+        'nein',     count(x.spieler) filter (where x.antwort = 'nein'),
+        'spaet',    count(x.spieler) filter (where x.antwort = 'nein' and x.antwort_von = 'eltern' and x.antwort_am > anw_frist(t)),
+        'da',       count(x.spieler) filter (where x.da),
+        'erfasst',  count(x.spieler) filter (where x.da is not null),
+        'gruende',  coalesce((select jsonb_object_agg(q.grund, q.n) from (
+                       select x2.grund, count(*) n from anw_teilnahme x2 join anw_termin t2 on t2.id = x2.termin
+                       where t2.gruppe = g.id and t2.datum between p_von and p_bis and x2.grund is not null
+                       group by x2.grund) q), '{}')
+      ) z
+      from anw_gruppe g
+      left join anw_termin t on t.gruppe = g.id and not t.abgesagt and t.datum between p_von and p_bis
+                            and anw_beginn(t) < now()
+      left join anw_spieler s on s.gruppe = g.id and s.aktiv and t.id is not null
+      left join anw_teilnahme x on x.termin = t.id and x.spieler = s.id
+      group by g.id) q2(z)), '[]');
+end $$;
+
+-- ============================================================
+--  Admin: Spartenleitung ernennen
+-- ============================================================
+create or replace function public.anw_a_konten() returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not kern.ist_admin() then raise exception 'kein Admin'; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email,
+            'sparte', exists (select 1 from anw_sparte s where s.nutzer = u.id),
+            'admin',  exists (select 1 from kern.admin a where a.nutzer = u.id)) order by u.email)
+    from auth.users u
+    where exists (select 1 from kern.admin a where a.nutzer = u.id)
+       or exists (select 1 from kern.freigabe f where f.nutzer = u.id and f.bereich = 'handball' and f.status = 'aktiv')
+       or exists (select 1 from anw_sparte s where s.nutzer = u.id)), '[]');
+end $$;
+
+create or replace function public.anw_a_sparte(p_nutzer uuid, p_an boolean) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not kern.ist_admin() then raise exception 'kein Admin'; end if;
+  if p_an then insert into anw_sparte (nutzer) values (p_nutzer) on conflict do nothing;
+  else delete from anw_sparte where nutzer = p_nutzer; end if;
+end $$;
+
+-- ---------- Rechte ----------
+revoke all on function
+  public.anw_hash(text), public.anw_neuer_code(), public.anw_beginn(public.anw_termin), public.anw_frist(public.anw_termin),
+  public.anw_ist_trainer(), public.anw_ist_sparte(), public.anw_darf(uuid, boolean), public.anw_termin_json(public.anw_termin),
+  public.anw_eltern(text, date), public.anw_eltern_antwort(text, uuid, text, text, text),
+  public.anw_t_start(), public.anw_t_gruppe(jsonb), public.anw_t_gruppe_loeschen(uuid), public.anw_t_cotrainer(uuid, text, boolean),
+  public.anw_t_daten(uuid, date, date), public.anw_t_spieler(jsonb), public.anw_t_neue_codes(uuid[]),
+  public.anw_t_spieler_loeschen(uuid), public.anw_t_termine(uuid, jsonb), public.anw_t_termine_loeschen(uuid[]),
+  public.anw_t_teilnahme(uuid, jsonb), public.anw_s_uebersicht(date, date), public.anw_a_konten(), public.anw_a_sparte(uuid, boolean)
+from public, anon, authenticated;
+
+grant execute on function public.anw_eltern(text, date), public.anw_eltern_antwort(text, uuid, text, text, text)
+  to anon, authenticated;
+grant execute on function
+  public.anw_t_start(), public.anw_t_gruppe(jsonb), public.anw_t_gruppe_loeschen(uuid), public.anw_t_cotrainer(uuid, text, boolean),
+  public.anw_t_daten(uuid, date, date), public.anw_t_spieler(jsonb), public.anw_t_neue_codes(uuid[]),
+  public.anw_t_spieler_loeschen(uuid), public.anw_t_termine(uuid, jsonb), public.anw_t_termine_loeschen(uuid[]),
+  public.anw_t_teilnahme(uuid, jsonb), public.anw_s_uebersicht(date, date), public.anw_a_konten(), public.anw_a_sparte(uuid, boolean)
+  to authenticated;
+
+notify pgrst, 'reload schema';
