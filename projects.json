@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-12T15:22:06+00:00",
+  "generated": "2026-12-12T15:22:15+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -46,7 +46,7 @@
       ],
       "hasIndex": true,
       "files": [],
-      "updated": "2026-11-01T20:28:08+00:00"
+      "updated": "2026-10-15T17:03:04+03:00"
     },
     {
       "folder": "ipad-scanner",
@@ -108,7 +108,7 @@
       ],
       "hasIndex": true,
       "files": [],
-      "updated": "2026-11-01T20:28:08+00:00"
+      "updated": "2026-10-24T07:44:34+02:00"
     },
     {
       "folder": "vokabeltrainer",
@@ -139,7 +139,7 @@
       "files": [
         "Wasser_Arbeitsblaetter_Kl3.pdf"
       ],
-      "updated": "2026-11-01T20:28:08+00:00"
+      "updated": "2026-10-07T10:22:03+02:00"
     }
   ]
 }
