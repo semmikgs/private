@@ -33,7 +33,7 @@
     base: { name: 'Basis', icon: '🏠', cost: null, programmable: true, info: 'Zentrallager und Ladestation. Drohnen liefern hier ab und holen mit „nimm aus Lager“ Material. Per Programm gibt die Basis Material auf ein Band aus.' },
     silo: { name: 'Lagersilo', icon: '🛢️', cost: { stahl: 6 }, programmable: true, info: 'Zwischenlager für 60 Einheiten, z. B. neben einer Fabrik. Bänder liefern hinein, „gib aufs Band“ gibt aus, Drohnen laden ab oder holen.' },
     drone: { name: 'Drohne', icon: '🚁', cost: { stahl: 4, zelle: 1 }, programmable: true, mobile: true, info: 'Fliegt, baut ab und transportiert bis zu 5 Einheiten. Braucht Akku.' },
-    rover: { name: 'Mars-Rover', icon: '🚙', cost: { stahl: 8, zelle: 2 }, programmable: true, mobile: true, info: 'Erkundungsfahrzeug mit Sensoren: misst Signale von verborgenen Vorkommen und nimmt Bohrproben. Nur so findest du neue Eis-, Erz- und Silizium-Vorkommen. Fährt langsam, braucht wenig Akku.' },
+    rover: { name: 'Rover', icon: '🚙', cost: { stahl: 8, zelle: 2 }, programmable: true, mobile: true, info: 'Erkundungsfahrzeug mit Sensoren: misst Signale von verborgenen Vorkommen und nimmt Bohrproben. Nur so findest du neue Eis-, Erz- und Silizium-Vorkommen. Fährt langsam, braucht wenig Akku.' },
     tower: { name: 'Startturm', icon: '🗼', cost: null, programmable: true, info: 'Start- und Landeturm für die Nachschub-Rakete. Er empfängt die verschlüsselte Landeanfrage, gibt die Landung frei, fängt die Rakete mit seinen Armen, entlädt sie und startet sie wieder.' },
     depot: { name: 'Kistenlager', icon: '📦', cost: { stahl: 4 }, programmable: true, info: 'Stellplatz für bis zu 80 Teile in Kisten. Drohnen laden hier ab. Liegt ein Band daneben, nimmt ein kleiner Greifarm Kisten vom Band und legt auf Befehl Kisten aufs Band.' },
     drill: { name: 'Bohrer', icon: '⛏️', cost: { stahl: 5 }, programmable: true, onDeposit: true, info: 'Steht auf einem Vorkommen und bohrt Rohstoffe in seinen Puffer (max. 10).' },
@@ -122,7 +122,13 @@
       unlock: [], goals: ['autark'], storms: true, events: true }
   ];
   const ALWAYS = ['base'];
-  Object.assign(C, { GH_CAP, HAB_FOOD, BLAST_R, BLAST_ALT, REF_IN, SILO_CAP, DEPOT_CAP, BASE_CAPS, BASE_UP, PORTS, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
+  // Welten: Mars und (nach der Kampagne) der Jupitermond Europa
+  const WORLDS = {
+    mars: { name: 'Mars', light: 1, temp: 0, storms: true, dep: { eis: 4, erz: 4, silizium: 3 } },
+    europa: { name: 'Europa', light: 0.35, temp: -80, storms: false, dep: { eis: 9, erz: 2, silizium: 2 },
+      story: 'Willkommen auf Europa! Die Sonne ist fünfmal weiter weg – Solarfelder liefern kaum Strom, es ist bitterkalt. Dafür gibt es Eis im Überfluss. Jupiters Strahlung ersetzt die Staubstürme.' }
+  };
+  Object.assign(C, { WORLDS, GH_CAP, HAB_FOOD, BLAST_R, BLAST_ALT, REF_IN, SILO_CAP, DEPOT_CAP, BASE_CAPS, BASE_UP, PORTS, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
 
   function mulberry32(a) {
     return function () {
@@ -137,7 +143,8 @@
   const wd = (x1, y1, x2, y2) => HEX.dist(x1, y1, x2, y2);
 
   /* ---------- Karte ---------- */
-  function makeMap(seed, size) {
+  function makeMap(seed, size, world) {
+    const WD = WORLDS[world || 'mars'];
     const rnd = mulberry32(seed);
     const N = size, R = (N - 1) / 2;
     // Value-Noise mit zwei Oktaven (auf Weltkoordinaten)
@@ -192,7 +199,7 @@
       }
     };
     const m = Math.max(1, Math.round(N / 40));
-    place('eis', 4 * m, true); place('erz', 4 * m, true); place('silizium', 3 * m, true);
+    place('eis', WD.dep.eis * m, true); place('erz', WD.dep.erz * m, true); place('silizium', WD.dep.silizium * m, true);
     return { size: N, tiles, center: c };
   }
 
@@ -203,12 +210,13 @@
       this.seed = opts.seed || 1234;
       this.size = opts.size || 73;   // Sechseck mit Radius 36
       this.diffKey = opts.difficulty || 'entdecker';
-      this.mode = opts.mode || 'free';
+      this.world = WORLDS[opts.world] ? opts.world : 'mars'; this.W = WORLDS[this.world];
+      this.mode = this.world === 'europa' ? 'free' : (opts.mode || 'free');
       this.chapter = 0;
       this.research = { points: 0, done: [] };
       this.signals = {};
       this.diff = DIFF[this.diffKey];
-      this.map = makeMap(this.seed, this.size);
+      this.map = makeMap(this.seed, this.size, this.world);
       this.rng = mulberry32(this.seed ^ 0x5eed);
       this.tick = Math.round(SOL * 0.25);   // Start am Morgen
       this.stock = { eis: 0, erz: 0, silizium: 0, stahl: 0, wasser: 0, zelle: 0, o2: 0, nahrung: 0 };
@@ -247,7 +255,7 @@
       return ALWAYS.includes(kind) || CHAPTERS.slice(0, this.chapter + 1).some(ch => ch.unlock.includes(kind));
     }
     hazards() {
-      if (this.mode !== 'campaign') return { storms: true, events: true };
+      if (this.mode !== 'campaign') return { storms: this.W.storms, events: true };
       const ch = CHAPTERS[Math.min(this.chapter, CHAPTERS.length - 1)];
       return { storms: ch.storms, events: ch.events };
     }
@@ -381,7 +389,8 @@
       return Math.sin(Math.PI * (p - 0.2) / 0.6);
     }
     isNight() { return this.daylight() < 0.05; }
-    outsideTemp() { return -80 + 60 * this.daylight() - (this.storm ? 10 : 0) - (this.ev && this.ev.cold.active ? 30 : 0); }
+    sunlight() { return this.daylight() * this.W.light; }   // was an Licht ankommt (Europa: schwach)
+    outsideTemp() { return this.W.temp - 80 + 60 * this.daylight() - (this.storm ? 10 : 0) - (this.ev && this.ev.cold.active ? 30 : 0); }
     stormActive() { return !!this.storm; }
     stormWarning() { return !this.storm && this.nextStorm - this.tick <= 60; }
 
@@ -410,7 +419,7 @@
       g.lastProd = g.prod; g.lastUse = g.use;
       g.prod = 0; g.use = 0;
       let p = 0.12;    // kleiner Radioisotopen-Generator der Basis
-      const light = this.daylight() * (this.storm ? 0.15 : 1);
+      const light = this.sunlight() * (this.storm ? 0.15 : 1);
       for (const e of this.entities) {
         if (e.building) continue;
         if (e.kind === 'solar' && e.open && e.hp > 0) p += 0.55 * (this.has('solar2') ? 1.3 : 1) * light * e.hp / 100 * (1 - 0.8 * (e.dust || 0) / 100);   // Staub schluckt Licht
@@ -430,7 +439,7 @@
         if (idle[e.kind]) this.draw(idle[e.kind]);
         if (e.kind === 'greenhouse' && e.lamp) this.draw(0.06);
         if (e.kind === 'greenhouse' && !e.building) {
-          const day = this.daylight() >= 0.3 && !this.storm, lit = e.lamp && this.grid.stored > 0.5;
+          const day = this.sunlight() >= 0.3 && !this.storm, lit = e.lamp && this.grid.stored > 0.5;
           const was = e.plantState;
           if (day && lit) { e.plants = Math.max(0, e.plants - 0.25); e.plantState = 'hot'; }
           else if (!day && !lit) { e.plants = Math.max(0, e.plants - 0.2); e.plantState = 'cold'; }
@@ -1089,7 +1098,7 @@
 
     slow(e, t) { return e.hp < 50 ? t * 2 : t; }
     plantLight(e) {
-      if (this.daylight() >= 0.3 && !this.storm) return true;
+      if (this.sunlight() >= 0.3 && !this.storm) return true;
       return !!e.lamp && this.grid.stored > 0.5;
     }
     eventSoon(k) { const v = this.ev[k]; return !!v.active || (v.next - this.tick <= EVENTS[k].warn && v.next - this.tick >= 0); }
@@ -1500,7 +1509,7 @@
     /* --- Speichern / Laden --- */
     serialize() {
       return {
-        v: 2, seed: this.seed, size: this.size, difficulty: this.diffKey, tick: this.tick, stock: this.stock, grid: { stored: this.grid.stored },
+        v: 2, world: this.world, seed: this.seed, size: this.size, difficulty: this.diffKey, tick: this.tick, stock: this.stock, grid: { stored: this.grid.stored },
         nextId: this.nextId, storm: this.storm, nextStorm: this.nextStorm, crew: this.crew, nextSupply: this.nextSupply, rocket: this.rocket || null, cipher: this.cipher || null, ev: this.ev, mode: this.mode, chapter: this.chapter, research: this.research, signals: this.signals, track: this.track || null, stats: this.stats, goals: this.goals, log: this.log.slice(-40),
         found: this.map.tiles.map(t => t && t.found ? 1 : 0).join(''), artifact: this.artifact || null, superflare: this.superflare || null,
         deposits: this.map.tiles.map(t => t && t.dep ? t.amount : null), hidden: this.map.tiles.map(t => t && t.hidden ? 1 : 0).join(''),
@@ -1514,7 +1523,7 @@
     }
     static load(data, compile) {
       if ((data.v || 1) < 2) throw new Error('Alter Spielstand (vor dem Sechseck-Raster) – bitte eine neue Kolonie starten.');
-      const c = new Colony({ seed: data.seed, size: data.size, difficulty: data.difficulty, mode: data.mode });
+      const c = new Colony({ seed: data.seed, size: data.size, difficulty: data.difficulty, mode: data.mode, world: data.world });
       if (data.chapter != null) c.chapter = data.chapter;
       if (data.research) c.research = JSON.parse(JSON.stringify(data.research));
       if (data.signals) c.signals = JSON.parse(JSON.stringify(data.signals));

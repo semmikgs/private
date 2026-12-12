@@ -183,3 +183,5 @@ body.bb-hidden #buildbar { display: none; }
 #radioHud .alt { height: 6px; background: #1e293b; border-radius: 3px; flex: 1; position: relative; overflow: hidden; }
 #radioHud .alt i { position: absolute; left: 0; top: 0; bottom: 0; background: #38bdf8; }
 #radioHud .alt b { position: absolute; left: 0; width: 6.7%; top: 0; bottom: 0; background: rgba(74,222,128,.5); }
+#europaOpt.locked { opacity: .45; cursor: not-allowed; }
+body.europa .logo span { color: #7dd3fc; }

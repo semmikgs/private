@@ -388,5 +388,13 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   const d = col.entities.find(e => e.kind === 'drone'); d.x = col.base().x; d.y = col.base().y;
   while (col.tick < col.superflare.start + col.superflare.len + 2) col.step();
   check('Sonnensturm ohne Schäden überstanden', col.goals.find(g => g.id === 'sonnensturm').done && sol.hp === 100, { hp: sol.hp, f: col.superflare }); }
+
+// 23) Europa: andere Welt
+{ const m = new C.Colony({ seed: 8 }), e = new C.Colony({ seed: 8, world: 'europa', mode: 'campaign' });
+  const cnt = (c, r) => c.map.tiles.filter(t => t && t.dep === r).length;
+  check('Europa: freies Spiel, viel Eis, wenig Erz', e.mode === 'free' && e.world === 'europa' && cnt(e, 'eis') > cnt(m, 'eis') && cnt(e, 'erz') < cnt(m, 'erz'));
+  check('Europa: schwaches Licht, kälter, keine Staubstürme', e.sunlight() < m.sunlight() && e.outsideTemp() < m.outsideTemp() - 50 && e.hazards().storms === false);
+  const e2 = C.Colony.load(JSON.parse(JSON.stringify(e.serialize())));
+  check('Europa bleibt beim Laden Europa', e2.world === 'europa'); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

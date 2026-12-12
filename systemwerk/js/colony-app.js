@@ -90,7 +90,16 @@
     requestAnimationFrame(frame);
   }
 
+  // Welt-Name oben links, Europa im Menü erst nach der Kampagne wählbar
+  function worldUi() {
+    const eu = col && col.world === 'europa';
+    $('topLogo').innerHTML = eu ? 'EUROPA<span>-KOLONIE</span>' : 'MARS<span>-KOLONIE</span>';
+    document.body.classList.toggle('europa', !!eu);
+    let open = false; try { open = localStorage.getItem('systemwerk-europa') === '1' || /europa/.test(location.search); } catch (e) { /* */ }
+    const opt = $('europaOpt'); if (opt) { opt.classList.toggle('locked', !open); opt.querySelector('input').disabled = !open; $('europaTxt').textContent = open ? 'Jupitermond: kaum Sonne, eisig, viel Eis' : '🔒 nach der Kampagne'; }
+  }
   function attachView() {
+    worldUi();
     if (!view) {
       view = new C.View($('view'), col);
       view.onTap = onTap;
@@ -102,7 +111,8 @@
     } else view.setColony(col);
   }
   function newGame(diff, seed, mode) {
-    col = new C.Colony({ seed: seed || 1, difficulty: diff, mode: mode || 'free' }); snapshots = [];
+    const world = mode === 'europa' ? 'europa' : 'mars';
+    col = new C.Colony({ seed: seed || 1, difficulty: diff, mode: world === 'europa' ? 'free' : (mode || 'free'), world }); snapshots = [];
     col.compile = compile;
     selected = null; buildKind = null; closePanel();
     attachView();
@@ -641,6 +651,7 @@
 
   /* ---------- Menü / Spielstände ---------- */
   function openMenu() {
+    worldUi();
     const box = $('slots');
     const st = Cloud && Cloud.angemeldet() ? Cloud.sitzung() : null;
     box.innerHTML = '<p class="muted">' + (st ? '👤 Angemeldet als <b>' + st.code + '</b> – dein Stand wird für deine Lehrkraft gespeichert.' : 'Nicht angemeldet: Der Stand bleibt auf diesem Gerät. (Anmelden mit Code auf der Systemwerk-Startseite.)') + '</p><h3>Spielstände</h3>';
@@ -670,7 +681,7 @@
       if (col && col.tick > C.SOL * 0.3 && !global.confirm('Neue Kolonie starten? Der automatische Spielstand wird überschrieben.')) return;
       newGame(diff, seed, mode); save('auto');
       $('menu').classList.remove('show');
-      if (mode === 'campaign') showChapter(); else { setSpeed(1); toast('🚀 Gelandet! Wähle die Drohne aus und programmiere sie.'); }
+      if (mode === 'campaign') showChapter(); else if (mode === 'europa') { setSpeed(1); toast('🪐 ' + C.WORLDS.europa.story); } else { setSpeed(1); toast('🚀 Gelandet! Wähle die Drohne aus und programmiere sie.'); }
     };
     $('pClose').onclick = closePanel;
     $('btnStoryOk').onclick = () => { $('story').classList.remove('show'); setSpeed(1); };

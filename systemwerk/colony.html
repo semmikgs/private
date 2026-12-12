@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Systemwerk – Mars-Kolonie</title>
-<link rel="stylesheet" href="css/style.css?v=20261212d">
-<link rel="stylesheet" href="css/colony.css?v=20261212d">
+<link rel="stylesheet" href="css/style.css?v=20261212e">
+<link rel="stylesheet" href="css/colony.css?v=20261212e">
 </head>
 <body class="colony">
 
@@ -15,7 +15,7 @@
 <!-- obere Leiste -->
 <header id="top">
   <a class="btn ghost" href="index.html" title="Zur Systemwerk-Startseite">◀</a>
-  <div class="logo small">MARS<span>-KOLONIE</span></div>
+  <div class="logo small" id="topLogo">MARS<span>-KOLONIE</span></div>
   <div class="chip time"><span id="tSol">Sol 1</span><span id="tClock">06:00</span><span id="tWeather">☀</span></div>
   <div class="chip energy" title="Stromspeicher (Erzeugung / Verbrauch pro Sekunde)">
     <span>⚡</span><div class="ebar"><div id="eFill"></div></div><span id="eText">80 / 100</span><span id="eFlow" class="muted"></span>
@@ -104,6 +104,7 @@
     <div class="diff mode">
       <label><input type="radio" name="mode" value="campaign" checked><b>📖 Kampagne</b><span>12 Kapitel, Schritt für Schritt</span></label>
       <label><input type="radio" name="mode" value="free"><b>🌍 Freies Spiel</b><span>alles offen, Zufallskatastrophen</span></label>
+      <label id="europaOpt" title="Wird nach der Kampagne freigeschaltet"><input type="radio" name="mode" value="europa"><b>🪐 Europa</b><span id="europaTxt">Jupitermond – freies Spiel nach der Kampagne</span></label>
     </div>
     <div class="diff" id="diff">
       <label><input type="radio" name="diff" value="entdecker" checked><b>Entdecker</b><span>viel Material, seltene Stürme</span></label>
@@ -116,16 +117,16 @@
   </div>
 </div>
 
-<script src="vendor/three.min.js?v=20261212d"></script>
-<script src="vendor/blockly_compressed.js?v=20261212d"></script>
-<script src="vendor/blockly_de.js?v=20261212d"></script>
-<script src="js/engine.js?v=20261212d"></script>
+<script src="vendor/three.min.js?v=20261212e"></script>
+<script src="vendor/blockly_compressed.js?v=20261212e"></script>
+<script src="vendor/blockly_de.js?v=20261212e"></script>
+<script src="js/engine.js?v=20261212e"></script>
 <script src="/lib/lehrkram.js?v=1"></script>
-<script src="js/cloud.js?v=20261212d"></script>
-<script src="js/blocks.js?v=20261212d"></script>
-<script src="js/colony-sim.js?v=20261212d"></script>
-<script src="js/colony-blocks.js?v=20261212d"></script>
-<script src="js/colony-view.js?v=20261212d"></script>
-<script src="js/colony-app.js?v=20261212d"></script>
+<script src="js/cloud.js?v=20261212e"></script>
+<script src="js/blocks.js?v=20261212e"></script>
+<script src="js/colony-sim.js?v=20261212e"></script>
+<script src="js/colony-blocks.js?v=20261212e"></script>
+<script src="js/colony-view.js?v=20261212e"></script>
+<script src="js/colony-app.js?v=20261212e"></script>
 </body>
 </html>

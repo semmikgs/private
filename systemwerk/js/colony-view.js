@@ -441,7 +441,9 @@
 
     buildTerrain() {
       const col = this.col, N = col.size;
-      const cA = new T.Color(0xd98a52), cB = new T.Color(0xbf6a3a), cR = new T.Color(0x6b4434), cD = new T.Color(0x8a4a2a), tmp = new T.Color();
+      const EU = col.world === 'europa'; M.rock.color.set(EU ? 0x475569 : 0x7c2d12);
+      // Europa: weiß-bläuliches Eis mit rotbraunen Rissen (Lineae), Mars: rostroter Staub
+      const cA = new T.Color(EU ? 0xe8f1f8 : 0xd98a52), cB = new T.Color(EU ? 0xb9d3e6 : 0xbf6a3a), cR = new T.Color(EU ? 0x5d6f85 : 0x6b4434), cD = new T.Color(EU ? 0x8fb1cc : 0x8a4a2a), cL = new T.Color(0x9a4a2a), tmp = new T.Color();
       const pos = [], colors = [];
       this.tileVerts = new Int32Array(N * N * 2).fill(-1);   // je Feld: erster Eckpunkt, Anzahl
       const corner = k => { const a = Math.PI / 6 + k * Math.PI / 3; return [Math.cos(a) * HEXR, Math.sin(a) * HEXR]; };
@@ -454,6 +456,7 @@
         const noise = Math.abs((Math.sin(q * 12.9898 + r * 78.233) * 43758.5453) % 1);
         tmp.copy(cA).lerp(cB, noise * 0.6).lerp(cD, Math.max(0, 0.5 - t.h) * 0.8);
         if (t.type === 'rock') tmp.lerp(cR, 0.75);
+        if (EU) { const ln = Math.abs(Math.sin(q * 0.31 + r * 0.17) + Math.sin(q * 0.07 - r * 0.23) * 1.3); if (ln < 0.12) tmp.lerp(cL, 0.55 * (1 - ln / 0.12)); }
         const start = pos.length / 3;
         const top = tmp.clone(), rim = tmp.clone().multiplyScalar(0.9), side = tmp.clone().multiplyScalar(0.62);
         // Oberseite: Mitte hell, Rand etwas dunkler → Raster gut erkennbar
@@ -483,7 +486,7 @@
       this.scene.add(this.terrain);
       // weite Ebene um die Karte – kein harter Rand
       if (!this.outer) {
-        this.outer = new T.Mesh(new T.PlaneGeometry(600, 600), new T.MeshStandardMaterial({ color: 0x7a3412, roughness: 1 }));
+        this.outer = new T.Mesh(new T.PlaneGeometry(600, 600), new T.MeshStandardMaterial({ color: col.world === 'europa' ? 0x8fa9bf : 0x7a3412, roughness: 1 }));
         this.outer.rotation.x = -Math.PI / 2; this.outer.receiveShadow = true; this.scene.add(this.outer);
       }
       const mid = W(col.map.center, col.map.center);
@@ -1032,11 +1035,33 @@
       this.sun.target.position.copy(this.target);
       const stormK = this.stormK = (this.stormK || 0) + ((storm ? 1 : 0) - (this.stormK || 0)) * 0.02;
       const flareK = this.flareK = (this.flareK || 0) + ((col.superflareActive && col.superflareActive() ? 1 : 0) - (this.flareK || 0)) * 0.05;
-      this.sun.intensity = 1.8 * light * (1 - 0.75 * stormK) + flareK * (1.5 + Math.random() * 1.2);
+      const EU = col.world === 'europa';
+      this.sun.intensity = (EU ? 0.9 : 1.8) * light * (1 - 0.75 * stormK) + flareK * (1.5 + Math.random() * 1.2);
       this.sun.color.setHSL(0.08, 0.6, 0.55 + 0.3 * light);
       this.hemi.intensity = 1.0 - 0.1 * light;
       this.hemi.color.setHSL(0.07 + 0.55 * (1 - Math.min(1, light * 4)) * 0, 0.35 + 0.15 * light, 0.42 + 0.2 * light).lerp(new T.Color(0x6b7fb8), (1 - Math.min(1, light * 4)) * 0.6);
       const sky = new T.Color().setHSL(light > 0.02 ? 0.06 : 0.65, 0.5 - 0.2 * stormK, 0.04 + 0.22 * light).lerp(new T.Color(0x7c4a22), stormK * 0.6).lerp(new T.Color(0xfde68a), (this.flareK || 0) * 0.45);
+      if (this.jupiter) { this.jupiter.visible = EU; this.stars.visible = EU; }
+      if (EU) {
+        // schwarzer Himmel, Jupiter groß am Horizont, Sterne
+        sky.setRGB(0.01, 0.012, 0.03).lerp(new T.Color(0x1e293b), 0.25 * light);
+        this.hemi.color.set(0xcfe3ff); this.hemi.groundColor.set(0x1e293b); this.hemi.intensity = 0.75; this.sun.color.set(0xf8fafc);
+        if (!this.jupiter) {
+          const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128; const x = cv.getContext('2d');
+          const bands = ['#e8d5b0', '#c49a6c', '#f0e2c4', '#a8744a', '#ead7b5', '#b9875a', '#f2e6cc', '#c99f74', '#e4cfa8'];
+          bands.forEach((c, i) => { x.fillStyle = c; x.fillRect(0, i * 128 / bands.length, 256, 128 / bands.length + 1); });
+          x.fillStyle = '#b5523a'; x.beginPath(); x.ellipse(170, 80, 18, 9, 0, 0, Math.PI * 2); x.fill();
+          const tex = new T.CanvasTexture(cv);
+          this.jupiter = new T.Mesh(new T.SphereGeometry(30, 48, 24), new T.MeshBasicMaterial({ map: tex, fog: false }));
+          this.jupiter.rotation.z = 0.05; this.scene.add(this.jupiter);
+          const st = new T.BufferGeometry(), pts = [];
+          for (let i = 0; i < 900; i++) { const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2 + 0.1, R = 260; pts.push(Math.cos(a) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(a) * Math.cos(e) * R); }
+          st.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
+          this.stars = new T.Points(st, new T.PointsMaterial({ color: 0xffffff, size: 1.2, sizeAttenuation: false, fog: false })); this.scene.add(this.stars);
+        }
+        this.jupiter.position.set(this.target.x - 120, 55, this.target.z - 140); this.jupiter.rotation.y += 0.0004;
+        this.stars.position.copy(this.target);
+      }
       this.scene.background = sky;
       this.scene.fog.color.copy(sky);
       this.scene.fog.near = 60 - stormK * 55; this.scene.fog.far = 160 - stormK * 140;
