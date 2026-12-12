@@ -40,7 +40,8 @@ input{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);
   <div class="card" id="list"><span class="muted">lädt …</span></div>
 </main>
 <div id="toast"></div>
-<script src="lib/cloud.js?v=20261117b"></script>
+<script src="/lib/lehrkram.js"></script>
+<script src="lib/cloud.js?v=20261212"></script>
 <script>
 (function(){
 'use strict';
@@ -56,7 +57,7 @@ let users=[];
 
 async function load(){
   try{users=await Cloud.rpc('admin_list');}
-  catch(e){$('#list').innerHTML=`<p style="color:var(--red)">${esc(/kein Admin/.test(e.message)?'Dieses Konto ist nicht als Admin eingetragen (setup.sql bzw. Admin-Eintrag prüfen).':e.message)}</p>`;return;}
+  catch(e){$('#list').innerHTML=`<p style="color:var(--red)">${esc(/kein Admin/.test(e.message)?'Dieses Konto ist kein Admin von lehrkram.de.':e.message)}</p>`;return;}
   $('#list').innerHTML=users.length?users.map((u,i)=>`<div class="u"><b>${esc(u.name)}</b>
     <div class="muted">angelegt ${de(u.created_at)} · zuletzt aktiv ${de(u.last_seen)} · Daten gespeichert ${de(u.updated_at)}</div>
     <div class="row" style="margin-top:6px"><button class="btn sm" data-a="code" data-i="${i}">Neuer Code</button><button class="btn sm" data-a="ren" data-i="${i}">Umbenennen</button><button class="btn sm del" data-a="del" data-i="${i}">Löschen</button></div></div>`).join('')

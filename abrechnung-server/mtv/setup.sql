@@ -1,6 +1,6 @@
 -- Übungsleiter-Abrechnung (MTV-Version): Zugang per Code, ohne E-Mail – Tabellen/Funktionen mit Präfix "mtv_"
--- Einmal im lokalen Supabase ausführen (Studio → SQL Editor oder psql). Kann gefahrlos wiederholt werden.
--- VORHER unten bei "ADMIN" die Login-Mail des Admin-Kontos eintragen (Konto muss in Authentication → Users existieren).
+-- Wird auf dem Server eingespielt (psql). Kann gefahrlos wiederholt werden, nichts muss vorher ausgefüllt werden.
+-- Admin ist, wer auf lehrkram.de Admin ist (kern.ist_admin()).
 
 create extension if not exists pgcrypto with schema extensions;
 
@@ -14,17 +14,10 @@ create table if not exists public.mtv_users (
   last_seen  timestamptz,
   created_at timestamptz not null default now()
 );
-create table if not exists public.mtv_admins (user_id uuid primary key references auth.users(id) on delete cascade);
 
 -- Kein direkter Zugriff – alles läuft über die Funktionen unten
 alter table public.mtv_users  enable row level security;
-alter table public.mtv_admins enable row level security;
-revoke all on public.mtv_users, public.mtv_admins from anon, authenticated;
-
--- ADMIN: hier deine Login-Mail eintragen
-insert into public.mtv_admins(user_id)
-select id from auth.users where email = 'ADMIN-MAIL-HIER'
-on conflict do nothing;
+revoke all on public.mtv_users from anon, authenticated;
 
 -- ---------- Hilfsfunktionen ----------
 create or replace function public.mtv_hash(p_code text) returns text
@@ -40,10 +33,14 @@ begin
   return 'MTV-' || substr(s,1,4) || '-' || substr(s,5,4);
 end $$;
 
+-- Admin = Admin der Plattform
 create or replace function public.mtv_is_admin() returns boolean
-language sql stable security definer set search_path = public as $$
-  select exists(select 1 from mtv_admins where user_id = auth.uid())
+language sql stable security definer set search_path = '' as $$
+  select kern.ist_admin()
 $$;
+
+-- Frühere eigene Admin-Tabelle wird nicht mehr gebraucht
+drop table if exists public.mtv_admins;
 
 -- ---------- Für Übungsleiter (mit Code) ----------
 create or replace function public.mtv_get(p_code text) returns jsonb
@@ -109,10 +106,10 @@ end $$;
 revoke all on function public.mtv_hash(text), public.mtv_new_code(), public.mtv_is_admin() from public, anon, authenticated;
 revoke all on function public.mtv_get(text), public.mtv_save(text, jsonb),
   public.mtv_admin_list(), public.mtv_admin_create(text), public.mtv_admin_newcode(uuid),
-  public.mtv_admin_rename(uuid, text), public.mtv_admin_delete(uuid) from public;
+  public.mtv_admin_rename(uuid, text), public.mtv_admin_delete(uuid) from public, anon, authenticated;
 grant execute on function public.mtv_get(text), public.mtv_save(text, jsonb) to anon, authenticated;
 grant execute on function public.mtv_admin_list(), public.mtv_admin_create(text), public.mtv_admin_newcode(uuid),
   public.mtv_admin_rename(uuid, text), public.mtv_admin_delete(uuid) to authenticated;
 
--- Kontrolle: muss eine Zeile mit deiner Mail zeigen
-select u.email as admin from public.mtv_admins a join auth.users u on u.id = a.user_id;
+-- Kontrolle: zeigt die Admins der Plattform (dürfen die Zugänge verwalten)
+select u.email as admin from kern.admin a join auth.users u on u.id = a.nutzer;

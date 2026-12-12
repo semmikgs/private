@@ -1,8 +1,8 @@
-/* Einstellungen dieser Installation – beim Einrichten anpassen */
+/* Einstellungen – fertig für lehrkram.de, auf dem Server nichts ausfüllen */
 window.APP_CONFIG = {
-  // Lokales Supabase: öffentlich erreichbare API-Adresse (z. B. über Cloudflare Tunnel) und ANON_KEY aus der .env
-  supabaseUrl: 'https://SUPABASE-URL-HIER',
-  supabaseKey: 'ANON-KEY-HIER',
+  // Die API liegt unter derselben Adresse wie die App (/rest/v1, /auth/v1). Der Schlüssel ist öffentlich.
+  supabaseUrl: location.origin,
+  supabaseKey: 'sb_publishable_2IKhZPx5TxakrvJ4HjC0sT_l_j3Mfn2',
   prefix: 'mtv',                       // Tabellen/Funktionen in Supabase: mtv_users, mtv_get, …
 
   verein: {
