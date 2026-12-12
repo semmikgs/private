@@ -1,0 +1,17 @@
+# Beispiel für den Caddyfile-Block von lehrkram.de
+# An das vorhandene Muster der anderen Tools (/konto/, /lib/) anpassen – nur den systemwerk-Teil ergänzen.
+
+lehrkram.de {
+	# … vorhandene Einträge (seite/, /konto/, /lib/, /auth/v1, /rest/v1, /functions/v1) …
+
+	redir /systemwerk /systemwerk/ 308
+	handle_path /systemwerk/* {
+		root * /srv/lehrkram/systemwerk
+		# HTML und JS immer frisch prüfen (Cache-Busting über ?v= in den Seiten), Bibliotheken lange cachen
+		@seiten path *.html /
+		header @seiten Cache-Control "no-cache"
+		@vendor path /vendor/*
+		header @vendor Cache-Control "public, max-age=604800"
+		file_server
+	}
+}

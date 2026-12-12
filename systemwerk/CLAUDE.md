@@ -7,8 +7,10 @@ dort steht in CLAUDE.md das allgemeine Muster). Wichtig für Änderungen hier:
   Die Schnittstelle von `SW.Cloud` stabil halten – Spiel, Kolonie und Lehrerbereich hängen daran.
 - `/lib/lehrkram.js` muss in jeder Seite **vor** `js/cloud.js` eingebunden bleiben.
 - Lerngruppen, Namen und Codes werden unter `/konto/` verwaltet, nicht in systemwerk.
-- Datenbank: `setup/lehrkram.sql` (Schema `systemwerk`: loesung, versuch, kolonie).
+- Datenbank: `server/lehrkram.sql` (Schema `systemwerk`: loesung, versuch, kolonie).
   Neue Spalten/Tabellen → SQL ergänzen und in der Commit-Nachricht erwähnen; sie werden auf dem Server eingespielt.
-- `setup/supabase.sql`, `setup/edge-function/` und `setup/EINRICHTUNG.md` beschreiben die alte
-  Supabase-Cloud-Variante und werden nicht mehr verwendet.
+- Server-Einrichtung: alles in `server/` (ANLEITUNG.md für Claude auf dem Server, deploy.sh, pruefen.sh, Caddy-Beispiel).
+  `deploy.sh` liefert `server/`, `tests/`, `*.md` und `meta.json` nicht aus.
+- Die alte Supabase-Cloud-Variante (supabase.sql, Edge Function) wurde entfernt.
+- Tests: `node tests/<name>.test.js` (Welten, Engine, Kolonie, Tutorial) – vor jedem Push laufen lassen.
 - Auf GitHub Pages fehlt `/lib/lehrkram.js` → dort läuft Systemwerk ohne Anmeldung (nur lokal gespeichert).
