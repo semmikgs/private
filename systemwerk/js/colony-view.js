@@ -94,10 +94,10 @@
     return geo;
   }
   const chevGeo = (() => { let g0 = null; return () => { if (!g0) { const sh = new T.Shape(); sh.moveTo(-0.05, -0.08); sh.lineTo(0.06, 0); sh.lineTo(-0.05, 0.08); sh.lineTo(-0.01, 0); sh.closePath(); g0 = new T.ShapeGeometry(sh); g0.rotateX(-Math.PI / 2); } return g0; }; })();
-  function buildBelt(parts, inK, outK, shape) {
+  function buildBelt(parts, inK, outK, shape, side) {
     const tr = parts.track; tr.clear();
-    // Y-Zusammenführung: zwei Eingänge (schräg hinten) laufen in der Mitte zusammen
-    const ins = shape === 'y' ? [(outK + 2) % 6, (outK + 4) % 6] : [inK];
+    // Y-Weiche: geradeaus durch, dazu ein schräger Zulauf (Seite side), beide laufen in der Mitte zusammen
+    const ins = shape === 'y' ? [(outK + 3) % 6, side != null ? side : (outK + 2) % 6] : [inK];
     const curves = ins.map(k => beltCurve(k, outK, 10));
     const pts = curves[0]; parts.curve = pts; parts.curves = curves;
     const mesh = (geo, m) => { const o = new T.Mesh(geo, m); o.castShadow = true; o.receiveShadow = true; tr.add(o); return o; };
@@ -121,7 +121,7 @@
   function buildPorts(P, g, e, ps) {
     if (P.ports) g.remove(P.ports);
     const grp = new T.Group(); P.ports = grp; g.add(grp);
-    const store = e.kind === 'silo' || e.kind === 'depot';
+    const store = e.kind === 'silo';   // Kistenlager hat stattdessen einen Kran
     P.grabbers = [];
     const one = (k, isIn, ok) => {
       const q = new T.Group(), a = k * Math.PI / 3; q.position.set(Math.cos(a) * 0.4, 0, Math.sin(a) * 0.4); q.rotation.y = -a;
@@ -152,6 +152,11 @@
     };
     if (e.pin != null) one(e.pin, true, ps.in);
     if (e.pout != null) one(e.pout, false, ps.out);
+  }
+  // Y-Weiche: Seite des schrägen Zulaufs – dort, wo ein Band hineinzeigt (sonst links hinten)
+  function yside(col, e) {
+    for (const k of [(e.dir + 2) % 6, (e.dir + 4) % 6]) { const n = col.entities.find(x => (x.kind === 'belt' || x.kind === 'sorter') && x.x === e.x + C.DIRS[k].x && x.y === e.y + C.DIRS[k].y); if (n && n.dir === (k + 3) % 6) return k; }
+    return (e.dir + 2) % 6;
   }
   // Eingangskante eines Bands: wo ein Band oder Gebäude hineinliefert
   function beltIn(col, e) {
@@ -244,7 +249,20 @@
     if (kind === 'depot') {
       g.add(at(box(0.85, 0.06, 0.85, M.grey), 0, 0.03, 0));
       for (const z of [-0.4, 0.4]) g.add(at(box(0.85, 0.03, 0.03, M.orange), 0, 0.07, z));
-      parts.crates = new T.Group(); g.add(parts.crates);
+      parts.crates = new T.Group(); parts.crates.position.x = -0.12; g.add(parts.crates);
+      // Portalkran: zwei Stützen, Träger zum Anschluss, Laufkatze mit Haken
+      const crane = new T.Group(); g.add(crane);
+      const yell = mat(0xfacc15, { roughness: 0.5, metalness: 0.3 });
+      for (const z of [-0.33, 0.33]) { crane.add(at(box(0.05, 0.85, 0.05, yell), -0.3, 0.42, z)); crane.add(at(box(0.05, 0.85, 0.05, yell), 0.1, 0.42, z)); }
+      for (const z of [-0.33, 0.33]) crane.add(at(box(0.85, 0.05, 0.05, yell), 0.0, 0.86, z));
+      parts.craneBeam = at(box(0.05, 0.05, 0.7, yell), 0, 0.86, 0); crane.add(parts.craneBeam);
+      const trolley = new T.Group(); trolley.position.set(-0.05, 0.86, 0); crane.add(trolley); parts.trolley = trolley;
+      trolley.add(at(box(0.12, 0.06, 0.74, M.dark), 0, 0.02, 0));
+      const hook = new T.Group(); trolley.add(hook); parts.hook = hook;
+      hook.add(at(box(0.012, 0.3, 0.012, M.dark), 0, -0.15, 0));
+      parts.hookCrate = new T.Group(); parts.hookCrate.position.y = -0.36; hook.add(parts.hookCrate);
+      parts.hookCrate.add(box(0.13, 0.13, 0.13, M.wood)); parts.hookBand = box(0.135, 0.035, 0.135, M.orange); parts.hookCrate.add(parts.hookBand);
+      parts.hookCrate.visible = false;
     }
     if (kind === 'drill') {
       g.add(at(box(0.7, 0.12, 0.7, M.grey), 0, 0.06, 0));
@@ -316,6 +334,10 @@
       g.add(at(tun, 0, 0.06, 0));
       for (let k = 0; k < 5; k++) { const pl = new T.Mesh(new T.ConeGeometry(0.06, 0.18, 6), mat(0x65a30d)); pl.position.set(-0.32 + k * 0.16, 0.15, (k % 2) * 0.12 - 0.06); g.add(pl); }
       parts.lamp = at(box(0.7, 0.03, 0.05, mat(0xc084fc, { emissive: 0xc084fc, emissiveIntensity: 0 })), 0, 0.32, 0); g.add(parts.lamp);
+      parts.glow = new T.Mesh(new T.CylinderGeometry(0.31, 0.31, 0.87, 16, 1, false, 0, Math.PI), new T.MeshBasicMaterial({ color: 0xd8b4fe, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide }));
+      parts.glow.rotation.copy(tun.rotation); parts.glow.position.y = 0.06; g.add(parts.glow);
+      parts.plight = new T.PointLight(0xc084fc, 0, 2.6); parts.plight.position.y = 0.4; g.add(parts.plight);
+      parts.plants = g.children.filter(o => o.geometry && o.geometry.type === 'ConeGeometry');
     }
     if (kind === 'silo') {
       g.add(at(box(0.86, 0.08, 0.86, M.grey), 0, 0.04, 0));
@@ -798,9 +820,20 @@
           }
         }
         if (e.kind === 'depot') {
-          const keys = Object.keys(e.store).filter(r => e.store[r] >= 1);
-          const top = keys.sort((a, b) => e.store[b] - e.store[a])[0] || 'erz';
-          fillCrates(P.crates, top, Math.min(18, Math.ceil(C.siloTotal(e) / 5)), 0.2, 3, 3);
+          // Füllstand des ganzen Lagerverbunds, gleichmäßig auf die Stellplätze verteilt
+          const S = col.stor(e), keys = Object.keys(S.store).filter(r => S.store[r] >= 1);
+          const top = keys.sort((a, b) => S.store[b] - S.store[a])[0] || 'erz', tot = C.siloTotal(S);
+          fillCrates(P.crates, top, Math.min(12, Math.ceil(tot / (S.groupSize || 1) / 6.7)), 0.18, 2, 3);
+          // Kran: fährt bei jeder Ein-/Auslagerung zwischen Anschluss und Stapel
+          if (u.lastTot == null) u.lastTot = tot;
+          if (tot !== u.lastTot) { u.craneT = this.time; u.craneIn = tot > u.lastTot; u.lastTot = tot; u.craneRes = top; }
+          const ck = u.craneT ? Math.min(1, (this.time - u.craneT) / 1.2) : 1;
+          const ph = ck < 1 ? Math.sin(ck * Math.PI) : 0;           // 0 = über dem Stapel, 1 = am Band
+          P.trolley.position.x = -0.05 + ph * 0.42;
+          P.hook.scale.y = 1 + (ck < 1 ? Math.abs(Math.sin(ck * Math.PI * 2)) * 0.6 : 0);
+          P.hookCrate.visible = ck < 1 && ((u.craneIn && ck < 0.5) || (!u.craneIn && ck >= 0.5));
+          if (P.hookCrate.visible && u.craneRes) P.hookBand.material = M['res_' + u.craneRes] || M.orange;
+          P.craneBeam.parent.rotation.y = -dirAngle(S.pout != null && !u.craneIn ? S.pout : (S.pin != null ? S.pin : 0));
         }
         if (e.kind === 'drill') {
           const on = e.action && e.action.type === 'c_drill' && e.busy > 0 && !e.noPower;
@@ -865,7 +898,7 @@
           }
         }
         if (P.grabbers && P.grabbers.length) {
-          const tot = C.siloTotal(e); if (u.lastTot == null) u.lastTot = tot;
+          const tot = C.siloTotal(col.stor(e)); if (u.lastTot == null) u.lastTot = tot;
           if (tot !== u.lastTot) { u.swing = this.time; u.swingIn = tot > u.lastTot; u.lastTot = tot; }
           const k = u.swing ? Math.max(0, 1 - (this.time - u.swing) / 0.6) : 0;
           P.grabbers.forEach(G => { const act = G.isIn === u.swingIn && k > 0; G.arm.rotation.y = act ? Math.sin(k * Math.PI) * 2.6 : 0; G.crate.visible = act; });
@@ -893,8 +926,8 @@
           // Verlauf neu bauen, wenn sich Ein- oder Ausgang geändert hat (Bogen durchs Sechseck)
           if (col.tick !== u.beltTick || u.beltDir !== e.dir || u.beltN !== col.entities.length || !P.curve) {
             u.beltTick = col.tick; u.beltDir = e.dir; u.beltN = col.entities.length;
-            const inK = e.shape === 'y' ? -1 : beltIn(col, e), key = inK + ':' + e.dir + ':' + (e.shape || '');
-            if (u.beltKey !== key) { u.beltKey = key; buildBelt(P, inK, e.dir, e.shape); }
+            const inK = e.shape === 'y' ? yside(col, e) : beltIn(col, e), key = inK + ':' + e.dir + ':' + (e.shape || '');
+            if (u.beltKey !== key) { u.beltKey = key; buildBelt(P, inK, e.dir, e.shape, e.shape === 'y' ? inK : null); }
           }
           g.rotation.y = 0;
           P.item.visible = !!e.item;
@@ -902,8 +935,19 @@
           P.chev.forEach((m, i) => { const c = curveAt(P.curves[i % P.curves.length], (t * 0.5 + i / 3) % 1); m.position.x = c.x; m.position.z = c.z; m.rotation.y = -c.ang; });
         }
         if (e.kind === 'electrolysis') { const on = e.action && e.action.type === 'c_split' && e.busy > 0 && e.need; P.bub.visible = !!on; if (on) P.bub.position.y = 0.75 + ((t * 0.8) % 1) * 0.4; }
-        if (e.kind === 'greenhouse') P.lamp.material.emissiveIntensity = e.lamp ? 1.5 : 0;
-        if (e.kind === 'silo') { const k = Math.max(0.05, C.siloTotal(e) / C.SILO_CAP); P.level.scale.y = k; P.level.position.y = 0.08 + 0.3 * k; }
+        if (e.kind === 'greenhouse') {
+          const on = !!e.lamp, dark = 1 - col.daylight();
+          P.lamp.material.emissiveIntensity = on ? 1.6 : 0;
+          P.glow.material.opacity = on ? 0.18 + 0.32 * dark : 0;     // nachts leuchtet das ganze Gewächshaus
+          P.plight.intensity = on ? 0.6 + 1.6 * dark : 0;
+          const ph = e.plants == null ? 100 : e.plants, key = Math.round(ph / 10) + (e.plantState || '');
+          if (u.plKey !== key) {
+            u.plKey = key;
+            const c = new T.Color(0x65a30d).lerp(new T.Color(e.plantState === 'cold' ? 0x93c5fd : 0xa16207), (100 - ph) / 110);
+            P.plants.forEach(pl => { if (!pl.userData.own) { pl.material = pl.material.clone(); pl.userData.own = true; } pl.material.color.copy(c); pl.scale.setScalar(0.5 + ph / 200); });
+          }
+        }
+        if (e.kind === 'silo') { const S = col.stor(e), k = Math.max(0.05, C.siloTotal(S) / col.storCap(S)); P.level.scale.y = k; P.level.position.y = 0.08 + 0.3 * k; }
                 if (e.kind === 'lab') P.light.material.emissiveIntensity = e.researching ? 1 + Math.sin(t * 6) * 0.5 : 0;
         if (e.kind === 'radio') { P.light.material.emissiveIntensity = Math.sin(t * 3) > 0.5 ? 1.5 : 0.1; const k = this.col.lastSignal != null ? (this.col.tick - this.col.lastSignal) / 6 : 9; P.wave.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; P.wave.scale.setScalar(1 + Math.max(0, Math.min(1, k)) * 4); }
         // Schaden

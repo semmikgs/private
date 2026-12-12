@@ -133,10 +133,10 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   const el = col.build('electrolysis', b.x + 2, b.y - 2).entity, gh = col.build('greenhouse', b.x - 2, b.y - 2).entity;
   col.build('battery', b.x - 3, b.y + 2); col.build('solar', b.x + 3, b.y + 3);
   col.setProgram(el.id, loop([c('c_split')]));
-  col.setProgram(gh.id, loop([c('c_lamp', { on: true }), c('c_grow')]));
+  col.setProgram(gh.id, loop([c('if', { cond: sens('c_daylight'), then: [c('c_lamp', { on: false })], else: [c('c_lamp', { on: true })] }), c('c_grow')]));
   run(col, 300);
   check('Elektrolyse erzeugt Sauerstoff (' + col.stats.o2made + ')', col.stats.o2made >= 9);
-  check('Gewächshaus erzeugt Nahrung (' + col.stock.nahrung + ')', col.stock.nahrung > 8);
+  check('Gewächshaus erzeugt Nahrung (' + gh.food + ')', gh.food >= 4 && gh.plants > 50, { food: gh.food, plants: gh.plants });
   el.hp = 0; run(col, 5);
   check('defektes Gebäude arbeitet nicht', /defekt/.test(el.status));
   const d = col.entities.find(e => e.kind === 'drone'); d.battery = 100;
@@ -322,5 +322,41 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   check('offenes Solarfeld verstaubt (' + Math.round(s1.dust || 0) + ' %)', (s1.dust || 0) > 10 && s1.hp < 100);
   check('eingefahrenes Solarfeld bleibt sauber', !(s2.dust > 0) && s2.hp === 100, { dust: s2.dust, hp: s2.hp });
   check('Sensor „Staub“', col.sensor(s1, 'c_dust') > 10); }
+
+// 20) Anschluss an der Basis: Band zum Eingang verdreht nie den Ausgang
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl = 40;
+  const b = col.base();
+  for (let x = b.x - 3; x <= b.x + 3; x++) for (let y = b.y - 3; y <= b.y + 3; y++) { const t = col.tileAt(x, y); if (t) { t.dep = null; t.type = 'sand'; t.hidden = false; } }
+  for (const e of col.entities.filter(e => e !== b && e.kind !== 'drone' && C.HEX.steps(e.x, e.y, b.x, b.y) <= 2)) col.entities.splice(col.entities.indexOf(e), 1);
+  b.pin = 3; b.pout = 0;
+  const o = col.build('belt', b.x + 1, b.y, 0).entity; run(col, 4);
+  check('Band vom Ausgang weg bleibt Ausgang', b.pout === 0 && b.pin === 3);
+  const i1 = col.build('belt', b.x - 1, b.y, 1).entity; run(col, 4);   // schräg auf die Basis zu
+  check('schräg ankommendes Band wird Eingang und ausgerichtet', b.pin === 3 && i1.dir === 0 && b.pout === 0, { pin: b.pin, pout: b.pout, dir: i1.dir });
+  col.entities.splice(col.entities.indexOf(i1), 1); col.rotatePort(b, 'in'); const pin2 = b.pin;
+  const i2 = col.build('belt', b.x - 1, b.y, 0).entity; run(col, 4);
+  check('nach Löschen und Drehen: Ausgang bleibt, neuer Eingang', b.pout === 0 && b.pin === 3 && i2.dir === 0, { pin: b.pin, pout: b.pout, pin2 }); }
+
+// 21) Nahrung muss ins Habitat; Licht am Tag schadet, nachts ohne Lampe erfrieren die Pflanzen; Lagerverbund
+{ const col = new C.Colony({ seed: 4 }); const b = col.base();
+  col.stock.stahl = 60; col.stock.zelle = 20; col.stock.wasser = 30;
+  for (let x = b.x - 4; x <= b.x + 4; x++) for (let y = b.y - 4; y <= b.y + 4; y++) { const t = col.tileAt(x, y); if (t) { t.dep = null; t.type = 'sand'; t.hidden = false; } }
+  for (const e of col.entities.filter(e => e !== b && e.kind !== 'drone' && C.HEX.steps(e.x, e.y, b.x, b.y) <= 4)) col.entities.splice(col.entities.indexOf(e), 1);
+  const gh = col.build('greenhouse', b.x + 2, b.y).entity, hab = col.build('habitat', b.x + 4, b.y).entity;
+  col.build('belt', b.x + 3, b.y, 0); run(col, 35);
+  check('Band verbindet Gewächshaus-Ausgang mit Habitat-Eingang', col.portState(gh).out && col.portState(hab).in, [gh.pout, hab.pin]);
+  gh.food = 3; run(col, 12);
+  check('Ernte wandert übers Band ins Habitat (' + hab.food + ')', hab.food >= 2);
+  col.crew.push({ name: 'A', health: 100 }); gh.food = 0; for (const e of col.entities) if (e.kind === 'belt') e.item = null; hab.food = 0; col.stock.nahrung = 50; run(col, 3);
+  check('Nahrung nur im Basislager reicht nicht', (col.crewLack || []).includes('nahrung'));
+  const g2 = col.build('greenhouse', b.x - 2, b.y - 2).entity; run(col, 35);
+  while (col.daylight() < 0.3) col.step();
+  g2.lamp = true; const p0 = g2.plants; run(col, 20);
+  check('Lampe am Tag: Pflanzen verbrennen', g2.plants < p0 && g2.plantState === 'hot');
+  check('Sensor Pflanzen', col.sensor(g2, 'c_plants') === Math.round(g2.plants));
+  // Lagerverbund
+  const d1 = col.build('depot', b.x - 3, b.y + 2).entity, d2 = col.build('depot', b.x - 2, b.y + 2).entity; run(col, 35);
+  check('zwei Kistenlager nebeneinander = ein Lager mit einem Ein-/Ausgang', d2.master === d1.id && d2.pin == null && d1.pin != null && col.storCap(d2) === 2 * C.DEPOT_CAP);
+  check('Anschlüsse zeigen nicht ins Nachbarlager', d1.pout !== 0 && d1.pin !== 0, [d1.pin, d1.pout]); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

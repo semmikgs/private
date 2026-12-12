@@ -49,6 +49,8 @@
     { type: 'c_rocket_cargo', message0: 'Fracht in der Rakete', output: 'Number', colour: COL.sens },
     { type: 'c_rocket_near', message0: '🚀 Rakete landet/startet in der Nähe?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, solange eine Rakete im Anflug ist, landet oder startet und dieses Solarfeld im Staubbereich des Startturms (7 Felder) liegt. Dann besser einfahren!' },
     { type: 'c_dust', message0: 'Staub auf den Paneelen (%)', output: 'Number', colour: COL.sens, tooltip: 'Staub schluckt Licht: 100 % Staub = nur noch 20 % Strom. Einfahren und wieder ausfahren schüttelt den meisten Staub ab.' },
+    { type: 'c_food', message0: 'Nahrung hier', output: 'Number', colour: COL.sens, tooltip: 'Gewächshaus: geerntete Nahrung, die abgeholt werden kann. Habitat: Nahrungsvorrat der Bewohner.' },
+    { type: 'c_plants', message0: 'Pflanzen gesund (%)', output: 'Number', colour: COL.sens, tooltip: 'Sinkt, wenn tagsüber die Lampe brennt (Verbrennung) oder nachts keine Lampe an ist (Frost).' },
     { type: 'c_blocked', message0: 'blockiert?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, solange der letzte Auftrag blockiert ist (es fehlt etwas oder der Ausgang ist voll).' },
     { type: 'c_can_make', message0: 'kann %1 herstellen?', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name, k]) }], output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, wenn genug im Eingang liegt und der Ausgang Platz hat.' },
     { type: 'c_out_full', message0: 'Ausgang voll?', output: 'Boolean', colour: COL.sens, tooltip: 'Raffinerie: 10 fertige Teile · Bohrer: Puffer voll · Silo: voll' },
@@ -92,8 +94,8 @@
     rover: ['c_scan', 'c_found', 'c_battery', 'c_at'],
     tower: ['c_rocket_wait', 'c_key', 'c_rocket_alt', 'c_rocket_landed', 'c_rocket_cargo', 'c_blocked'],
     drill: ['c_buffer', 'c_out_full', 'c_deposit', 'c_hp'],
-    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], depot: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight', 'c_rocket_near', 'c_dust'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
-    sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
+    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], depot: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight', 'c_rocket_near', 'c_dust'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew', 'c_food'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
+    sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_plants', 'c_food', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
   };
   const RADIO = ['c_signal', 'c_wait_signal', 'c_got_signal'];
   const COMMON_SENS = ['c_night', 'c_storm', 'c_storm_warn', 'c_power', 'c_stock'];

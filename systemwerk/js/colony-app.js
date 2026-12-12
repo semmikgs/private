@@ -7,7 +7,7 @@
   const SAVE_KEY = n => 'systemwerk-kolonie-' + n;
 
   let col = null, view = null, ws = null;
-  let buildShape = null;   // 'y' = Y-Zusammenführung
+  let buildShape = null;   // 'y' = Y-Weiche
   let buildDir = 0, lineStart = null, snapshots = [], wsBase = null, selected = null, buildKind = null, speed = 1, acc = 0, lastT = 0, slot = 1, wsFor = null, loadingWs = false, lastSolSaved = 0;
 
   /* ---------- Hilfen ---------- */
@@ -23,18 +23,27 @@
   let lastCat = null, catClickAt = 0, catSwitching = false;
   function keepOpen() { lastCat = null; }
   function initKeepOpen() {
-    $('cblockly').addEventListener('pointerdown', ev => { if (ev.target.closest && ev.target.closest('.blocklyToolboxCategory, .blocklyTreeRow, .swcat')) catClickAt = Date.now(); }, true);
+    // Letzter Zeiger-Druck: Rubrik, Leiste (Baustein herausziehen) oder Arbeitsfläche – und welche Taste
+    let lastPtr = { t: 0, flyout: false, button: 0 };
+    $('cblockly').addEventListener('pointerdown', ev => {
+      const cl = sel => ev.target.closest && ev.target.closest(sel);
+      if (cl('.blocklyToolboxCategory, .blocklyTreeRow, .swcat')) catClickAt = Date.now();
+      lastPtr = { t: Date.now(), flyout: !!cl('.blocklyFlyout'), button: ev.button };
+    }, true);
     ws.addChangeListener(ev => {
       if (ev.type !== B.Events.TOOLBOX_ITEM_SELECT || catSwitching) return;
       if (ev.newItem) lastCat = ev.newItem; else if (Date.now() - catClickAt < 400) lastCat = null;   // nur bewusstes Zuklappen vergisst die Rubrik
     });
     const tbx = ws.getToolbox(), f = tbx && tbx.getFlyout(); if (!f) return;
     const show = f.show.bind(f);
-    f.show = function (c) { const r = show(c); setTimeout(clearOfFlyout, 0); return r; };
+    // nur wenn die Rubrik bewusst geöffnet wurde: Programm einmal neben die Leiste rücken
+    f.show = function (c) { const r = show(c); if (Date.now() - catClickAt < 400) setTimeout(clearOfFlyout, 0); return r; };
     const hide = f.hide.bind(f);
     f.hide = function () {
       hide();
       if (catSwitching || !lastCat || Date.now() - catClickAt < 400) return;
+      // nur nach dem Herausziehen eines Bausteins oder einem Linksklick wieder öffnen – nie bei Rechtsklick (Kontextmenü)
+      if (lastPtr.button !== 0 || document.querySelector('.blocklyContextMenu, .blocklyMenu')) return;
       const id = lastCat;
       setTimeout(() => {
         const t = ws.getToolbox(); if (!t || f.isVisible() || lastCat !== id || catSwitching) return;
@@ -158,8 +167,8 @@
     m = document.createElement('div'); m.id = 'beltMenu'; m.className = 'submenu';
     const items = [
       ['➡️', 'Förderband', 'Strecke legen: im Gebäude starten, im Gebäude enden', () => { buildKind = 'belt'; buildShape = null; toast('Förderband: im Gebäude starten (z. B. Bohrer) und im Gebäude enden (z. B. Raffinerie) – dann ist es an Aus- und Eingang angeschlossen.'); }],
-      ['🔀', 'Y-Zusammenführung', 'zwei Bänder werden zu einem – Richtung mit R drehen', () => { buildKind = 'belt'; buildShape = 'y'; toast('Y-Zusammenführung: Feld antippen. Der Pfeil zeigt den Ausgang, die beiden schrägen Seiten dahinter sind die Eingänge (R = drehen).'); }],
-      ['🦾', 'Sortierer', 'Greifarm verteilt Teile per Programm auf Bänder', () => { if (!col.unlocked('sorter')) return toast('Sortierer ist noch nicht freigeschaltet'); buildKind = 'sorter'; buildShape = null; toast('Sortierer: Feld zwischen den Bändern antippen, Pfeil = geradeaus (R = drehen)'); }]
+      ['🔀', 'Y-Weiche', 'führt ein Seitenband in einen Strang – einfach auf ein vorhandenes Band tippen', () => { buildKind = 'belt'; buildShape = 'y'; toast('Y-Weiche: auf ein vorhandenes Band tippen – sie übernimmt dessen Richtung. Das Seitenband von schräg hinten anschließen.'); }],
+      ['🦾', 'Sortierer', 'Greifarm verteilt Teile per Programm auf Bänder – auf ein vorhandenes Band tippen', () => { if (!col.unlocked('sorter')) return toast('Sortierer ist noch nicht freigeschaltet'); buildKind = 'sorter'; buildShape = null; toast('Sortierer: auf ein vorhandenes Band tippen – er übernimmt dessen Richtung (Pfeil = geradeaus).'); }]
     ];
     for (const [ic, nm, tip, fn] of items) {
       const k = nm === 'Sortierer' ? 'sorter' : 'belt', it = document.createElement('button');
@@ -192,6 +201,11 @@
       if (!hit) return;
       const tile = hit.tile || (hit.entity != null ? C.HEX.round(col.get(hit.entity).x, col.get(hit.entity).y) : null);
       if (!tile) return;
+      // Sortierer / Y-Weiche auf ein vorhandenes Band: mit einem Klick einsetzen, Richtung vom Band
+      if (buildKind === 'sorter' || (buildKind === 'belt' && buildShape === 'y')) {
+        const ins = col.insertInto(buildKind, tile.x, tile.y, buildShape === 'y' ? 'y' : undefined);
+        if (ins) { toast(ins.ok ? (buildKind === 'sorter' ? '🦾 Sortierer' : '🔀 Y-Weiche') + ' in den Bandstrang eingesetzt' : ins.msg); updateBuildBar(); return; }
+      }
       if (buildKind === 'belt' && buildShape === 'y') { const r = col.build('belt', tile.x, tile.y, buildDir, 'y'); if (!r.ok) toast(r.msg); updateBuildBar(); return; }
       if (buildKind === 'belt') return beltTap(tile);
       const r = col.build(buildKind, tile.x, tile.y, buildDir);
@@ -252,7 +266,12 @@
     if (!tile) return view.setGhost(null);
     let dir = buildDir;
     if (buildKind === 'belt' && lineStart && (lineStart.x !== tile.x || lineStart.y !== tile.y)) { const pts = beltPath(lineStart, tile); dir = pts[pts.length - 1].dir; }
-    view.setGhost(buildKind === 'belt' && buildShape === 'y' ? 'belt_y' : buildKind, tile, !col.canBuild(buildKind, tile.x, tile.y) && col.affordable(buildKind), dir);
+    let ok = !col.canBuild(buildKind, tile.x, tile.y) && col.affordable(buildKind);
+    if (buildKind === 'sorter' || (buildKind === 'belt' && buildShape)) {
+      const old = col.entities.find(e => e.kind === 'belt' && e.x === tile.x && e.y === tile.y);
+      if (old) { dir = old.dir; ok = true; }   // Vorschau übernimmt die Richtung des Bands
+    }
+    view.setGhost(buildKind === 'belt' && buildShape === 'y' ? 'belt_y' : buildKind, tile, ok, dir);
   }
 
   /* ---------- Objekt-Panel ---------- */
@@ -427,6 +446,9 @@
       if (e.pout != null) part.push('<b style="color:#fb923c">⮕ Ausgang</b> ' + DN[e.pout] + (ps.out ? ' ✅' : ' <span style="color:#fbbf24">– kein Band</span>'));
       h += '<div class="kv wide"><span>Anschlüsse</span>' + part.join(' · ') + '</div>';
     }
+    if (e.kind === 'greenhouse') h += kv('Ernte', Math.floor(e.food || 0) + ' / ' + C.GH_CAP + ' Nahrung') + kv('Pflanzen', Math.round(e.plants == null ? 100 : e.plants) + ' %' + (e.plantState === 'hot' ? ' <span style="color:#f87171">– Lampe am Tag verbrennt sie!</span>' : e.plantState === 'cold' ? ' <span style="color:#93c5fd">– nachts ohne Lampe: sie erfrieren!</span>' : '')) + kv('Lampe', e.lamp ? '💡 an' : 'aus');
+    if (e.kind === 'habitat') h += kv('Nahrung', Math.floor(e.food || 0) + ' / ' + C.HAB_FOOD + ' (per Band oder Drohne anliefern)');
+    if ((e.kind === 'silo' || e.kind === 'depot') && e.groupSize > 1) h += kv('Lagerverbund', e.groupSize + ' Lager, Kapazität ' + col.storCap(e) + (e.master ? ' – Ein-/Ausgang am ' + (col.get(e.master) || {}).label : ' – Ein- und Ausgang hier'));
     if (e.kind === 'habitat') h += kv('Verbund', e.cluster === 'stadt' ? '🏙 Kuppelstadt (4 Plätze)' : e.cluster === 'gross' ? '🏘 Großhabitat (3 Plätze)' : 'einzeln (2 Plätze) – 3 Habitate, die sich gegenseitig berühren, bilden ein Großhabitat') + kv('Wasser', e.dry ? '<span style="color:#f87171">fehlt!</span>' : 'versorgt');
     if (e.kind === 'tower') {
       const R = col.rocket || { phase: 'none' }, PH = { none: 'keine – nächste in ' + Math.max(0, Math.ceil((col.nextSupply - col.tick) / C.SOL * 24)) + ' h', wait: '📡 wartet auf Landefreigabe', descent: '⬇ Sinkflug', abort: '↗ Abbruch, setzt neu an', landed: '🛬 am Turm', launch: '🚀 startet', leave: '↗ fliegt zurück' };
@@ -529,8 +551,9 @@
     const out = [], n = col.crew.length;
     const need = { o2: 0.01, wasser: col.has('recycle') ? 0.003 : 0.005, nahrung: 0.004 };
     if (n) for (const r in need) {
-      const sols = col.stock[r] / (need[r] * n * C.SOL);
-      if (sols < 1) out.push({ r, txt: (C.RES[r].name) + (col.stock[r] < 0.5 ? ' ist AUS!' : ' reicht nur noch ' + (sols * 24).toFixed(0) + ' h'), bad: sols < 0.35 });
+      const have = r === 'nahrung' ? col.entities.filter(h => h.kind === 'habitat').reduce((a, h) => a + (h.food || 0), 0) : col.stock[r];
+      const sols = have / (need[r] * n * C.SOL);
+      if (sols < 1) out.push({ r, txt: (r === 'nahrung' ? 'Nahrung in den Habitaten' : C.RES[r].name) + (have < 0.5 ? ' ist AUS!' : ' reicht nur noch ' + (sols * 24).toFixed(0) + ' h'), bad: sols < 0.35 });
     }
     const e = col.grid.stored / col.grid.cap;
     if (e < 0.15) out.push({ r: 'strom', txt: 'Strom fast leer (' + Math.round(e * 100) + ' %)', bad: e < 0.05 });
