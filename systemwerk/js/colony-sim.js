@@ -257,11 +257,13 @@
       return ALWAYS.includes(kind) || CHAPTERS.slice(0, this.chapter + 1).some(ch => ch.unlock.includes(kind));
     }
     hazards() {
+      if (this.mode === 'tutorial') return { storms: false, events: false };
       if (this.mode !== 'campaign') return { storms: this.W.storms, events: true };
       const ch = CHAPTERS[Math.min(this.chapter, CHAPTERS.length - 1)];
       return { storms: ch.storms, events: ch.events };
     }
     activeGoals() {
+      if (this.mode === 'tutorial') return [];
       if (this.mode !== 'campaign') return this.goals;
       const ch = CHAPTERS[this.chapter]; if (!ch) return [];
       return this.goals.filter(g => ch.goals.includes(g.id));

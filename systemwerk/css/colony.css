@@ -193,3 +193,44 @@ body.europa .logo span { color: #7dd3fc; }
 .rchip.bad code:last-of-type { color: #fca5a5; }
 .rchip.ok { border-color: #22c55e; background: rgba(20,83,45,.6); }
 .rchip.ok code:last-of-type { color: #86efac; }
+
+/* ===== Einheitlicher Rahmen: Bauleiste und Anzeigen ===== */
+:root { --frame-bg: rgba(12, 8, 6, 0.86); --frame-bd: rgba(251, 146, 60, 0.32); }
+#buildbar {
+  background: var(--frame-bg); border: 1px solid var(--frame-bd); border-radius: 14px;
+  padding: 30px 6px 6px; gap: 3px; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+  max-height: calc(100vh - var(--topH, 56px) - 110px); overflow-y: auto; scrollbar-width: thin;
+}
+#buildbar::before { content: '🏗 BAUEN'; position: absolute; top: 9px; left: 12px; font: 600 11px Orbitron, sans-serif; letter-spacing: .12em; color: #fdba74; }
+#buildbar { position: fixed; }
+#bbToggle { z-index: 5; }
+body:not(.bb-hidden) #bbToggle { left: 178px; top: calc(var(--topH, 56px) + 54px); padding: 1px 7px; font-size: 12px; background: transparent; border-color: transparent; }
+body:not(.bb-hidden) #bbToggle::after { content: ' ✕'; font-size: 10px; color: var(--muted); }
+#buildbar .bb { background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 5px 8px; min-width: 150px; }
+#buildbar .bb:hover { background: rgba(251,146,60,.1); border-color: rgba(251,146,60,.25); }
+#buildbar .bb.on { background: rgba(34,211,238,.12); border-color: #22d3ee; }
+#buildbar .bb + .bb { box-shadow: 0 -1px 0 rgba(255,255,255,.04); }
+/* obere Anzeigen als zusammenhängende Rahmen */
+#top .chip, #stock, #top .rchip { background: var(--frame-bg); border: 1px solid var(--frame-bd); border-radius: 12px; }
+#stock { padding: 3px 4px; gap: 0; flex-wrap: nowrap; }
+#stock .res { background: transparent; border: none; border-radius: 0; padding: 2px 8px; }
+#stock .res + .res { border-left: 1px solid rgba(251,146,60,.18); }
+#stock .res span { display: none; }
+#top .speed { background: var(--frame-bg); border: 1px solid var(--frame-bd); border-radius: 12px; padding: 3px; }
+#top .speed .btn { border-color: transparent; background: transparent; }
+#top .speed .btn.on { border-color: #fb923c; }
+/* Tutorial-Karte */
+#tutBox[hidden] { display: none !important; }
+#tutBox { border-color: #22d3ee; }
+#tutBox .box-h { color: #67e8f9; cursor: default; }
+.tut-bar { height: 4px; background: #1e293b; border-radius: 2px; margin: 6px 0; overflow: hidden; }
+.tut-bar i { display: block; height: 100%; background: linear-gradient(90deg, #22d3ee, #4ade80); }
+.tut-text { font-size: 13px; color: #cbd5e1; margin: 4px 0; }
+.tut-task { font-size: 13px; margin: 6px 0; }
+.tut-task b { color: #fde68a; }
+.tut-hint { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.tut-hint summary { cursor: pointer; color: #fdba74; }
+.tut-state { margin: 6px 0; padding: 5px 8px; border-radius: 8px; background: #0f172a; font: 600 12px 'JetBrains Mono', monospace; }
+.tut-state.ok { background: rgba(20,83,45,.6); color: #86efac; }
+.tut-state.bad { background: rgba(127,29,29,.55); color: #fca5a5; }
+.tut-btns { display: flex; gap: 6px; justify-content: flex-end; }

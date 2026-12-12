@@ -119,6 +119,46 @@
     lastSolSaved = col.sol;
     renderGoals(); renderStockBar(); renderResearch();
   }
+  /* ---------- Tutorial ---------- */
+  let tutStep = 0, tutKey = '';
+  function startTutorial(i) {
+    tutStep = Math.max(0, Math.min(C.TUTORIAL.length - 1, i || 0));
+    try { localStorage.setItem('systemwerk-kolonie-tutorial', tutStep); } catch (e) { /* */ }
+    col = new C.Colony({ seed: 11, mode: 'tutorial' }); snapshots = [];
+    col.compile = compile;
+    selected = null; buildKind = null; closePanel();
+    const st = C.TUTORIAL[tutStep];
+    st.setup(col); col.tutDone = false;
+    attachView(); renderGoals(); renderStockBar(); renderResearch(); updateBuildBar();
+    const f = st.focus && col.entities.find(e => e.kind === st.focus);
+    const b = f || col.base(); view.focus(b.x, b.y);
+    tutKey = ''; renderTut(); setSpeed(1);
+  }
+  function renderTut() {
+    const box = $('tutBox');
+    if (!col || col.mode !== 'tutorial') { if (!box.hidden) { box.hidden = true; $('goalsBox').hidden = false; } return; }
+    $('goalsBox').hidden = true; box.hidden = false;
+    const st = C.TUTORIAL[tutStep], r = st.check(col) || {};
+    if (r.done && !col.tutDone) { col.tutDone = true; toast('✅ Geschafft: ' + st.title); }
+    const done = col.tutDone, last = tutStep >= C.TUTORIAL.length - 1;
+    const key = tutStep + '|' + done + '|' + r.text + '|' + r.bad;
+    if (key === tutKey) return; tutKey = key;
+    box.innerHTML = '<div class="box-h">🎓 Tutorial ' + (tutStep + 1) + ' / ' + C.TUTORIAL.length + ' · ' + st.title + '</div>'
+      + '<div class="tut-bar"><i style="width:' + Math.round((tutStep + (done ? 1 : 0)) / C.TUTORIAL.length * 100) + '%"></i></div>'
+      + '<p class="tut-text">' + st.text + '</p>'
+      + '<p class="tut-task"><b>Aufgabe:</b> ' + st.task + '</p>'
+      + '<details class="tut-hint"><summary>💡 Tipp</summary>' + st.hint + '</details>'
+      + '<div class="tut-state' + (done ? ' ok' : r.bad ? ' bad' : '') + '">' + (done ? '✅ ' : '') + (r.text || '') + '</div>'
+      + '<div class="tut-btns"><button class="btn ghost" id="tutRe" title="Schritt neu starten">⟲ Neu</button>'
+      + (tutStep > 0 ? '<button class="btn ghost" id="tutBack">◀</button>' : '')
+      + '<button class="btn ' + (done ? 'primary' : 'ghost') + '" id="tutNext">' + (last ? (done ? '🏁 Zur Kampagne' : 'Überspringen') : done ? 'Weiter ▶' : 'Überspringen ▶') + '</button></div>';
+    $('tutRe').onclick = () => startTutorial(tutStep);
+    if ($('tutBack')) $('tutBack').onclick = () => startTutorial(tutStep - 1);
+    $('tutNext').onclick = () => {
+      if (!last) return startTutorial(tutStep + 1);
+      newGame('entdecker', 1, 'campaign'); save('auto'); showChapter();
+    };
+  }
   function loadGame(data) {
     col = C.Colony.load(data, compile);
     selected = null; buildKind = null; closePanel();
@@ -127,6 +167,7 @@
     renderGoals(); renderStockBar(); renderResearch();
   }
   function save(which) {
+    if (col && col.mode === 'tutorial') return true;   // Tutorial wird nicht gespeichert
     const data = Object.assign(col.serialize(), { savedAt: Date.now() });
     if ((which || 'auto') === 'auto') cloudSave(data);
     try { localStorage.setItem(SAVE_KEY(which || 'auto'), JSON.stringify(data)); return true; }
@@ -577,6 +618,7 @@
   function renderHud() {
     supplyWarnings();
     renderRadio();
+    renderTut();
     const th = $('top').offsetHeight + 'px'; if (renderHud.th !== th) { renderHud.th = th; document.documentElement.style.setProperty('--topH', th); }
     const p = col.phase, hh = Math.floor(p * 24), mm = Math.floor((p * 24 - hh) * 60);
     $('tSol').textContent = 'Sol ' + col.sol;
@@ -674,6 +716,7 @@
       const diff = document.querySelector('input[name=diff]:checked').value, seed = Math.max(1, Math.min(99999, +$('seed').value || 1));
       const mode = document.querySelector('input[name=mode]:checked').value;
       if (col && col.tick > C.SOL * 0.3 && !global.confirm('Neue Kolonie starten? Der automatische Spielstand wird überschrieben.')) return;
+      if (mode === 'tutorial') { $('menu').classList.remove('show'); let st = 0; try { st = +localStorage.getItem('systemwerk-kolonie-tutorial') || 0; } catch (e) { /* */ } if (st && !global.confirm('Beim letzten Tutorial-Schritt (' + (st + 1) + ') weitermachen? „Abbrechen“ startet von vorn.')) st = 0; return startTutorial(st); }
       newGame(diff, seed, mode); save('auto');
       $('menu').classList.remove('show');
       if (mode === 'campaign') showChapter(); else if (mode === 'europa') { setSpeed(1); toast('🪐 ' + C.WORLDS.europa.story); } else { setSpeed(1); toast('🚀 Gelandet! Wähle die Drohne aus und programmiere sie.'); }
