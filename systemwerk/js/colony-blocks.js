@@ -8,9 +8,13 @@
   const RESOPTS = opts({ eis: 'Eis', erz: 'Eisenerz', silizium: 'Silizium', stahl: 'Stahl', wasser: 'Wasser', zelle: 'Solarzellen', o2: 'Sauerstoff', nahrung: 'Nahrung' });
 
   const defs = [
-    Object.assign({ type: 'c_fly', message0: '🚁  fliege zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Die Drohne fliegt zum Ziel. Kostet Akku (im Sturm doppelt).' }, stmt),
+    Object.assign({ type: 'c_fly', message0: '🚁  fliege zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS).filter(o => o[1] !== 'artifact') }], colour: COL.move, tooltip: 'Die Drohne fliegt zum Ziel. Kostet Akku (im Sturm doppelt).' }, stmt),
     Object.assign({ type: 'c_drive', message0: '🚙  fahre zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Der Rover fährt zum Ziel – langsam, aber sparsam. Er hinterlässt Spuren im Staub.' }, stmt),
     Object.assign({ type: 'c_drive_dir', message0: '🚙  fahre %1 Felder nach %2', args0: [{ type: 'field_number', name: 'N', value: 3, min: 1, max: 20 }, { type: 'field_dropdown', name: 'D', options: [['Osten', '0'], ['Südosten', '1'], ['Südwesten', '2'], ['Westen', '3'], ['Nordwesten', '4'], ['Nordosten', '5'], ['zum Eis-Signal', 'sig_eis'], ['zum Erz-Signal', 'sig_erz'], ['zum Silizium-Signal', 'sig_silizium'], ['zufällig', 'rnd']] }], colour: COL.move, tooltip: 'Der Rover fährt geradeaus in eine Himmelsrichtung – oder in die Richtung, aus der ein Signal kommt.' }, stmt),
+    Object.assign({ type: 'c_drive_alien', message0: '🛸  fahre %1 Felder zum Alien-Signal', args0: [{ type: 'field_number', name: 'N', value: 3, min: 1, max: 20 }], colour: COL.move, tooltip: 'Fährt in die Richtung der fremden Energiequelle.' }, stmt),
+    Object.assign({ type: 'c_grab', message0: '🛸  hebe Artefakt', colour: COL.work, tooltip: 'Lädt das gefundene Artefakt auf den Rover. Der Rover muss genau auf seinem Feld stehen.' }, stmt),
+    Object.assign({ type: 'c_drop', message0: '🛸  setze Artefakt ab', colour: COL.work, tooltip: 'Setzt das Artefakt ab. Direkt am Startturm landet es auf der Startrampe.' }, stmt),
+    Object.assign({ type: 'c_load_artifact', message0: '🛸  lade Artefakt in die Rakete', colour: COL.work, tooltip: 'Das Artefakt muss an der Startrampe stehen und die Rakete am Turm sein.' }, stmt),
     Object.assign({ type: 'c_probe', message0: '🧪  nimm Bohrprobe', colour: COL.work, tooltip: 'Der Rover bohrt hier eine Probe. Liegt ein verborgenes Vorkommen in der Nähe (1 Feld), wird es entdeckt und sichtbar.' }, stmt),
     Object.assign({ type: 'c_clearance', message0: '📡  sende Ausgabe als Landefreigabe', colour: COL.move, tooltip: 'Sendet den Text in der Ausgabe an die Rakete. Stimmt er mit der entschlüsselten Landeanfrage überein, beginnt der Sinkflug.' }, stmt),
     Object.assign({ type: 'c_catch', message0: '🦾  Fangarme schließen', colour: COL.work, tooltip: 'Fängt die Rakete – aber nur, wenn sie höchstens 8 m hoch ist! Zu früh: Die Rakete bricht ab. Zu spät: harte Landung.' }, stmt),
@@ -51,6 +55,10 @@
     { type: 'c_dust', message0: 'Staub auf den Paneelen (%)', output: 'Number', colour: COL.sens, tooltip: 'Staub schluckt Licht: 100 % Staub = nur noch 20 % Strom. Einfahren und wieder ausfahren schüttelt den meisten Staub ab.' },
     { type: 'c_food', message0: 'Nahrung hier', output: 'Number', colour: COL.sens, tooltip: 'Gewächshaus: geerntete Nahrung, die abgeholt werden kann. Habitat: Nahrungsvorrat der Bewohner.' },
     { type: 'c_plants', message0: 'Pflanzen gesund (%)', output: 'Number', colour: COL.sens, tooltip: 'Sinkt, wenn tagsüber die Lampe brennt (Verbrennung) oder nachts keine Lampe an ist (Frost).' },
+    { type: 'c_alien', message0: '🛸 Alien-Signal (0–100)', output: 'Number', colour: COL.sens, tooltip: 'Stärke der fremden Energiequelle (Reichweite 30 Felder).' },
+    { type: 'c_carry', message0: 'trage Artefakt?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_at_artifact', message0: 'beim Artefakt?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_artifact_ready', message0: 'Artefakt an der Rampe?', output: 'Boolean', colour: COL.sens },
     { type: 'c_blocked', message0: 'blockiert?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, solange der letzte Auftrag blockiert ist (es fehlt etwas oder der Ausgang ist voll).' },
     { type: 'c_can_make', message0: 'kann %1 herstellen?', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name, k]) }], output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, wenn genug im Eingang liegt und der Ausgang Platz hat.' },
     { type: 'c_out_full', message0: 'Ausgang voll?', output: 'Boolean', colour: COL.sens, tooltip: 'Raffinerie: 10 fertige Teile · Bohrer: Puffer voll · Silo: voll' },
@@ -91,10 +99,10 @@
   };
   const SENSORS = {
     drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare', 'c_blocked'],
-    rover: ['c_scan', 'c_found', 'c_battery', 'c_at'],
+    rover: ['c_scan', 'c_found', 'c_battery', 'c_at', 'c_flare'],
     tower: ['c_rocket_wait', 'c_key', 'c_rocket_alt', 'c_rocket_landed', 'c_rocket_cargo', 'c_blocked'],
     drill: ['c_buffer', 'c_out_full', 'c_deposit', 'c_hp'],
-    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], depot: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight', 'c_rocket_near', 'c_dust'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew', 'c_food'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
+    base: ['c_silo'], silo: ['c_silo', 'c_out_full'], depot: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight', 'c_rocket_near', 'c_dust', 'c_flare'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew', 'c_food'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
     sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_plants', 'c_food', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
   };
   const RADIO = ['c_signal', 'c_wait_signal', 'c_got_signal'];
@@ -119,12 +127,16 @@
     return SW.toolboxBlock(t, fakeLevel);
   };
   C.toolboxFor = function (kind, col) {
+    // Artefakt-Bausteine erst sichtbar, wenn das Artefakt im Spiel ist
+    const ART = col && col.artifact && col.artifact.state !== 'sent';
+    const artA = { rover: ['c_drive_alien', 'c_grab', 'c_drop'], tower: ['c_load_artifact'] }[kind] || [];
+    const artS = { rover: ['c_alien', 'c_at_artifact', 'c_carry'], tower: ['c_artifact_ready'] }[kind] || [];
     const groups = [
-      [C.KINDS[kind].name, ACTIONS[kind] || []],
+      [C.KINDS[kind].name, (ACTIONS[kind] || []).concat(ART ? artA : [])],
       ['Funk', col && col.has('radio') ? RADIO : []],
       ['Text & Schlüssel', kind === 'tower' ? ['sw_foreach', 'sw_letter', 'sw_isletter', 'sw_shift', 'sw_pos', 'sw_write', 'sw_clear', 'sw_outcontains', 'sw_text'] : []],
       ['Steuerung', CTRL],
-      ['Sensoren', (SENSORS[kind] || []).concat(COMMON_SENS)],
+      ['Sensoren', (SENSORS[kind] || []).concat(ART ? artS : [], COMMON_SENS)],
       ['Bedingungen', LOGIC],
       ['Variablen & Zahlen', VARS],
       ['Eigene Blöcke', FUNCS]
@@ -159,6 +171,8 @@
     switch (b.type) {
       case 'c_fly': case 'c_drive': return { type: b.type, target: b.getFieldValue('T'), id };
       case 'c_drive_dir': return { type: 'c_drive_dir', n: b.getFieldValue('N'), dir: b.getFieldValue('D'), id };
+      case 'c_drive_alien': return { type: 'c_drive_alien', n: b.getFieldValue('N'), id };
+      case 'c_grab': case 'c_drop': case 'c_load_artifact': return { type: b.type, id };
       case 'c_probe': case 'c_clearance': case 'c_catch': case 'c_arms_open': case 'c_launch': return { type: b.type, id };
       case 'c_unload_rocket': return { type: 'c_unload_rocket', dest: b.getFieldValue('T'), id };
       case 'c_load_rocket': return { type: 'c_load_rocket', res: b.getFieldValue('R'), id };

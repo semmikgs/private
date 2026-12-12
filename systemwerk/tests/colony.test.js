@@ -204,7 +204,7 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   col.setProgram(d.id, loop([fly('unexplored'), fly('base'), c('c_charge')]));
   const before = col.stats.explored || 0; run(col, 300);
   check('Drohne erkundet (' + ((col.stats.explored || 0) - before) + ' Felder)', (col.stats.explored || 0) - before > 20 && !d.error, d.error);
-  check('Vorkommen sind ergiebig', col.map.tiles.filter(t => t && t.dep).every(t => t.amount >= 150)); }
+  check('verborgene Vorkommen ergiebig, Landeplatz-Vorkommen klein', col.map.tiles.filter(t => t && t.dep && t.hidden).every(t => t.amount >= 150) && col.map.tiles.filter(t => t && t.dep && !t.hidden).every(t => t.amount < 150)); }
 
 // 15) Lager → Produktion: Basis gibt aufs Band, Drohne holt aus Lager, Silo, Bedingungen
 { const col = new C.Colony({ seed: 7 }); col.stock.stahl += 40; col.stock.zelle += 10; col.stock.erz = 20;
@@ -358,5 +358,35 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   const d1 = col.build('depot', b.x - 3, b.y + 2).entity, d2 = col.build('depot', b.x - 2, b.y + 2).entity; run(col, 35);
   check('zwei Kistenlager nebeneinander = ein Lager mit einem Ein-/Ausgang', d2.master === d1.id && d2.pin == null && d1.pin != null && col.storCap(d2) === 2 * C.DEPOT_CAP);
   check('Anschlüsse zeigen nicht ins Nachbarlager', d1.pout !== 0 && d1.pin !== 0, [d1.pin, d1.pout]); }
+
+// 22) Neue Kapitel: Artefakt bergen und verschicken, Sonnensturm, getrennte Lager
+{ const col = new C.Colony({ seed: 5, mode: 'campaign' });
+  check('12 Kapitel, Erdshuttle an 3. Stelle', C.CHAPTERS.length === 12 && C.CHAPTERS[2].title === 'Erdshuttle');
+  col.chapter = 9; col.goals.find(g => g.id === 'stadt').done = true; col.step();
+  check('Kapitel „Das Artefakt“ legt ein verborgenes Artefakt', col.chapter === 10 && col.artifact && col.artifact.state === 'hidden');
+  col.stock.stahl = 40; col.stock.zelle = 10;
+  const rv = col.build('rover').entity, A = col.artifact;
+  rv.x = A.x - 2; rv.y = A.y; rv.battery = 100;
+  const s0 = col.sensor(rv, 'c_alien');
+  col.setProgram(rv.id, [c('c_drive_alien', { n: 2 }), c('c_probe'), c('c_drive', { target: 'artifact' }), c('c_grab'), c('c_drive', { target: 'tower' }), c('c_drop')]);
+  run(col, 700);
+  check('Alien-Signal messbar (' + s0 + ')', s0 > 80);
+  check('Artefakt gefunden, getragen und an der Rampe', A.state === 'tower', { state: A.state, err: rv.error });
+  const tw = col.tower(); col.nextSupply = col.tick + 2; run(col, 3);
+  check('Landeanfrage im Artefakt-Kapitel ist Stufe 3', col.rocket.msg.lvl === 3);
+  col.cipher.output = col.rocket.msg.plain;
+  col.setProgram(tw.id, loop([c('if', { cond: sens('c_rocket_wait'), then: [c('c_clearance')] }),
+    c('if', { cond: { type: 'and', a: cmp(sens('c_rocket_alt'), 'LE', num(6)), b: cmp(sens('c_rocket_alt'), 'GE', num(1)) }, then: [c('c_catch')] }),
+    c('if', { cond: sens('c_rocket_landed'), then: [c('if', { cond: sens('c_artifact_ready'), then: [c('c_load_artifact')] }), c('if', { cond: cmp(sens('c_rocket_cargo'), 'GT', num(0)), then: [c('c_unload_rocket', { dest: 'base' })], else: [c('c_launch')] })] })]));
+  run(col, 200);
+  check('Artefakt zur Erde geschickt → Kapitel geschafft', A.state === 'sent' && col.goals.find(g => g.id === 'artefakt').done && col.chapter === 11, { st: A.state, ch: col.chapter }); }
+{ const col = new C.Colony({ seed: 5, mode: 'campaign' }); col.stock.stahl = 40; col.stock.zelle = 10;
+  col.chapter = 7; ['sortiert', 'drei_lager'].forEach(id => col.goals.find(g => g.id === id).done = true); col.step();
+  check('Kapitel „Sonnensturm“ kündigt den Sturm an', col.chapter === 8 && col.superflare && col.superflare.start > col.tick);
+  const sol = col.entities.find(e => e.kind === 'solar'); sol.open = true;
+  col.setProgram(sol.id, loop([c('if', { cond: sens('c_flare'), then: [c('c_panels', { state: 'in' })], else: [c('c_panels', { state: 'out' })] })]));
+  const d = col.entities.find(e => e.kind === 'drone'); d.x = col.base().x; d.y = col.base().y;
+  while (col.tick < col.superflare.start + col.superflare.len + 2) col.step();
+  check('Sonnensturm ohne Schäden überstanden', col.goals.find(g => g.id === 'sonnensturm').done && sol.hp === 100, { hp: sol.hp, f: col.superflare }); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

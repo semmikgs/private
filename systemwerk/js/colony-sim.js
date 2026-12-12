@@ -55,8 +55,8 @@
     hardcore: { name: 'Hardcore', stock: { stahl: 16, zelle: 4, wasser: 2, o2: 4, nahrung: 3 }, stormEvery: [1.5, 3], stormLen: [60, 110], damage: 1.2, rewind: false, events: 1.6, crew: 1.4, supply: { stahl: 4, zelle: 1, nahrung: 1 } }
   };
   const TARGETS = {
-    base: 'Basis', depot: 'Kistenlager', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', silo: 'Lagersilo', habitat: 'Habitat', damaged: 'beschädigtes Gebäude', unexplored: 'unerforschtes Gebiet',
-    eis: 'nächstes Eis-Vorkommen', erz: 'nächstes Erz-Vorkommen', silizium: 'nächstes Silizium-Vorkommen'
+    base: 'Basis', tower: 'Startturm', depot: 'Kistenlager', drill: 'nächster Bohrer', drill_full: 'vollster Bohrer', refinery: 'Raffinerie', silo: 'Lagersilo', habitat: 'Habitat', damaged: 'beschädigtes Gebäude', unexplored: 'unerforschtes Gebiet',
+    eis: 'nächstes Eis-Vorkommen', erz: 'nächstes Erz-Vorkommen', silizium: 'nächstes Silizium-Vorkommen', artifact: 'gefundenes Artefakt'
   };
   // Hex-Raster (axiale Koordinaten q = x, r = y, Spitze oben). Nachbarn im Uhrzeigersinn, beginnend im Osten.
   const MOB = k => !!(KINDS[k] && KINDS[k].mobile);   // Drohne, Rover
@@ -98,12 +98,26 @@
   const CHAPTERS = [
     { title: 'Landung', story: 'Der Lander ist sicher aufgesetzt. An Bord: eine Drohne und ein Solarfeld. Programmiere die Drohne, damit die Kolonie Rohstoffe bekommt – und sorge dafür, dass nachts der Strom reicht.',
       unlock: ['drone', 'solar', 'battery'], goals: ['fracht', 'nacht'], storms: false, events: false },
-    { title: 'Industrie', story: 'Von Hand abbauen dauert zu lange. Baue Bohrer, eine Raffinerie und Förderbänder – eine echte Produktionskette.',
-      unlock: ['drill', 'refinery', 'belt'], goals: ['bohrer', 'stahl', 'band'], storms: false, events: false },
-    { title: 'Lebensraum', story: 'Die ersten Kolonisten sind unterwegs! Sie brauchen ein warmes Habitat, Sauerstoff, Wasser und Nahrung. Ab jetzt ziehen auch Staubstürme auf.',
-      unlock: ['habitat', 'electrolysis', 'greenhouse', 'lab'], goals: ['warm', 'sturm', 'crew', 'luft'], storms: true, events: false },
-    { title: 'Forschung & Funk', story: 'Die Kolonie wächst. Im Labor wird geforscht, Funk verbindet die Systeme. Doch der Mars zeigt sich von seiner harten Seite: Meteoriten, Kältewellen, Defekte.',
-      unlock: ['sorter'], goals: ['forschung', 'funk', 'reparatur', 'sortiert'], storms: true, events: true },
+    { title: 'Industrie', story: 'Von Hand abbauen dauert zu lange. Baue Bohrer, eine Raffinerie, Förderbänder und Lager – eine echte Produktionskette.',
+      unlock: ['drill', 'refinery', 'belt', 'silo', 'depot'], goals: ['bohrer', 'stahl', 'band'], storms: false, events: false },
+    { title: 'Erdshuttle', story: 'Das erste Shuttle von der Erde ist unterwegs! Ab jetzt muss der Startturm programmiert werden: Landeanfrage entschlüsseln, Landung freigeben, Rakete mit den Armen fangen, Fracht entladen – und die Solarfelder vor dem Triebwerksstaub schützen.',
+      unlock: [], goals: ['shuttle', 'entladen', 'staubfrei'], storms: false, events: false, supplySoon: true },
+    { title: 'Atemluft', story: 'Die ersten Kolonisten kommen bald. Sie brauchen ein warmes Habitat und Sauerstoff – den liefert die Elektrolyse aus Wasser. Und ab jetzt ziehen Staubstürme auf.',
+      unlock: ['habitat', 'electrolysis'], goals: ['warm', 'luft', 'sturm'], storms: true, events: false },
+    { title: 'Expansion', story: 'Die Vorkommen am Landeplatz gehen zur Neige – für die nächsten Missionen reichen sie nicht. Baue einen Rover: Er misst Signale verborgener Vorkommen und findet sie mit Bohrproben.',
+      unlock: ['rover'], goals: ['fund', 'neuabbau'], storms: true, events: false },
+    { title: 'Nahrung', story: 'Kolonisten wollen essen. Baue ein Gewächshaus, achte auf das richtige Licht – und bringe die Ernte ins Habitat.',
+      unlock: ['greenhouse'], goals: ['ernte', 'crew'], storms: true, events: false },
+    { title: 'Forschung & Funk', story: 'Im Labor wird geforscht, Funk verbindet die Systeme. Doch der Mars zeigt sich von seiner harten Seite: Meteoriten, Kältewellen, Defekte.',
+      unlock: ['lab'], goals: ['forschung', 'funk', 'reparatur'], storms: true, events: true },
+    { title: 'Logistikzentrum', story: 'Zu viel Handarbeit! Ein Sortierer soll Eis, Erz und Silizium vom Band automatisch in drei getrennte Lager verteilen.',
+      unlock: ['sorter'], goals: ['sortiert', 'drei_lager'], storms: true, events: true },
+    { title: 'Sonnensturm', story: 'Die Sonde im Orbit meldet: Ein gewaltiger Sonnensturm rast auf den Mars zu. Die Strahlung zerstört offene Solarfelder und fliegende Drohnen. Bringe alles rechtzeitig in Sicherheit – am besten per Funksignal.',
+      unlock: [], goals: ['sonnensturm'], storms: false, events: false, superflare: true },
+    { title: 'Kuppelstadt', story: 'Aus der Station wird eine Stadt: Sieben Habitate als Blume bilden eine Kuppelstadt. Versorge mindestens 6 Kolonisten.',
+      unlock: [], goals: ['stadt'], storms: true, events: true },
+    { title: 'Das Artefakt', story: 'Die Rover messen eine fremde Energiequelle – etwas, das nicht vom Mars stammt! Finde das Artefakt, birg es mit dem Rover, bringe es zum Startturm und schicke es mit dem Shuttle zur Erde.',
+      unlock: [], goals: ['artefakt'], storms: true, events: false, artifact: true },
     { title: 'Autarkie', story: 'Letzte Prüfung: Die Kolonie soll sich selbst versorgen. Halte mindestens 4 Kolonisten 3 Sol lang gesund – egal, was der Mars schickt.',
       unlock: [], goals: ['autark'], storms: true, events: true }
   ];
@@ -172,7 +186,7 @@
           const d = DIRS[Math.floor(rnd() * 6)], x = p.x + (i ? d.x : 0), y = p.y + (i ? d.y : 0);
           const t = T(x, y);
           if (!t || wd(x, y, c, c) < 3) continue;
-          t.type = 'sand'; t.dep = dep; t.amount = 200 + Math.floor(rnd() * 200);
+          t.type = 'sand'; t.dep = dep; t.amount = (near && k === 0) ? 70 + Math.floor(rnd() * 50) : 200 + Math.floor(rnd() * 200);   // Landeplatz-Vorkommen sind klein
           t.hidden = !(near && k === 0);   // nur das Landefeld-Vorkommen ist bekannt, den Rest findet der Rover
         }
       }
@@ -227,7 +241,6 @@
     /* --- Freischaltungen, Forschung, Kapitel --- */
     has(tech) { return this.research.done.includes(tech); }
     unlocked(kind) {
-      if (kind === 'silo' || kind === 'rover' || kind === 'depot') return this.mode !== 'campaign' || this.chapter >= 1;
       if (kind === 'radio' && !this.has('radio')) return false;
       if (kind === 'rtg' && !this.has('rtg')) return false;
       if (this.mode !== 'campaign' || kind === 'radio' || kind === 'rtg') return true;
@@ -252,8 +265,11 @@
       if (next) {
         if (next.storms && !ch.storms) this.nextStorm = this.tick + SOL;
         if (next.events && !ch.events) for (const k in this.ev) this.ev[k].next = this.tick + Math.round(SOL * (1 + this.rng())) ;
+        if (next.supplySoon && (!this.rocket || this.rocket.phase === 'none')) this.nextSupply = Math.min(this.nextSupply, this.tick + Math.round(SOL / 3));
+        if (next.superflare) this.superflare = { warnAt: this.tick + Math.round(SOL * 0.6), start: this.tick + Math.round(SOL * 1.1), len: 120 };
+        if (next.artifact) this.placeArtifact();
         this.note('📖 Kapitel ' + (this.chapter + 1) + ': ' + next.title, 'good');
-      } else this.note('🏆 Kampagne geschafft! Die Kolonie ist autark. Spiele frei weiter.', 'good');
+      } else { this.note('🏆 Kampagne geschafft! Die Kolonie ist autark. Neue Welt freigeschaltet: Europa (Jupitermond).', 'good'); this.emit('campaignDone', {}); }
       this.emit('chapter', { n: this.chapter });
     }
     buyTech(id) {
@@ -492,6 +508,8 @@
       if (t === 'drill_full') return list.filter(x => x.kind === 'drill').sort((a, b) => b.buffer - a.buffer || dist(e, a) - dist(e, b))[0] || null;
       if (t === 'silo') return nearest(list.filter(x => x.kind === 'silo'));
       if (t === 'depot') return nearest(list.filter(x => x.kind === 'depot'));
+      if (t === 'tower') return nearest(list.filter(x => x.kind === 'tower'));
+      if (t === 'artifact') { const A = this.artifact; return A && A.state === 'found' ? { x: A.x, y: A.y } : null; }
       if (t === 'refinery') return nearest(list.filter(x => x.kind === 'refinery'));
       if (t === 'habitat') return nearest(list.filter(x => x.kind === 'habitat'));
       if (t === 'unexplored') {
@@ -610,7 +628,7 @@
           } else if (b.kind === 'habitat') {
             if (e.cargo.res !== 'nahrung') return err('Ins Habitat kommt nur Nahrung.');
             const room = HAB_FOOD - Math.floor(b.food || 0); if (room < 1) { e.busy = 2; e.retry = true; e.status = 'blockiert: Vorratsraum im ' + b.label + ' voll'; return; }
-            const n2 = Math.min(room, e.cargo.n); b.food = (b.food || 0) + n2; e.status = null;
+            const n2 = Math.min(room, e.cargo.n); b.food = (b.food || 0) + n2; e.status = null; this.stats.fedHab = (this.stats.fedHab || 0) + n2;
             if (n2 < e.cargo.n) { e.cargo.n -= n2; e.busy = 4; return; }
           } else if (b.kind === 'silo' || b.kind === 'depot') {
             const S = this.stor(b), cap = this.storCap(S);
@@ -766,7 +784,7 @@
         case 'read': e.busy = 1; return;
         case 'write': if (this.cipher) this.cipher.output += n.text; e.busy = 1; return;
         case 'clear': if (this.cipher) this.cipher.output = ''; e.busy = 1; return;
-        case 'c_clearance': case 'c_catch': case 'c_arms_open': case 'c_unload_rocket': case 'c_load_rocket': case 'c_launch': {
+        case 'c_clearance': case 'c_catch': case 'c_arms_open': case 'c_unload_rocket': case 'c_load_rocket': case 'c_launch': case 'c_load_artifact': {
           if (e.kind !== 'tower') return err('Das kann nur der Startturm.');
           const R = this.rocket || { phase: 'none' };
           if (n.type === 'c_clearance') {
@@ -784,6 +802,7 @@
             if (R.phase !== 'landed') { e.busy = 2; e.retry = true; e.status = 'wartet: keine Rakete am Turm'; return; }
             e.status = null; R.phase = 'launch'; e.arms = 'open';
             const sent = R.samples || 0; if (sent) { this.research.points += sent * 2; this.note('🚀 Rakete gestartet – ' + sent + ' Probenkisten zur Erde (+' + (sent * 2) + ' Forschungspunkte).', 'good'); } else this.note('🚀 Rakete gestartet.', 'info');
+            if (R.artifact) { R.artifact = false; if (this.artifact) this.artifact.state = 'sent'; this.stats.artifactSent = 1; this.note('🌍 Das Artefakt ist auf dem Weg zur Erde! Die ganze Menschheit schaut auf eure Kolonie.', 'good'); this.emit('artifact', {}); }
             R.samples = 0; e.busy = 4; return;
           }
           if (R.phase !== 'landed') { e.busy = 2; e.retry = true; e.status = 'wartet: keine Rakete am Turm'; return; }
@@ -803,12 +822,38 @@
             this.stats.unloaded = (this.stats.unloaded || 0) + k;
             e.busy = 6; return;
           }
+          if (n.type === 'c_load_artifact') {
+            const A = this.artifact;
+            if (!A || A.state !== 'tower') return err('An der Startrampe steht kein Artefakt – der Rover muss es bringen.');
+            A.state = 'aboard'; R.artifact = true; e.busy = 12; this.note('🛸 Artefakt verladen. Jetzt die Rakete starten!', 'good'); return;
+          }
           if (n.type === 'c_load_rocket') {
             const r = n.res;
             if (Math.floor(this.stock[r]) < 5) { e.busy = 2; e.retry = true; e.status = 'blockiert: zu wenig ' + RES[r].name + ' im Lager (5 nötig)'; return; }
             e.status = null; this.stock[r] -= 5; R.samples = (R.samples || 0) + 1; e.busy = 6; return;
           }
           return;
+        }
+        case 'c_drive_alien': {
+          if (e.kind !== 'rover') return err('Nur ein Rover kann fahren.');
+          const A = this.artifact; if (!A || !['hidden', 'found'].includes(A.state)) return err('Kein Alien-Signal.');
+          const p = HEX.round(e.x, e.y), ang = Math.atan2(HEX.wz(A.x, A.y) - HEX.wz(p.x, p.y), HEX.wx(A.x, A.y) - HEX.wx(p.x, p.y));
+          return this.beginAction(e, { type: 'c_drive_dir', n: n.n, dir: String(((Math.round(ang / (Math.PI / 3)) % 6) + 6) % 6), id: n.id });
+        }
+        case 'c_grab': {
+          if (e.kind !== 'rover') return err('Nur ein Rover kann das Artefakt tragen.');
+          const A = this.artifact;
+          if (!A || A.state !== 'found' || wd(A.x, A.y, e.x, e.y) > 0.8) return err('Hier liegt kein gefundenes Artefakt. Erst finden (Bohrprobe), dann genau hinfahren.');
+          A.state = 'carried'; A.by = e.id; e.busy = 10; this.note('🛸 ' + e.label + ' hat das Artefakt geladen. Ab zum Startturm!', 'good');
+          return;
+        }
+        case 'c_drop': {
+          if (e.kind !== 'rover') return err('Nur ein Rover trägt das Artefakt.');
+          const A = this.artifact; if (!A || A.state !== 'carried' || A.by !== e.id) return err('Der Rover trägt kein Artefakt.');
+          const tw = this.tower(), p = HEX.round(e.x, e.y);
+          if (tw && wd(tw.x, tw.y, e.x, e.y) <= 1.6) { A.state = 'tower'; A.x = tw.x; A.y = tw.y; this.note('🛸 Das Artefakt steht an der Startrampe. Der Startturm kann es in die Rakete laden.', 'good'); }
+          else { A.state = 'found'; A.x = p.x; A.y = p.y; }
+          A.by = null; e.busy = 8; return;
         }
         case 'c_probe': {
           if (e.kind !== 'rover') return err('Nur ein Rover kann Bohrproben nehmen.');
@@ -877,11 +922,11 @@
       if (n.type === 'c_probe' && e.probing) { e.probing = false; this.probe(e); }
       if (n.type === 'c_mine') {
         const tile = this.tileAt(e.x, e.y);
-        if (tile && tile.amount > 0) { tile.amount--; e.cargo = { res: tile.dep, n: (e.cargo ? e.cargo.n : 0) + 1 }; }
+        if (tile && tile.amount > 0) { tile.amount--; e.cargo = { res: tile.dep, n: (e.cargo ? e.cargo.n : 0) + 1 }; if (tile.found) this.stats.minedNew = (this.stats.minedNew || 0) + 1; }
       }
       if (n.type === 'c_drill' && e.drilling) {
         const tile = this.tileAt(e.x, e.y);
-        if (tile.amount > 0) { tile.amount--; e.buffer++; this.stats.drilled = (this.stats.drilled || 0) + 1; }
+        if (tile.amount > 0) { tile.amount--; e.buffer++; this.stats.drilled = (this.stats.drilled || 0) + 1; if (tile.found) this.stats.minedNew = (this.stats.minedNew || 0) + 1; }
         e.drilling = false; e.need = 0;
       }
       if (n.type === 'c_research' && e.researching) { this.research.points += 2; e.researching = false; e.need = 0; }
@@ -924,6 +969,10 @@
         case 'c_rocket_cargo': { const R = this.rocket; return R && R.phase === 'landed' ? Object.values(R.cargo).reduce((a, b) => a + b, 0) : 0; }
         case 'c_scan': return e.kind === 'rover' ? this.signal(e, arg) : 0;
         case 'c_found': return !!e.lastProbe;
+        case 'c_alien': return e.kind === 'rover' ? this.alienSignal(e) : 0;
+        case 'c_carry': return !!(this.artifact && this.artifact.state === 'carried' && this.artifact.by === e.id);
+        case 'c_at_artifact': { const A = this.artifact; return !!(A && A.state === 'found' && wd(A.x, A.y, e.x, e.y) <= 0.8); }
+        case 'c_artifact_ready': return !!(this.artifact && this.artifact.state === 'tower');
         case 'c_battery': return MOB(e.kind) ? Math.round(e.battery) : 0;
         case 'c_cargo': return e.cargo ? e.cargo.n : 0;
         case 'c_cargo_full': return !!e.cargo && e.cargo.n >= this.cargoCap(e);
@@ -958,7 +1007,7 @@
         case 'c_item_is': return !!e.item && e.item.res === arg;
         case 'c_lamp_on': return !!e.lamp;
         case 'c_meteor_warn': return this.eventSoon('meteor');
-        case 'c_flare': return this.eventSoon('flare');
+        case 'c_flare': return this.eventSoon('flare') || !!(this.superflare && this.tick >= this.superflare.warnAt && this.tick < this.superflare.start + this.superflare.len);
         case 'c_cold': return !!this.ev.cold.active;
         case 'c_crew': return this.crew.length;
         case 'c_damaged': return this.entities.some(x => !MOB(x.kind) && x.kind !== 'belt' && !x.building && x.hp < 100);
@@ -1097,10 +1146,11 @@
       }
       // ganzes Vorkommen (zusammenhängende Felder gleicher Sorte) aufdecken
       for (const res of found) {
+        if (res === 'artefakt') continue;
         const st = [];
         for (let i = 0; i < this.map.tiles.length; i++) { const t = this.map.tiles[i]; if (t && t.hidden && t.dep === res && wd(i % N, Math.floor(i / N), p.x, p.y) <= 1.5) st.push(i); }
         while (st.length) {
-          const i = st.pop(), t = this.map.tiles[i]; if (!t.hidden) continue; t.hidden = false;
+          const i = st.pop(), t = this.map.tiles[i]; if (!t.hidden) continue; t.hidden = false; t.found = true;
           const x = i % N, y = Math.floor(i / N); this.reveal(x, y, 1.5);
           for (const dd of DIRS) { const j = (y + dd.y) * N + x + dd.x, u = this.tileAt(x + dd.x, y + dd.y); if (u && u.hidden && u.dep === res) st.push(j); }
         }
@@ -1108,6 +1158,12 @@
         this.note('🧪 ' + e.label + ' hat ein neues ' + RES[res].name + '-Vorkommen entdeckt!', 'good');
         this.emit('found', { res, x: p.x, y: p.y });
         this.exploredVersion = (this.exploredVersion || 0) + 1;
+      }
+      const A = this.artifact;
+      if (A && A.state === 'hidden' && wd(A.x, A.y, p.x, p.y) <= 1.5) {
+        A.state = 'found'; this.reveal(A.x, A.y, 3); this.exploredVersion = (this.exploredVersion || 0) + 1;
+        this.note('🛸 ' + e.label + ' hat das ARTEFAKT gefunden! Hebe es mit „hebe Artefakt“ auf und bringe es zum Startturm.', 'good');
+        this.emit('found', { res: 'artefakt', x: A.x, y: A.y }); found.add('artefakt');
       }
       e.lastProbe = found.size > 0;
       return found.size;
@@ -1162,7 +1218,7 @@
       else if (t.kind === 'sorter') { if (t.item) return false; t.item = { res: it.res, p: 0 }; t.inFrom = (d + 3) % 6; }
       else if (t.kind === 'base') { if (this.baseRoom(it.res) < 1) return false; this.stock[it.res] += 1; this.stats.delivered[it.res] = (this.stats.delivered[it.res] || 0) + 1; this.stats.beltIn++; this.emit('deliver', { res: it.res, n: 1 }); }
       else if (t.kind === 'refinery') { if (!RAW.includes(it.res) || t.input[it.res] >= REF_IN) return false; t.input[it.res]++; }
-      else if (t.kind === 'habitat') { if (it.res !== 'nahrung' || (t.food || 0) >= HAB_FOOD) return false; t.food = (t.food || 0) + 1; }
+      else if (t.kind === 'habitat') { if (it.res !== 'nahrung' || (t.food || 0) >= HAB_FOOD) return false; t.food = (t.food || 0) + 1; this.stats.fedHab = (this.stats.fedHab || 0) + 1; }
       else if (t.kind === 'silo' || t.kind === 'depot') { const S = this.stor(t); if (siloTotal(S) >= this.storCap(S)) return false; S.store[it.res] = (S.store[it.res] || 0) + 1; }
       else return false;
       e.item = null;
@@ -1190,10 +1246,10 @@
        → Sinkflug → Turm schließt die Fangarme rechtzeitig → Rakete entladen → Rakete starten. */
     tower() { return this.entities.find(e => e.kind === 'tower' && !e.building); }
     rocketLevel() { const n = this.stats.landings || 0; return n < 2 ? 1 : n < 4 ? 2 : 3; }
-    autoTower() { return this.mode === 'campaign' && this.chapter < 1; }   // Einstieg: Turm arbeitet allein
+    autoTower() { return this.mode === 'campaign' && this.chapter < 2; }   // Einstieg: Turm arbeitet allein (bis zum Kapitel „Erdshuttle“)
     newRocketMessage() {
       const WORDS = ['MARS', 'KRATER', 'PHOBOS', 'DEIMOS', 'OLYMPUS', 'ROVER', 'KUPPEL', 'STAUB', 'TITAN', 'ORBIT', 'POLKAPPE', 'VALLES'];
-      const lvl = this.rocketLevel(), word = WORDS[Math.floor(this.rng() * WORDS.length)];
+      const lvl = this.artifact && this.artifact.state !== 'sent' ? 3 : this.rocketLevel(), word = WORDS[Math.floor(this.rng() * WORDS.length)];
       const plain = 'LANDE ' + word, key = lvl === 1 ? 3 : 1 + Math.floor(this.rng() * 25);
       const enc = plain.split('').map(ch => /[A-Z]/.test(ch) ? String.fromCharCode(65 + (ch.charCodeAt(0) - 65 + key) % 26) : ch).join('');
       return { plain, enc, key, lvl };
@@ -1267,7 +1323,14 @@
         for (const r in R.cargo) R.cargo[r] = Math.floor(R.cargo[r] / 2);
         if (tw) tw.hp = Math.max(10, tw.hp - 40);
         this.note('💥 Harte Landung – die Fangarme haben nicht gegriffen. Die Hälfte der Fracht ist zerstört, der Turm beschädigt.', 'bad');
-      } else this.note('🦾 Rakete sicher gefangen!', 'good');
+      } else {
+        this.note('🦾 Rakete sicher gefangen!', 'good');
+        if (!this.autoTower()) {
+          this.stats.caughtProg = (this.stats.caughtProg || 0) + 1;
+          const near = tw && this.entities.some(e => e.kind === 'solar' && !e.building && wd(e.x, e.y, tw.x, tw.y) <= BLAST_R);
+          if (near && R.blastWarned !== R.t) this.stats.cleanLanding = (this.stats.cleanLanding || 0) + 1;
+        }
+      }
       this.stats.landings = (this.stats.landings || 0) + 1;
       const free = this.housing() - this.crew.length;
       const n = Math.max(0, Math.min(2, free));
@@ -1336,6 +1399,41 @@
         if (v.active && k === 'flare') for (const d of this.entities) if (d.kind === 'drone' && d.action && d.action.type === 'c_fly' && d.busy > 0) d.battery = Math.max(0, d.battery - 1.2);
       }
     }
+    /* --- Großer Sonnensturm (Kapitel „Sonnensturm“) --- */
+    superflareActive() { const f = this.superflare; return !!(f && this.tick >= f.start && this.tick < f.start + f.len); }
+    updateSuperflare() {
+      const f = this.superflare; if (!f) return;
+      if (this.tick === f.warnAt) { this.note('☢ WARNUNG: Gewaltiger Sonnensturm in ' + Math.round((f.start - this.tick) / SOL * 24) + ' h! Solarfelder einfahren, Drohnen und Rover in die Basis.', 'bad'); this.emit('warn', { kind: 'superflare' }); }
+      if (this.tick === f.start) { this.note('☢ Der Sonnensturm trifft die Kolonie!', 'bad'); f.damage = false; this.emit('event', { kind: 'superflare' }); }
+      if (this.superflareActive()) {
+        for (const e of this.entities) {
+          if (e.building) continue;
+          if (e.kind === 'solar' && e.open && e.hp > 0) { e.hp = Math.max(0, e.hp - 2.5); f.damage = true; }
+          const moving = e.action && ['c_fly', 'c_drive', 'c_drive_dir', 'c_mine', 'c_probe'].includes(e.action.type) && e.busy > 0;
+          if (MOB(e.kind) && (moving || !this.hereBuilding(e) || this.hereBuilding(e).kind !== 'base')) { if (moving || this.tick % 4 === 0) { e.battery = Math.max(0, e.battery - 1.5); f.damage = true; } }
+        }
+      }
+      if (this.tick === f.start + f.len) {
+        if (!f.damage) { f.survived = true; this.note('✅ Sonnensturm überstanden – ohne Schäden!', 'good'); }
+        else { this.note('☢ Der Sonnensturm hat Schäden angerichtet. Die Sonde meldet schon den nächsten …', 'warn'); this.superflare = { warnAt: this.tick + Math.round(SOL * 0.8), start: this.tick + Math.round(SOL * 1.3), len: 120 }; }
+      }
+    }
+    /* --- Das Artefakt --- */
+    placeArtifact() {
+      if (this.artifact) return;
+      const b = this.base(), N = this.size; let best = null;
+      for (let tries = 0; tries < 400 && !best; tries++) {
+        const x = Math.floor(this.rng() * N), y = Math.floor(this.rng() * N), t = this.tileAt(x, y), d = wd(x, y, b.x, b.y);
+        if (t && t.type !== 'rock' && !t.dep && d >= 16 && d <= 26 && !this.entityAt(x, y)) best = { x, y };
+      }
+      if (!best) best = { x: b.x + 10, y: b.y - 6 };
+      this.artifact = { x: best.x, y: best.y, state: 'hidden' };
+      this.note('🛸 Die Sensoren messen eine fremde Energiequelle! Programmiere einen Rover: „Alien-Signal“ messen, hinfahren, Bohrprobe.', 'warn');
+    }
+    alienSignal(e) {
+      const A = this.artifact; if (!A || !['hidden', 'found'].includes(A.state)) return 0;
+      return Math.round(100 * Math.max(0, 1 - wd(A.x, A.y, e.x, e.y) / 30));
+    }
     meteorHit() {
       const bs = this.entities.filter(e => !MOB(e.kind));
       let x, y;
@@ -1374,6 +1472,7 @@
       this.updateEvents();
       this.updateSupply();
       this.rocketBlast();
+      this.updateSuperflare();
       this.updateEnergy();
       this.updateBelts();
       this.updateReveal();
@@ -1403,6 +1502,7 @@
       return {
         v: 2, seed: this.seed, size: this.size, difficulty: this.diffKey, tick: this.tick, stock: this.stock, grid: { stored: this.grid.stored },
         nextId: this.nextId, storm: this.storm, nextStorm: this.nextStorm, crew: this.crew, nextSupply: this.nextSupply, rocket: this.rocket || null, cipher: this.cipher || null, ev: this.ev, mode: this.mode, chapter: this.chapter, research: this.research, signals: this.signals, track: this.track || null, stats: this.stats, goals: this.goals, log: this.log.slice(-40),
+        found: this.map.tiles.map(t => t && t.found ? 1 : 0).join(''), artifact: this.artifact || null, superflare: this.superflare || null,
         deposits: this.map.tiles.map(t => t && t.dep ? t.amount : null), hidden: this.map.tiles.map(t => t && t.hidden ? 1 : 0).join(''),
         shared: this.shared, shareOff: this.shareOff || {}, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
@@ -1428,6 +1528,8 @@
       Object.assign(c, { tick: data.tick, storm: data.storm, nextStorm: data.nextStorm, stats: data.stats, goals: data.goals || c.goals, log: data.log || [] });
       data.deposits.forEach((a, i) => { if (a != null) c.map.tiles[i].amount = a; });
       if (data.hidden) for (let i = 0; i < data.hidden.length; i++) if (c.map.tiles[i]) c.map.tiles[i].hidden = data.hidden[i] === '1';
+      if (data.found) for (let i = 0; i < data.found.length; i++) if (c.map.tiles[i] && data.found[i] === '1') c.map.tiles[i].found = true;
+      if (data.artifact) c.artifact = data.artifact; if (data.superflare) c.superflare = data.superflare;
       c.shared = JSON.parse(JSON.stringify(data.shared || {})); c.shareOff = Object.assign({}, data.shareOff || {});
       c.compile = compile;
       if (data.explored && data.explored.length === c.explored.length) for (let i = 0; i < c.explored.length; i++) c.explored[i] = data.explored.charCodeAt(i) === 49 ? 1 : 0;
@@ -1475,6 +1577,26 @@
       hint: 'Bohrer: falls Puffer = 10 → sende Signal „voll“. Drohne: warte auf Signal „voll“ · fliege zu Bohrer …' },
     { id: 'sortiert', title: 'Sortieranlage', text: 'Lass einen Sortierer 10 Teile verteilen.', reward: { stahl: 6, zelle: 2 },
       hint: 'Sortierer: falls Teil ist Eis → schiebe nach rechts, sonst → schiebe geradeaus' },
+    { id: 'shuttle', title: 'Landefreigabe', text: 'Programmiere den Startturm: Landeanfrage entschlüsseln, freigeben und die Rakete mit den Fangarmen fangen.', reward: { stahl: 6, zelle: 2 },
+      hint: 'falls Landeanfrage wartet → leere Ausgabe · für jeden Buchstaben: schreibe (verschiebe Buchstabe um −Schlüssel) · sende Ausgabe als Landefreigabe. falls Raketenhöhe ≤ 6 → Fangarme schließen' },
+    { id: 'entladen', title: 'Fracht löschen', text: 'Entlade 10 Teile Fracht aus der Rakete ins Lager.', reward: { stahl: 4 },
+      hint: 'falls Rakete am Turm: falls Fracht > 0 → entlade nach Basis, sonst → Rakete starten' },
+    { id: 'staubfrei', title: 'Staubschutz', text: 'Fange eine Rakete, während ein Solarfeld im Staubbereich steht – ohne dass es verstaubt.', reward: { zelle: 3 },
+      hint: 'Solarfeld: falls Rakete landet/startet in der Nähe → einklappen, sonst → ausklappen' },
+    { id: 'fund', title: 'Neuland', text: 'Entdecke mit dem Rover 3 neue Vorkommen.', reward: { stahl: 8, zelle: 2 },
+      hint: 'Rover: wiederhole: falls Signal Eis > 0 → fahre 2 Felder zum Eis-Signal, sonst → fahre 4 Felder zufällig · nimm Bohrprobe' },
+    { id: 'neuabbau', title: 'Neue Mine', text: 'Baue 10 Einheiten aus einem neu entdeckten Vorkommen ab.', reward: { stahl: 6 },
+      hint: 'Bohrer auf das neue Vorkommen setzen oder die Drohne dorthin schicken.' },
+    { id: 'ernte', title: 'Volle Teller', text: 'Bringe 10 Nahrung ins Habitat – per Band oder Drohne.', reward: { zelle: 2, nahrung: 4 },
+      hint: 'Gewächshaus: falls Tageslicht → Lampe aus, sonst → Lampe an · wachsen lassen. Band vom Gewächshaus-Ausgang zum Habitat.' },
+    { id: 'drei_lager', title: 'Ordnung im Lager', text: 'Lagere je mindestens 10 Eis, Erz und Silizium in drei getrennten Lagern (fast nur diese Sorte).', reward: { stahl: 10, zelle: 3 },
+      hint: 'Sortierer: falls Teil ist Eis → lege halb rechts, sonst falls Teil ist Erz → lege halb links, sonst → geradeaus. Drei Bänder zu drei Lagern.' },
+    { id: 'sonnensturm', title: 'Sonnensturm', text: 'Überstehe den großen Sonnensturm ohne Schäden an Solarfeldern, Drohnen und Rovern.', reward: { stahl: 12, zelle: 4 },
+      hint: 'Sensor „Sonneneruption“: Solarfelder einklappen, Drohnen/Rover zur Basis. Mit Funk: ein Objekt sendet „Sturm“, alle reagieren.' },
+    { id: 'stadt', title: 'Kuppelstadt', text: 'Baue 7 Habitate als Blume (eins in der Mitte, sechs drumherum) und halte 6 Kolonisten.', reward: { stahl: 15, zelle: 5 },
+      hint: 'Die Mitte zuerst, dann rundherum. Genug Wasser, Nahrung und Wärme für alle!' },
+    { id: 'artefakt', title: 'Das Artefakt', text: 'Finde das Artefakt mit dem Rover, bringe es zum Startturm und schicke es mit der Rakete zur Erde.', reward: { stahl: 20, zelle: 6 },
+      hint: 'Rover: fahre zum Alien-Signal · Bohrprobe · hebe Artefakt · fahre zu Startturm · setze Artefakt ab. Turm: lade Artefakt · Rakete starten (Landeanfrage Stufe 3!)' },
     { id: 'autark', title: 'Autarkie', text: 'Halte mindestens 4 Kolonisten 3 Sol lang gesund (über 50 %).', reward: { stahl: 20, zelle: 6 },
       hint: 'Zwei Habitate, genug Sauerstoff, Wasser und Nahrung – und Programme, die bei Katastrophen richtig reagieren.' }
   ];
@@ -1506,6 +1628,24 @@
     if (c.events.some(e => e.type === 'stormStart')) c.stormDamage = false;
     if (c.events.some(e => e.type === 'stormEnd') && !c.stormDamage) done('sturm');
     if (c.research.done.length >= 2) done('forschung');
+    if ((st.caughtProg || 0) >= 1) done('shuttle');
+    if ((st.unloaded || 0) >= 10) done('entladen');
+    if ((st.cleanLanding || 0) >= 1) done('staubfrei');
+    if ((st.found || 0) >= 3) done('fund');
+    if ((st.minedNew || 0) >= 10) done('neuabbau');
+    if ((st.fedHab || 0) >= 10) done('ernte');
+    if (c.superflare && c.superflare.survived) done('sonnensturm');
+    if (c.crew.length >= 6 && c.entities.some(e => e.kind === 'habitat' && e.cluster === 'stadt')) done('stadt');
+    if (st.artifactSent) done('artefakt');
+    if (c.tick % 10 === 0) {   // drei getrennte Lager für Eis, Erz und Silizium
+      const groups = c.entities.filter(e => (e.kind === 'silo' || e.kind === 'depot') && !e.master && !e.building);
+      const used = new Set(); let ok = 0;
+      for (const r of ['eis', 'erz', 'silizium']) {
+        const g = groups.find(x => !used.has(x) && (x.store[r] || 0) >= 10 && (x.store[r] || 0) >= 0.8 * siloTotal(x));
+        if (g) { used.add(g); ok++; }
+      }
+      if (ok === 3) done('drei_lager');
+    }
     if ((st.signalsGot || 0) >= 3) done('funk');
     if ((st.sorted || 0) >= 10) done('sortiert');
     if (c.crew.length >= 4 && c.crew.every(p => p.health >= 50)) { c.autarkSince = c.autarkSince == null ? c.tick : c.autarkSince; if (c.tick - c.autarkSince >= 3 * SOL) done('autark'); } else c.autarkSince = null;

@@ -699,6 +699,28 @@
         p.material.opacity = 0.55 * (1 - k);
       }
     }
+    // Artefakt: dunkler Monolith mit leuchtenden Ringen – liegt, wird vom Rover getragen oder steht an der Rampe
+    updateArtifact() {
+      const col = this.col, A = col.artifact;
+      if (!A || A.state === 'hidden' || A.state === 'sent' || A.state === 'aboard') { if (this.artMesh) this.artMesh.visible = false; return; }
+      if (!this.artMesh) {
+        const g = new T.Group();
+        const stone = new T.Mesh(new T.OctahedronGeometry(0.28, 0), mat(0x111827, { metalness: 0.7, roughness: 0.2, emissive: 0x0e7490, emissiveIntensity: 0.25 })); stone.scale.set(0.7, 1.6, 0.7); stone.position.y = 0.48; stone.castShadow = true; g.add(stone);
+        g.userData.rings = [];
+        for (let i = 0; i < 3; i++) { const r = new T.Mesh(new T.TorusGeometry(0.3 + i * 0.08, 0.012, 6, 32), new T.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.8 })); r.position.y = 0.3 + i * 0.22; r.rotation.x = Math.PI / 2; g.add(r); g.userData.rings.push(r); }
+        g.userData.light = new T.PointLight(0x22d3ee, 1.2, 3); g.userData.light.position.y = 0.6; g.add(g.userData.light);
+        g.userData.stone = stone;
+        this.scene.add(g); this.artMesh = g;
+      }
+      const g = this.artMesh; g.visible = true;
+      let x = A.x, y = A.y, h = 0, sc = 1;
+      if (A.state === 'carried') { const r = col.get(A.by); if (r) { const gm = this.meshes.get(r.id), u = gm && gm.userData; x = u && u.vx != null ? u.vx : r.x; y = u && u.vy != null ? u.vy : r.y; h = 0.3; sc = 0.55; } }
+      if (A.state === 'tower') { const w = W(A.x, A.y); g.position.set(w.x + 0.75, this.tileHeight(A.x, A.y) + 0.34, w.z + 0.45); g.scale.setScalar(0.8); }
+      else { const w = W(x, y); g.position.set(w.x, this.heightAt(x, y) + h, w.z); g.scale.setScalar(sc); }
+      g.userData.stone.rotation.y += 0.01;
+      g.userData.rings.forEach((r, i) => { r.rotation.z += 0.02 * (i % 2 ? -1 : 1); r.position.y = 0.3 + i * 0.22 + Math.sin(this.time * 2 + i) * 0.04; r.material.opacity = 0.5 + 0.4 * Math.sin(this.time * 3 + i); });
+      g.userData.light.intensity = 0.8 + 0.5 * Math.sin(this.time * 3);
+    }
     fadeTracks() {
       if (!this.tracks) return;
       for (const m of this.tracks) { const age = this.time - m.userData.born; m.material.opacity = Math.max(0, 0.5 * (1 - age / 90)); m.visible = m.material.opacity > 0.01; }
@@ -1009,11 +1031,12 @@
       this.sun.position.set(this.target.x + sx, this.target.y + sy, this.target.z + 8);
       this.sun.target.position.copy(this.target);
       const stormK = this.stormK = (this.stormK || 0) + ((storm ? 1 : 0) - (this.stormK || 0)) * 0.02;
-      this.sun.intensity = 1.8 * light * (1 - 0.75 * stormK);
+      const flareK = this.flareK = (this.flareK || 0) + ((col.superflareActive && col.superflareActive() ? 1 : 0) - (this.flareK || 0)) * 0.05;
+      this.sun.intensity = 1.8 * light * (1 - 0.75 * stormK) + flareK * (1.5 + Math.random() * 1.2);
       this.sun.color.setHSL(0.08, 0.6, 0.55 + 0.3 * light);
       this.hemi.intensity = 1.0 - 0.1 * light;
       this.hemi.color.setHSL(0.07 + 0.55 * (1 - Math.min(1, light * 4)) * 0, 0.35 + 0.15 * light, 0.42 + 0.2 * light).lerp(new T.Color(0x6b7fb8), (1 - Math.min(1, light * 4)) * 0.6);
-      const sky = new T.Color().setHSL(light > 0.02 ? 0.06 : 0.65, 0.5 - 0.2 * stormK, 0.04 + 0.22 * light).lerp(new T.Color(0x7c4a22), stormK * 0.6);
+      const sky = new T.Color().setHSL(light > 0.02 ? 0.06 : 0.65, 0.5 - 0.2 * stormK, 0.04 + 0.22 * light).lerp(new T.Color(0x7c4a22), stormK * 0.6).lerp(new T.Color(0xfde68a), (this.flareK || 0) * 0.45);
       this.scene.background = sky;
       this.scene.fog.color.copy(sky);
       this.scene.fog.near = 60 - stormK * 55; this.scene.fog.far = 160 - stormK * 140;
@@ -1031,7 +1054,7 @@
         this.dust.position.set(this.target.x, this.target.y, this.target.z);
       }
       this.syncEntities(selectedId);
-      this.updateFx(dt); this.fadeTracks(); this.updateBlast(dt);
+      this.updateFx(dt); this.fadeTracks(); this.updateBlast(dt); this.updateArtifact();
       this.renderer.render(this.scene, this.camera);
     }
   }

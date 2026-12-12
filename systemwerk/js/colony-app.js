@@ -555,6 +555,10 @@
       const sols = have / (need[r] * n * C.SOL);
       if (sols < 1) out.push({ r, txt: (r === 'nahrung' ? 'Nahrung in den Habitaten' : C.RES[r].name) + (have < 0.5 ? ' ist AUS!' : ' reicht nur noch ' + (sols * 24).toFixed(0) + ' h'), bad: sols < 0.35 });
     }
+    if (col.superflare && col.tick >= col.superflare.warnAt && col.tick < col.superflare.start + col.superflare.len) {
+      const act = col.superflareActive();
+      out.push({ r: 'flare', txt: act ? '☢ Sonnensturm! Alles in Deckung' : '☢ Sonnensturm in ' + Math.max(0, Math.ceil((col.superflare.start - col.tick) / C.SOL * 24)) + ' h – Solarfelder einfahren, Drohnen/Rover zur Basis', bad: act });
+    }
     const e = col.grid.stored / col.grid.cap;
     if (e < 0.15) out.push({ r: 'strom', txt: 'Strom fast leer (' + Math.round(e * 100) + ' %)', bad: e < 0.05 });
     if (col.crew.some(p => p.health < 50)) out.push({ r: 'crew', txt: 'Crew geschwächt (♥ ' + Math.round(Math.min(...col.crew.map(p => p.health))) + ' %)', bad: true });
@@ -774,7 +778,10 @@
           if (ev.type === 'warn') toast({ meteor: '☄ Meteoritenwarnung!', cold: '🥶 Kältewelle im Anmarsch', flare: '🌞 Sonneneruption droht!' }[ev.kind]);
           if (ev.type === 'event') toast({ meteor: '☄ Meteoritenschauer!', cold: '🥶 Kältewelle!', flare: '🌞 Sonneneruption!', defect: '⚙ Defekt in der Kolonie!' }[ev.kind]);
           if (ev.type === 'impact') view.impact(ev.x, ev.y);
-          if (ev.type === 'found') toast('🧪 Neues ' + C.RES[ev.res].name + '-Vorkommen entdeckt!');
+          if (ev.type === 'campaignDone') { try { localStorage.setItem('systemwerk-europa', '1'); } catch (e) { /* */ } toast('🪐 Neue Welt freigeschaltet: Europa! Im Menü unter „Neue Kolonie“ wählbar.'); }
+          if (ev.type === 'artifact') toast('🌍 Das Artefakt fliegt zur Erde!');
+          if (ev.type === 'found' && ev.res === 'artefakt') toast('🛸 Artefakt gefunden!');
+          else if (ev.type === 'found') toast('🧪 Neues ' + C.RES[ev.res].name + '-Vorkommen entdeckt!');
           if (ev.type === 'rocket' && ev.phase === 'wait') toast('📡 Rakete im Anflug – der Startturm muss die Landeanfrage entschlüsseln!');
           if (ev.type === 'supply') { view.supply(ev.x, ev.y); toast('🚀 Nachschub gelandet' + (ev.crew ? ' – ' + ev.crew + ' neue Kolonisten!' : '')); }
           if (ev.type === 'lost' && !col.diff.rewind) { lost(); break; }
