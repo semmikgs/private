@@ -8,9 +8,9 @@
 <title>Anwesenheit · Trainer</title>
 <link rel="icon" href="lib/mtv_logo.png">
 <link rel="apple-touch-icon" href="lib/mtv_logo.png">
-<link rel="stylesheet" href="lib/app.css?v=1">
-<link rel="stylesheet" href="lib/trainer.css?v=1">
-<script src="config.js?v=1"></script>
+<link rel="stylesheet" href="lib/app.css?v=2">
+<link rel="stylesheet" href="lib/trainer.css?v=2">
+<script src="config.js?v=2"></script>
 </head>
 <body>
 <header>
@@ -27,10 +27,27 @@
 <dialog id="dlg-termin"><div class="in" id="termin-in"></div></dialog>
 <dialog id="dlg-form"><form method="dialog" class="in" id="f-termin"></form></dialog>
 <dialog id="dlg-info"><div class="in" id="info-in"></div></dialog>
+<dialog id="dlg-pdf"><form method="dialog" class="in" id="f-pdf">
+  <h3>Monatliche Anwesenheitsliste</h3>
+  <label>Monat<select name="monat"></select></label>
+  <label>Termine</label>
+  <div class="row" style="margin:-4px 0 12px;gap:14px">
+    <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" name="training" checked> Training</label>
+    <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" name="spiel" checked> Spiele</label>
+    <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" name="sonstiges"> Sonstige</label>
+  </div>
+  <label>Trainer/in (Name auf der Liste)<input name="trainer" maxlength="60" autocomplete="name"></label>
+  <div class="row" id="pdf-knoepfe"><button class="btn pri" value="los" id="pdf-los">PDF erzeugen</button><button class="btn" value="x" formnovalidate>Schließen</button></div>
+  <div id="pdf-fertig" hidden style="margin-top:12px">
+    <p class="muted" id="pdf-info"></p>
+    <div class="row"><a class="btn pri" id="pdf-open" target="_blank" rel="noopener">PDF öffnen (Drucken / Teilen)</a><a class="btn" id="pdf-dl">Herunterladen</a></div>
+  </div>
+</form></dialog>
 
-<script src="lib/kalender.js?v=1"></script>
+<script src="lib/kalender.js?v=2"></script>
 <script src="/lib/lehrkram.js"></script>
-<script src="lib/basis.js?v=1"></script>
-<script type="module" src="lib/trainer.js?v=1"></script>
+<script src="lib/basis.js?v=2"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script type="module" src="lib/trainer.js?v=2"></script>
 </body>
 </html>

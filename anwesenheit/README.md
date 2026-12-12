@@ -15,6 +15,12 @@ Die Spartenleitung sieht alle Gruppen.
 ## Funktionen
 - **Eltern:** kommende Termine (Liste + Kalender), „Dabei“/„Absage“ mit optionalem Grund und Nachricht an den Trainer,
   sehen Vornamen + Zu-/Absage der eigenen Gruppe (keine Gründe), Saisonbilanz des eigenen Kindes.
+- **Anwesenheits-Modus** je Gruppe, je Termin änderbar: „alle abwesend – Eltern sagen aktiv zu“ oder
+  „alle anwesend – Eltern sagen aktiv ab“. Im Modus „alle anwesend“ gilt ein Kind ohne Absage als dabei und nach
+  dem Termin als anwesend; der Trainer korrigiert nur Abweichungen. Eltern sehen den Modus bei jedem Termin.
+- **Monatliche Anwesenheitsliste (PDF, MTV-Layout)** je Gruppe: Raster Spieler × Termine (✓ / E entschuldigt /
+  F fehlt), Summen und Quote, Training/Spiele/Sonstige wählbar, Unterschriftsfelder. Erzeugt lokal im Browser
+  (`lib/pdf-lib.min.js`, MIT-Lizenz), nichts wird hochgeladen.
 - **Rückmeldefrist** je Gruppe (Std. vor Beginn bzw. Treffpunkt): danach nur noch Absagen (als „kurzfristig“ markiert).
 - **Trainer:** Gruppen mit Trainingszeiten, Termine per Kalender (Mehrfachauswahl) oder „Regelmäßige Trainings bis …“
   (Ferien/Feiertage Niedersachsen werden ausgelassen), Spiele mit Gegner/Heim/Auswärts/Treffpunkt, Termin „fällt aus“,
@@ -38,10 +44,10 @@ Nichts an der Plattform ändern (kein `kern.tool`-Eintrag nötig – die Eltern-
 
 ## Welche Daten gespeichert werden (für die Datenschutzerklärung)
 **Auf dem Server (Tabellen `public.anw_*`):**
-- Gruppe: Name, Trainer (Verweis auf das lehrkram-Konto), Co-Trainer, Rückmeldefrist, Trainingszeiten/Ort
+- Gruppe: Name, Trainer (Verweis auf das lehrkram-Konto), Co-Trainer, Rückmeldefrist, Anwesenheits-Modus, Trainingszeiten/Ort
 - Spieler: Anzeigename (Vorname/Spitzname – sichtbar für die Eltern der Gruppe), optional Trikotnummer, aktiv,
   Prüfsumme (SHA-256) des Zugangscodes (nicht der Code selbst), angelegt, zuletzt aktiv
-- Termine: Art, Datum, Uhrzeiten, Ort, Gegner, Heim/Auswärts, Hinweis, fällt aus
+- Termine: Art, Datum, Uhrzeiten, Ort, Gegner, Heim/Auswärts, Hinweis, fällt aus, ggf. eigener Anwesenheits-Modus
 - Teilnahme je Spieler und Termin: Zu-/Absage, optionaler Absagegrund (krank, verletzt, Schule, Familie, Urlaub, Sonstiges),
   optionale Nachricht an den Trainer (max. 200 Zeichen), Zeitpunkt, von Eltern oder Trainer, tatsächlich anwesend
 - Spartenleitung: Verweis auf das lehrkram-Konto
@@ -49,7 +55,7 @@ Nichts an der Plattform ändern (kein `kern.tool`-Eintrag nötig – die Eltern-
 **Sichtbarkeit:** Eltern sehen Anzeigenamen und Zu-/Absage der eigenen Gruppe. Gründe und Nachrichten sehen nur Trainer,
 Co-Trainer, Spartenleitung und Admin.
 
-**Im Browser (localStorage):** Eltern: Code(s) und letzte Termin-Liste (für die Anzeige ohne Netz). Trainer: gewählte Gruppe,
+**Im Browser (localStorage):** Eltern: Code(s) und letzte Termin-Liste (für die Anzeige ohne Netz). Trainer: gewählte Gruppe, Trainername für die PDF-Liste,
 Sitzung des lehrkram-Kontos (wie alle lehrkram-Tools). Keine Cookies, kein Tracking, keine externen Dienste
 (QR-Erzeugung lokal: `lib/qrcode.mjs`, MIT-Lizenz, Kazuhiko Arase).
 

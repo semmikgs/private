@@ -78,6 +78,13 @@ create table if not exists public.anw_teilnahme (
 );
 create index if not exists anw_teilnahme_spieler on public.anw_teilnahme (spieler);
 
+-- Anwesenheits-Modus: 'abwesend' = alle abwesend, Eltern sagen aktiv zu
+--                     'anwesend' = alle automatisch dabei, Eltern sagen aktiv ab
+alter table public.anw_gruppe add column if not exists modus text not null default 'abwesend'
+  check (modus in ('anwesend', 'abwesend'));
+alter table public.anw_termin add column if not exists modus text      -- null = Standard der Gruppe
+  check (modus in ('anwesend', 'abwesend'));
+
 alter table public.anw_gruppe    enable row level security;
 alter table public.anw_cotrainer enable row level security;
 alter table public.anw_sparte    enable row level security;
@@ -112,6 +119,22 @@ language sql stable set search_path = public as $$
   select public.anw_beginn(t) - make_interval(hours => (select g.frist_std from public.anw_gruppe g where g.id = t.gruppe))
 $$;
 
+create or replace function public.anw_modus(t public.anw_termin) returns text
+language sql stable set search_path = public as $$
+  select coalesce(t.modus, (select g.modus from public.anw_gruppe g where g.id = t.gruppe))
+$$;
+
+-- Wirksame Antwort/Anwesenheit: im Modus 'anwesend' gilt „keine Rückmeldung“ als Zusage bzw. (nach Beginn) als da
+create or replace function public.anw_eff_antwort(t public.anw_termin, x public.anw_teilnahme) returns text
+language sql stable set search_path = public as $$
+  select coalesce(x.antwort, case when public.anw_modus(t) = 'anwesend' then 'ja' end)
+$$;
+create or replace function public.anw_eff_da(t public.anw_termin, x public.anw_teilnahme) returns boolean
+language sql stable set search_path = public as $$
+  select coalesce(x.da, case when public.anw_modus(t) = 'anwesend' and public.anw_beginn(t) < now()
+                             then coalesce(x.antwort, 'ja') = 'ja' end)
+$$;
+
 create or replace function public.anw_ist_trainer() returns boolean
 language sql stable security definer set search_path = '' as $$
   select auth.uid() is not null and kern.hat_freigabe('handball')
@@ -139,7 +162,8 @@ language sql stable set search_path = public as $$
   select jsonb_build_object('id', t.id, 'art', t.art, 'datum', t.datum,
     'beginn', to_char(t.beginn, 'HH24:MI'), 'ende', to_char(t.ende, 'HH24:MI'),
     'treffpunkt', to_char(t.treffpunkt, 'HH24:MI'), 'ort', t.ort, 'titel', t.titel, 'heim', t.heim,
-    'notiz', t.notiz, 'abgesagt', t.abgesagt, 'beginnt', public.anw_beginn(t), 'frist', public.anw_frist(t))
+    'notiz', t.notiz, 'abgesagt', t.abgesagt, 'beginnt', public.anw_beginn(t), 'frist', public.anw_frist(t),
+    'modus', public.anw_modus(t), 'modus_eigen', t.modus)
 $$;
 
 -- ============================================================
@@ -156,7 +180,7 @@ begin
 
   select jsonb_build_object(
     'spieler', jsonb_build_object('id', sp.id, 'anzeige', sp.anzeige, 'nummer', sp.nummer),
-    'gruppe',  jsonb_build_object('name', gr.name, 'frist_std', gr.frist_std),
+    'gruppe',  jsonb_build_object('name', gr.name, 'frist_std', gr.frist_std, 'modus', gr.modus),
     'jetzt',   now(),
     'team',    coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'anzeige', s.anzeige, 'nummer', s.nummer) order by s.anzeige)
                          from anw_spieler s where s.gruppe = gr.id and s.aktiv), '[]'),
@@ -175,10 +199,10 @@ begin
     'bilanz', (
       select jsonb_build_object(
         'termine', count(*),
-        'zusagen', count(*) filter (where x.antwort = 'ja'),
-        'absagen', count(*) filter (where x.antwort = 'nein'),
-        'da',      count(*) filter (where x.da),
-        'erfasst', count(*) filter (where x.da is not null))
+        'zusagen', count(*) filter (where anw_eff_antwort(t, x) = 'ja'),
+        'absagen', count(*) filter (where anw_eff_antwort(t, x) = 'nein'),
+        'da',      count(*) filter (where anw_eff_da(t, x)),
+        'erfasst', count(*) filter (where anw_eff_da(t, x) is not null))
       from anw_termin t left join anw_teilnahme x on x.termin = t.id and x.spieler = sp.id
       where t.gruppe = gr.id and not t.abgesagt and t.datum >= saison and anw_beginn(t) < now())
   ) into erg;
@@ -202,8 +226,11 @@ begin
 
   select antwort into alt from anw_teilnahme where termin = t.id and spieler = sp.id;
   spaet := now() > anw_frist(t);
-  -- Nach der Frist: Absagen gehen noch (werden als kurzfristig markiert), Zusagen/Zurücknehmen nicht
-  if spaet and p_antwort is distinct from 'nein' and p_antwort is distinct from alt then
+  -- Nach der Frist: Absagen gehen noch (werden als kurzfristig markiert), Zusagen/Zurücknehmen nicht.
+  -- Verglichen wird die wirksame Antwort (Modus 'anwesend': keine Rückmeldung = dabei).
+  if spaet and p_antwort is distinct from 'nein'
+     and coalesce(p_antwort, case when anw_modus(t) = 'anwesend' then 'ja' end)
+         is distinct from coalesce(alt, case when anw_modus(t) = 'anwesend' then 'ja' end) then
     raise exception 'Die Rückmeldefrist ist abgelaufen. Zusagen bitte direkt beim Trainer.';
   end if;
 
@@ -232,7 +259,7 @@ begin
     'admin',   kern.ist_admin(),
     'gruppen', coalesce((
       select jsonb_agg(jsonb_build_object(
-          'id', g.id, 'name', g.name, 'frist_std', g.frist_std, 'zeiten', g.zeiten,
+          'id', g.id, 'name', g.name, 'frist_std', g.frist_std, 'zeiten', g.zeiten, 'modus', g.modus,
           'eigene', g.besitzer = auth.uid(), 'schreiben', anw_darf(g.id, true),
           'trainer', (select email from auth.users where id = g.besitzer),
           'cotrainer', coalesce((select jsonb_agg(u.email order by u.email) from anw_cotrainer c
@@ -249,15 +276,16 @@ begin
   if gid is null then
     if not anw_ist_trainer() then raise exception 'Keine Freigabe für Handball.'; end if;
     if n is null then raise exception 'Bitte einen Namen angeben.'; end if;
-    insert into anw_gruppe (besitzer, name, frist_std, zeiten)
-    values (auth.uid(), n, coalesce((p->>'frist_std')::int, 2), coalesce(p->'zeiten', '[]'))
+    insert into anw_gruppe (besitzer, name, frist_std, zeiten, modus)
+    values (auth.uid(), n, coalesce((p->>'frist_std')::int, 2), coalesce(p->'zeiten', '[]'), coalesce(p->>'modus', 'abwesend'))
     returning id into gid;
   else
     if not anw_darf(gid, true) then raise exception 'Keine Berechtigung.'; end if;
     update anw_gruppe set
       name      = coalesce(n, name),
       frist_std = coalesce((p->>'frist_std')::int, frist_std),
-      zeiten    = coalesce(p->'zeiten', zeiten)
+      zeiten    = coalesce(p->'zeiten', zeiten),
+      modus     = coalesce(p->>'modus', modus)
     where id = gid;
   end if;
   return gid;
@@ -356,11 +384,12 @@ begin
   for e in select * from jsonb_array_elements(coalesce(p_termine, '[]')) loop
     tid := nullif(e->>'id', '')::uuid;
     if tid is null then
-      insert into anw_termin (gruppe, art, datum, beginn, ende, treffpunkt, ort, titel, heim, notiz, abgesagt)
+      insert into anw_termin (gruppe, art, datum, beginn, ende, treffpunkt, ort, titel, heim, notiz, abgesagt, modus)
       values (p_gruppe, coalesce(e->>'art', 'training'), (e->>'datum')::date,
               nullif(e->>'beginn', '')::time, nullif(e->>'ende', '')::time, nullif(e->>'treffpunkt', '')::time,
               nullif(trim(coalesce(e->>'ort', '')), ''), nullif(trim(coalesce(e->>'titel', '')), ''),
-              (e->>'heim')::boolean, nullif(trim(coalesce(e->>'notiz', '')), ''), coalesce((e->>'abgesagt')::boolean, false));
+              (e->>'heim')::boolean, nullif(trim(coalesce(e->>'notiz', '')), ''), coalesce((e->>'abgesagt')::boolean, false),
+              nullif(e->>'modus', ''));
     else
       update anw_termin set
         art = coalesce(e->>'art', art), datum = coalesce((e->>'datum')::date, datum),
@@ -368,7 +397,8 @@ begin
         treffpunkt = nullif(e->>'treffpunkt', '')::time,
         ort = nullif(trim(coalesce(e->>'ort', '')), ''), titel = nullif(trim(coalesce(e->>'titel', '')), ''),
         heim = (e->>'heim')::boolean, notiz = nullif(trim(coalesce(e->>'notiz', '')), ''),
-        abgesagt = coalesce((e->>'abgesagt')::boolean, abgesagt)
+        abgesagt = coalesce((e->>'abgesagt')::boolean, abgesagt),
+        modus = case when e ? 'modus' then nullif(e->>'modus', '') else modus end
       where id = tid and gruppe = p_gruppe;
       if not found then raise exception 'Termin gehört nicht zu dieser Gruppe.'; end if;
     end if;
@@ -423,30 +453,31 @@ language plpgsql security definer set search_path = public as $$
 begin
   if not anw_ist_sparte() then raise exception 'Nur für die Spartenleitung.'; end if;
   return coalesce((
-    select jsonb_agg(z order by z->>'name') from (
-      select jsonb_build_object(
-        'id', g.id, 'name', g.name,
+    with z as (
+      select g.id gid, t.id tid, t.art, x.antwort, x.grund,
+             (x.antwort = 'nein' and x.antwort_von = 'eltern' and x.antwort_am > anw_frist(t)) spaet,
+             anw_eff_antwort(t, x) ea, anw_eff_da(t, x) ed
+      from anw_gruppe g
+      join anw_termin t on t.gruppe = g.id and not t.abgesagt and t.datum between p_von and p_bis and anw_beginn(t) < now()
+      join anw_spieler s on s.gruppe = g.id and s.aktiv
+      left join anw_teilnahme x on x.termin = t.id and x.spieler = s.id)
+    select jsonb_agg(jsonb_build_object(
+        'id', g.id, 'name', g.name, 'modus', g.modus,
         'trainer', (select email from auth.users where id = g.besitzer),
         'spieler', (select count(*) from anw_spieler s where s.gruppe = g.id and s.aktiv),
-        'training', count(distinct t.id) filter (where t.art = 'training'),
-        'spiele',   count(distinct t.id) filter (where t.art = 'spiel'),
-        'plaetze',  count(s.id),
-        'ja',       count(x.spieler) filter (where x.antwort = 'ja'),
-        'nein',     count(x.spieler) filter (where x.antwort = 'nein'),
-        'spaet',    count(x.spieler) filter (where x.antwort = 'nein' and x.antwort_von = 'eltern' and x.antwort_am > anw_frist(t)),
-        'da',       count(x.spieler) filter (where x.da),
-        'erfasst',  count(x.spieler) filter (where x.da is not null),
+        'training', (select count(distinct tid) from z where z.gid = g.id and z.art = 'training'),
+        'spiele',   (select count(distinct tid) from z where z.gid = g.id and z.art = 'spiel'),
+        'plaetze',  (select count(*) from z where z.gid = g.id),
+        'antworten',(select count(*) from z where z.gid = g.id and z.antwort is not null),
+        'ja',       (select count(*) from z where z.gid = g.id and z.ea = 'ja'),
+        'nein',     (select count(*) from z where z.gid = g.id and z.ea = 'nein'),
+        'spaet',    (select count(*) from z where z.gid = g.id and z.spaet),
+        'da',       (select count(*) from z where z.gid = g.id and z.ed),
+        'erfasst',  (select count(*) from z where z.gid = g.id and z.ed is not null),
         'gruende',  coalesce((select jsonb_object_agg(q.grund, q.n) from (
-                       select x2.grund, count(*) n from anw_teilnahme x2 join anw_termin t2 on t2.id = x2.termin
-                       where t2.gruppe = g.id and t2.datum between p_von and p_bis and x2.grund is not null
-                       group by x2.grund) q), '{}')
-      ) z
-      from anw_gruppe g
-      left join anw_termin t on t.gruppe = g.id and not t.abgesagt and t.datum between p_von and p_bis
-                            and anw_beginn(t) < now()
-      left join anw_spieler s on s.gruppe = g.id and s.aktiv and t.id is not null
-      left join anw_teilnahme x on x.termin = t.id and x.spieler = s.id
-      group by g.id) q2(z)), '[]');
+                      select grund, count(*) n from z where z.gid = g.id and z.antwort = 'nein' and z.grund is not null group by grund) q), '{}'))
+      order by g.name)
+    from anw_gruppe g), '[]');
 end $$;
 
 -- ============================================================
@@ -476,7 +507,8 @@ end $$;
 -- ---------- Rechte ----------
 revoke all on function
   public.anw_hash(text), public.anw_neuer_code(), public.anw_beginn(public.anw_termin), public.anw_frist(public.anw_termin),
-  public.anw_ist_trainer(), public.anw_ist_sparte(), public.anw_darf(uuid, boolean), public.anw_termin_json(public.anw_termin),
+  public.anw_modus(public.anw_termin), public.anw_eff_antwort(public.anw_termin, public.anw_teilnahme),
+  public.anw_eff_da(public.anw_termin, public.anw_teilnahme), public.anw_ist_trainer(), public.anw_ist_sparte(), public.anw_darf(uuid, boolean), public.anw_termin_json(public.anw_termin),
   public.anw_eltern(text, date), public.anw_eltern_antwort(text, uuid, text, text, text),
   public.anw_t_start(), public.anw_t_gruppe(jsonb), public.anw_t_gruppe_loeschen(uuid), public.anw_t_cotrainer(uuid, text, boolean),
   public.anw_t_daten(uuid, date, date), public.anw_t_spieler(jsonb), public.anw_t_neue_codes(uuid[]),

@@ -35,3 +35,5 @@
 .karte .h{font-size:8pt;color:#555;margin-top:2mm;line-height:1.3}
 #sel-gruppe{max-width:320px;text-overflow:ellipsis}
 @media(max-width:600px){header h1{font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}header h1 small{display:none}#sel-gruppe{max-width:44vw;font-size:13px}header img{height:34px}}
+.seg button.on.auto.j{background:#bfe5cd;color:#14632f}
+.seg button.on.auto.n{background:#f6c3c8;color:#8a0c1f}

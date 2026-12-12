@@ -75,24 +75,33 @@ function status(t) {
   return { vorbei: n >= beginnt, nachFrist: n > frist, frist, beginnt };
 }
 
+// Modus 'anwesend': ohne Rückmeldung automatisch dabei
+const auto = t => t.modus === 'anwesend';
+const effA = (t, a) => a || (auto(t) ? 'ja' : null);
+
 function terminKarte(t, gross) {
-  const st = status(t), m = t.meine || {}, a = m.antwort || null;
-  const ja = t.team.filter(x => x.a === 'ja').length, nein = t.team.filter(x => x.a === 'nein').length;
+  const st = status(t), m = t.meine || {}, a = effA(t, m.antwort || null), aAuto = !m.antwort && auto(t);
+  const nein = t.team.filter(x => x.a === 'nein').length;
+  const ja = auto(t) ? daten.team.length - nein : t.team.filter(x => x.a === 'ja').length;
   const offen = Math.max(0, daten.team.length - ja - nein);
+  const da = m.da != null ? m.da : (auto(t) && st.vorbei ? a === 'ja' : null);
   let hinweis = '', knoepfe = '';
   if (t.abgesagt) hinweis = '<div class="hinweis warn">Dieser Termin fällt aus.</div>';
   else if (st.vorbei) {
-    hinweis = `<div class="hinweis">${a === 'ja' ? 'Zugesagt' : a === 'nein' ? 'Abgesagt' : 'Keine Rückmeldung'}${m.da === true ? ' · war da ✓' : m.da === false ? ' · nicht da' : ''}</div>`;
+    hinweis = `<div class="hinweis">${a === 'ja' ? 'Zugesagt' : a === 'nein' ? 'Abgesagt' : 'Keine Rückmeldung'}${da === true ? ' · war da ✓' : da === false ? ' · nicht da' : ''}</div>`;
   } else {
-    knoepfe = `<div class="antw"><button class="ja ${a === 'ja' ? 'on' : ''}" data-a="ja" ${st.nachFrist && a !== 'ja' ? 'disabled' : ''}>✓ Dabei</button>
+    knoepfe = `<div class="antw"><button class="ja ${a === 'ja' ? 'on' : ''}" data-a="ja" ${st.nachFrist && a !== 'ja' ? 'disabled' : ''}>✓ Dabei${aAuto ? ' (auto)' : ''}</button>
       <button class="nein ${a === 'nein' ? 'on' : ''}" data-a="nein">✗ Absage</button></div>`;
     if (a === 'nein') hinweis = `<div class="hinweis">Abgesagt${m.grund ? ' (' + esc(GRUENDE[m.grund]) + ')' : ''}${m.spaet ? ' · kurzfristig' : ''}${m.notiz ? ' · „' + esc(m.notiz) + '“' : ''}</div>`;
+    hinweis += auto(t)
+      ? `<div class="hinweis">🟢 Alle sind automatisch angemeldet – bitte nur bei Verhinderung absagen.</div>`
+      : `<div class="hinweis">⚪ Bitte aktiv zusagen – ohne Zusage zählt ${esc(daten.spieler.anzeige)} als nicht dabei.</div>`;
     if (st.nachFrist) hinweis += `<div class="hinweis warn">Rückmeldefrist abgelaufen – Absagen gehen noch, Zusagen bitte direkt beim Trainer.</div>`;
-    else hinweis += `<div class="hinweis">Rückmeldung bis ${esc(zeitpunkt(t.frist))} Uhr${a ? ' · zum Ändern einfach antippen' : ''}</div>`;
+    else hinweis += `<div class="hinweis">Rückmeldung bis ${esc(zeitpunkt(t.frist))} Uhr${m.antwort ? ' · zum Ändern einfach antippen' : ''}</div>`;
   }
   const antw = new Map(t.team.map(x => [x.s, x.a]));
   const team = offenTeam.has(t.id) ? `<div class="team">${daten.team.map(s => {
-      const x = antw.get(s.id); return `<span class="${x === 'ja' ? 'j' : x === 'nein' ? 'n' : ''}">${esc(s.anzeige)}${s.id === daten.spieler.id ? ' ★' : ''}</span>`;
+      const x = effA(t, antw.get(s.id)); return `<span class="${x === 'ja' ? 'j' : x === 'nein' ? 'n' : ''}">${esc(s.anzeige)}${s.id === daten.spieler.id ? ' ★' : ''}</span>`;
     }).join('')}</div>` : '';
   return `<div class="card" id="t-${t.id}" data-t="${t.id}" ${gross ? 'style="border-left:4px solid var(--red)"' : ''}>
     ${gross ? '<div class="muted" style="font-weight:700;margin-bottom:6px">Nächster Termin</div>' : ''}
@@ -101,7 +110,7 @@ function terminKarte(t, gross) {
       <div class="titel">${esc(titel(t))}</div>
       <div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
       ${t.notiz ? `<div class="sub">📝 ${esc(t.notiz)}</div>` : ''}
-      ${t.abgesagt ? '' : `<div class="zahl"><span class="j">✓ ${ja}</span><span class="n">✗ ${nein}</span><span class="o">? ${offen}</span>
+      ${t.abgesagt ? '' : `<div class="zahl"><span class="j">✓ ${ja}</span><span class="n">✗ ${nein}</span>${auto(t) ? '' : `<span class="o">? ${offen}</span>`}
         <button class="ib" data-team style="margin-left:auto;padding:3px 9px;font-size:12px">${offenTeam.has(t.id) ? 'ausblenden' : 'Wer kommt?'}</button></div>`}
     </div></div>${knoepfe}${hinweis}${team}</div>`;
 }
@@ -128,7 +137,7 @@ function liste() {
 function kalender() {
   const tage = {};
   for (const t of daten.termine) {
-    const a = t.meine && t.meine.antwort;
+    const a = effA(t, t.meine && t.meine.antwort);
     const cls = t.abgesagt ? 'aus' : a === 'ja' ? 'ja' : a === 'nein' ? 'nein' : t.art === 'spiel' ? 'sp' : 'tr';
     if (tage[t.datum]) tage[t.datum].cls += ' mehr'; else tage[t.datum] = { cls, title: ART[t.art] + ' ' + (t.beginn || '') };
   }
@@ -159,7 +168,7 @@ let dlgTermin = null, dlgGrund = null;
 async function antworten(tid, antwort, grund, notiz) {
   try {
     const r = await rpcAnon('anw_eltern_antwort', { p_code: aktiv, p_termin: tid, p_antwort: antwort, p_grund: grund || null, p_notiz: notiz || null });
-    toast(antwort === 'ja' ? '✓ Zugesagt' : antwort === 'nein' ? (r.spaet ? 'Abgesagt (kurzfristig)' : 'Abgesagt') : 'Rückmeldung zurückgenommen');
+    toast(antwort === 'ja' ? '✓ Zugesagt' : antwort === 'nein' ? (r.spaet ? 'Abgesagt (kurzfristig)' : 'Abgesagt') : auto(daten.termine.find(x => x.id === tid) || {}) ? '✓ Wieder dabei' : 'Rückmeldung zurückgenommen');
   } catch (e) { toast(e.message); }
   await aktualisieren();
 }
@@ -181,8 +190,11 @@ $('#app').addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b || b.disabled) return;
   if (offline) { toast('Keine Verbindung.'); return; }
   const alt = t.meine && t.meine.antwort, neu = b.dataset.a;
-  if (neu === 'ja') return antworten(tid, alt === 'ja' && !status(t).nachFrist ? null : 'ja');
-  if (alt === 'nein') { if (!status(t).nachFrist) return antworten(tid, null); return; }
+  if (neu === 'ja') {
+    if (auto(t)) { if (alt === 'nein') return antworten(tid, null); toast('Ist schon zugesagt (automatisch).'); return; }
+    return antworten(tid, alt === 'ja' && !status(t).nachFrist ? null : 'ja');
+  }
+  if (alt === 'nein') { if (!auto(t) && !status(t).nachFrist) return antworten(tid, null); return; }
   dlgTermin = tid; dlgGrund = null;
   $('#ab-was').textContent = kurz(t.datum) + ' · ' + titel(t);
   $('#ab-gruende').innerHTML = Object.entries(GRUENDE).map(([k, v]) => `<button type="button" data-g="${k}">${v}</button>`).join('');

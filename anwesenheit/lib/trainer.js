@@ -4,6 +4,7 @@ import qrcode from './qrcode.mjs';
 const { $, esc, toast, ART, ARTPILL, GRUENDE, MON, titel, zeit, kurz, datumBox, plusTage, saisonStart, monat } = window.ANW;
 const K = window.Kal, L = window.Lehrkram, A = window.APP_CONFIG;
 const ELTERN_URL = new URL('./', location.href).href;
+const MODI = { abwesend: 'Alle abwesend – Eltern sagen aktiv zu', anwesend: 'Alle anwesend – Eltern sagen aktiv ab' };
 const WT = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
 let ich = null, gid = null, tab = 'termine', D = null, zeigVergangen = false, kalStart = null, auswahl = new Set();
@@ -116,16 +117,23 @@ function vNeu() {
 // ============================================================
 //  Termine
 // ============================================================
+// Wirksamer Stand eines Spielers bei einem Termin (Modus 'anwesend': ohne Rückmeldung = dabei bzw. nach Beginn = da)
+function eff(t, s) {
+  const x = D.tn.get(t.id + '|' + s.id) || {}, auto = t.modus === 'anwesend';
+  const a = x.a || (auto ? 'ja' : null);
+  const da = x.da != null ? x.da : (auto && vorbei(t) ? a === 'ja' : null);
+  return { x, a, aAuto: !x.a && auto, da, daAuto: x.da == null && da != null };
+}
 function zaehle(t) {
   const sp = D.spieler.filter(s => s.aktiv);
   let ja = 0, nein = 0, da = 0, erf = 0;
-  for (const s of sp) { const x = D.tn.get(t.id + '|' + s.id); if (!x) continue; if (x.a === 'ja') ja++; if (x.a === 'nein') nein++; if (x.da != null) { erf++; if (x.da) da++; } }
+  for (const s of sp) { const e = eff(t, s); if (e.a === 'ja') ja++; if (e.a === 'nein') nein++; if (e.da != null) { erf++; if (e.da) da++; } }
   return { ja, nein, offen: sp.length - ja - nein, da, erf, n: sp.length };
 }
 function terminZeile(t) {
   const z = zaehle(t), alt = vorbei(t);
   return `<div class="card" data-open="${t.id}" style="cursor:pointer;padding:12px"><div class="term ${t.abgesagt ? 'aus' : ''}">${datumBox(t)}<div class="info">
-    <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}</div>
+    <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}${t.modus === 'anwesend' ? '<span class="pill ok" title="alle automatisch anwesend">auto ✓</span>' : ''}</div>
     <div class="titel">${esc(titel(t))}</div><div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
     ${t.abgesagt ? '' : `<div class="zahl"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span><span class="o">? ${z.offen}</span>${alt ? `<span style="margin-left:auto" class="${z.erf ? '' : 'o'}">${z.erf ? `da ${z.da}/${z.n}` : 'Anwesenheit offen'}</span>` : ''}</div>`}
   </div></div></div>`;
@@ -135,7 +143,7 @@ function vTermine() {
   const kommend = D.termine.filter(t => !vorbei(t) || t.datum === heute);
   const alt = D.termine.filter(t => vorbei(t) && t.datum !== heute).reverse();
   const offenAnw = alt.filter(t => !t.abgesagt && zaehle(t).erf === 0 && t.datum >= plusTage(heute, -21));
-  let h = rw() ? `<div class="row" style="margin-bottom:12px"><button class="btn pri" data-neu="training">+ Training</button><button class="btn pri" data-neu="spiel">+ Spiel</button><button class="btn" data-neu="sonstiges">+ Termin</button></div>` : '';
+  let h = rw() ? `<div class="row" style="margin-bottom:12px"><button class="btn pri" data-neu="training">+ Training</button><button class="btn pri" data-neu="spiel">+ Spiel</button><button class="btn" data-neu="sonstiges">+ Termin</button><button class="btn" data-pdf style="margin-left:auto">Monatsliste (PDF)</button></div>` : `<div class="row" style="margin-bottom:12px"><button class="btn" data-pdf>Monatsliste (PDF)</button></div>`;
   if (rw() && offenAnw.length) h += `<div class="card" style="background:#fff4e5;border-color:#f5c27a"><b>Anwesenheit nachtragen</b><div class="muted">${offenAnw.length} Termin(e) der letzten 3 Wochen ohne Anwesenheit:</div>
     <div class="row" style="margin-top:6px">${offenAnw.slice(0, 6).map(t => `<button class="btn sm" data-open="${t.id}">${kurz(t.datum)} ${ART[t.art]}</button>`).join('')}</div></div>`;
   h += kommend.length ? kommend.slice(0, 40).map(terminZeile).join('') : '<div class="card leer">Keine kommenden Termine. Trainings am schnellsten über „Kalender“ → „Regelmäßige Trainings eintragen“.</div>';
@@ -146,7 +154,8 @@ function vTermine() {
 }
 $('#app').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { terminDetail(o.dataset.open); return; }
-  const n = e.target.closest('[data-neu]'); if (n) { terminForm(null, n.dataset.neu); }
+  const n = e.target.closest('[data-neu]'); if (n) { terminForm(null, n.dataset.neu); return; }
+  if (e.target.closest('[data-pdf]')) monatsDialog();
 });
 
 // ---------- Termin-Detail: Zu-/Absagen + Anwesenheit ----------
@@ -154,29 +163,31 @@ function terminDetail(tid) {
   const t = D.termine.find(x => x.id === tid); if (!t) return;
   const z = zaehle(t), alt = vorbei(t), schreib = rw();
   const sp = D.spieler.filter(s => s.aktiv || D.tn.has(t.id + '|' + s.id));
-  const seg = (s, x) => `<div class="seg" data-s="${s.id}" data-k="a">
-      <button class="j ${x && x.a === 'ja' ? 'on' : ''}" data-v="ja" ${schreib ? '' : 'disabled'} title="zugesagt">✓</button>
-      <button class="n ${x && x.a === 'nein' ? 'on' : ''}" data-v="nein" ${schreib ? '' : 'disabled'} title="abgesagt">✗</button>
-      <button class="o ${!x || !x.a ? 'on' : ''}" data-v="" ${schreib ? '' : 'disabled'} title="keine Rückmeldung">?</button></div>`;
-  const segDa = (s, x) => `<div class="seg" data-s="${s.id}" data-k="da">
-      <button class="j ${x && x.da === true ? 'on' : ''}" data-v="true" ${schreib ? '' : 'disabled'} title="war da">da</button>
-      <button class="n ${x && x.da === false ? 'on' : ''}" data-v="false" ${schreib ? '' : 'disabled'} title="fehlte">fehlt</button></div>`;
+  const autoM = t.modus === 'anwesend';
+  const seg = (s, e) => `<div class="seg" data-s="${s.id}" data-k="a">
+      <button class="j ${e.a === 'ja' ? 'on' : ''} ${e.aAuto ? 'auto' : ''}" data-v="ja" ${schreib ? '' : 'disabled'} title="zugesagt">✓</button>
+      <button class="n ${e.a === 'nein' ? 'on' : ''}" data-v="nein" ${schreib ? '' : 'disabled'} title="abgesagt">✗</button>
+      <button class="o ${!e.x.a ? 'on' : ''}" data-v="" ${schreib ? '' : 'disabled'} title="${autoM ? 'automatisch (dabei)' : 'keine Rückmeldung'}">${autoM ? 'auto' : '?'}</button></div>`;
+  const segDa = (s, e) => `<div class="seg" data-s="${s.id}" data-k="da">
+      <button class="j ${e.da === true ? 'on' : ''} ${e.daAuto ? 'auto' : ''}" data-v="true" ${schreib ? '' : 'disabled'} title="war da">da</button>
+      <button class="n ${e.da === false ? 'on' : ''} ${e.daAuto ? 'auto' : ''}" data-v="false" ${schreib ? '' : 'disabled'} title="fehlte">fehlt</button></div>`;
   const zeilen = sp.map(s => {
-    const x = D.tn.get(t.id + '|' + s.id);
+    const e = eff(t, s), x = e.x.a || e.x.n ? e.x : null;
     const nt = x && (x.a === 'nein' || x.n) ? [x.g ? GRUENDE[x.g] : '', x.spaet && x.a === 'nein' ? 'kurzfristig' : '', x.n ? '„' + x.n + '“' : '', x.von === 'trainer' ? 'vom Trainer' : ''].filter(Boolean).join(' · ') : '';
     return `<tr><td class="nm">${s.nummer ? `<span class="muted">${esc(s.nummer)}</span> ` : ''}<b>${esc(s.anzeige)}</b>${s.aktiv ? '' : ' <span class="muted">(inaktiv)</span>'}${nt ? `<span class="nt">${esc(nt)}</span>` : ''}</td>
-      <td>${seg(s, x)}</td>${alt || t.datum === K.today() ? `<td>${segDa(s, x)}</td>` : ''}</tr>`;
+      <td>${seg(s, e)}</td>${alt || t.datum === K.today() ? `<td>${segDa(s, e)}</td>` : ''}</tr>`;
   }).join('');
-  const offen = sp.filter(s => s.aktiv && !(D.tn.get(t.id + '|' + s.id) || {}).a).map(s => s.anzeige);
+  const offen = autoM ? [] : sp.filter(s => s.aktiv && !eff(t, s).a).map(s => s.anzeige);
   $('#termin-in').innerHTML = `<div class="term ${t.abgesagt ? 'aus' : ''}">${datumBox(t)}<div class="info">
       <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}</div>
       <div class="titel">${esc(titel(t))}</div><div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
       ${t.notiz ? `<div class="sub">📝 ${esc(t.notiz)}</div>` : ''}
       <div class="zahl"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span><span class="o">? ${z.offen}</span>${z.erf ? `<span>da ${z.da}/${z.n}</span>` : ''}</div>
+      <div class="hinweis">${autoM ? '🟢 alle automatisch anwesend, Eltern sagen ab' : '⚪ alle abwesend, Eltern sagen zu'}${t.modus_eigen ? ' (nur dieser Termin)' : ' (Gruppenstandard)'}</div>
       <div class="hinweis">Rückmeldefrist: ${esc(kurz(K.iso(new Date(t.frist))))} ${new Date(t.frist).toTimeString().slice(0, 5)} Uhr</div></div></div>
     ${schreib ? `<div class="row" style="margin:12px 0"><button class="btn sm" id="d-edit">Bearbeiten</button><button class="btn sm" id="d-aus">${t.abgesagt ? 'Findet doch statt' : 'Fällt aus'}</button>
       ${!t.abgesagt && !alt && offen.length ? '<button class="btn sm" id="d-erinn">Erinnerung teilen</button>' : ''}
-      ${(alt || t.datum === K.today()) && !t.abgesagt ? '<button class="btn sm pri" id="d-alle">Zusagen → da</button>' : ''}
+      ${(alt || t.datum === K.today()) && !t.abgesagt && !autoM ? '<button class="btn sm pri" id="d-alle">Zusagen → da</button>' : ''}
       <button class="btn sm del" id="d-del">Löschen</button></div>` : ''}
     <table class="tl">${zeilen || '<tr><td class="muted">Noch keine Spieler in der Gruppe.</td></tr>'}</table>
     ${(alt || t.datum === K.today()) ? '<p class="hinweis">„da/fehlt“ = tatsächliche Anwesenheit (für die Statistik).</p>' : ''}
@@ -187,14 +198,14 @@ function terminDetail(tid) {
   $('#d-edit').onclick = () => { dlg.close(); terminForm(t); };
   $('#d-aus').onclick = e => knopf(e.target, async () => {
     if (!t.abgesagt && !confirm('Termin als „fällt aus“ markieren? Die Eltern sehen das sofort.')) return;
-    await rpc('anw_t_termine', { p_gruppe: gid, p_termine: [Object.assign({}, t, { abgesagt: !t.abgesagt })] }); await laden(); terminDetail(tid);
+    await rpc('anw_t_termine', { p_gruppe: gid, p_termine: [Object.assign({}, t, { abgesagt: !t.abgesagt, modus: t.modus_eigen || '' })] }); await laden(); terminDetail(tid);
   });
   $('#d-del').onclick = e => knopf(e.target, async () => {
     if (!confirm('Termin mit allen Zu-/Absagen endgültig löschen? (Tipp: „Fällt aus“ behält die Rückmeldungen.)')) return;
     await rpc('anw_t_termine_loeschen', { p_ids: [tid] }); dlg.close(); await laden(); toast('Gelöscht');
   });
   if ($('#d-alle')) $('#d-alle').onclick = e => knopf(e.target, async () => {
-    const ein = sp.filter(s => s.aktiv).map(s => { const x = D.tn.get(t.id + '|' + s.id) || {}; return x.a === 'ja' ? { s: s.id, da: true } : x.a === 'nein' ? { s: s.id, da: false } : null; }).filter(Boolean);
+    const ein = sp.filter(s => s.aktiv).map(s => { const x = eff(t, s); return x.a === 'ja' ? { s: s.id, da: true } : x.a === 'nein' ? { s: s.id, da: false } : null; }).filter(Boolean);
     await rpc('anw_t_teilnahme', { p_termin: tid, p_eintraege: ein }); await laden(); terminDetail(tid); toast('Übernommen – Abweichungen einfach antippen');
   });
   if ($('#d-erinn')) $('#d-erinn').onclick = () => teilen(`${A.verein.kurz} ${gruppe().name}: ${ART[t.art]} ${K.wd(t.datum)} ${t.datum.slice(8, 10)}.${t.datum.slice(5, 7)}.${t.beginn ? ' um ' + (t.treffpunkt || t.beginn) + ' Uhr' : ''}\nNoch keine Rückmeldung: ${offen.join(', ')}\nBitte kurz zu- oder absagen: ${ELTERN_URL}`);
@@ -232,6 +243,7 @@ function terminForm(t, art) {
     <label><span data-txt="titel">${t.art === 'spiel' ? 'Gegner' : 'Titel (optional)'}</span><input name="titel" value="${esc(t.titel || '')}" maxlength="80"></label>
     <label data-nur="spiel">Heim / Auswärts<select name="heim"><option value="">–</option><option value="true" ${t.heim === true ? 'selected' : ''}>Heim</option><option value="false" ${t.heim === false ? 'selected' : ''}>Auswärts</option></select></label>
     <label>Ort / Halle<input name="ort" value="${esc(t.ort || '')}" maxlength="120"></label>
+    <label>Anwesenheit<select name="modus"><option value="">Gruppenstandard (${gruppe().modus === 'anwesend' ? 'alle anwesend' : 'alle abwesend'})</option>${Object.entries(MODI).map(([k, v]) => `<option value="${k}" ${t.modus_eigen === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
     <label>Hinweis für Eltern (optional)<input name="notiz" value="${esc(t.notiz || '')}" maxlength="200" placeholder="z. B. Fahrer gesucht, Trikots mitbringen"></label>
     ${neu ? '<label data-nur="spiel,sonstiges">Wiederholen<select name="wdh"><option value="0">nein</option><option value="1">jede Woche, 4×</option><option value="2">jede Woche, 8×</option></select></label>' : ''}
     <div class="row"><button class="btn pri" value="ok">Speichern</button><button class="btn" value="x" formnovalidate>Abbrechen</button></div>`;
@@ -248,7 +260,7 @@ function terminForm(t, art) {
     if (dlg.returnValue !== 'ok') return;
     const a = f.art.value, basis = { id: neu ? null : t.id, art: a, datum: f.datum.value, beginn: f.beginn.value, ende: f.ende.value,
       treffpunkt: a === 'spiel' ? f.treffpunkt.value : '', titel: f.titel.value, heim: a === 'spiel' && f.heim.value ? f.heim.value === 'true' : null,
-      ort: f.ort.value, notiz: f.notiz.value, abgesagt: neu ? false : t.abgesagt };
+      ort: f.ort.value, notiz: f.notiz.value, abgesagt: neu ? false : t.abgesagt, modus: f.modus.value };
     const liste = [basis], wdh = neu && a !== 'training' ? +(f.wdh ? f.wdh.value : 0) * 4 : 0;
     for (let i = 1; i < wdh; i++) liste.push(Object.assign({}, basis, { datum: plusTage(basis.datum, 7 * i) }));
     knopf(null, async () => { await rpc('anw_t_termine', { p_gruppe: gid, p_termine: liste }); await laden(); toast(liste.length > 1 ? liste.length + ' Termine gespeichert' : 'Gespeichert'); });
@@ -418,9 +430,9 @@ function statistik(termine, spieler) {
     for (const t of termine) {
       if (t.datum < s.erstellt.slice(0, 10) && !D.tn.has(t.id + '|' + s.id)) continue;
       r.termine++;
-      const x = D.tn.get(t.id + '|' + s.id) || {};
-      if (x.a === 'ja') r.ja++; else if (x.a === 'nein') { r.nein++; if (x.spaet) r.spaet++; if (x.g) r.gr[x.g] = (r.gr[x.g] || 0) + 1; } else r.offen++;
-      if (x.da != null) { r.erf++; if (x.da) r.da++; }
+      const e = eff(t, s), x = e.x;
+      if (e.a === 'ja') r.ja++; else if (e.a === 'nein') { r.nein++; if (x.spaet) r.spaet++; if (x.g) r.gr[x.g] = (r.gr[x.g] || 0) + 1; } else r.offen++;
+      if (e.da != null) { r.erf++; if (e.da) r.da++; }
     }
     r.quote = r.erf ? r.da / r.erf : r.termine ? r.ja / r.termine : 0;
     r.rueck = r.termine ? (r.ja + r.nein) / r.termine : 0;
@@ -446,7 +458,7 @@ function vStatistik() {
       <div><b>${pct((sum.ja + sum.nein) / sum.termine)}</b><span>Rückmeldequote</span></div>
       <div><b>${sum.erf ? pct(sum.da / sum.erf) : '–'}</b><span>Anwesenheit (erfasst)</span></div>
       <div><b>${sum.spaet}</b><span>kurzfristige Absagen</span></div></div></div>`;
-  h += `<div class="card"><div class="row"><b class="grow">Spieler</b><button class="btn sm" id="b-csv">CSV</button></div>
+  h += `<div class="card"><div class="row"><b class="grow">Spieler</b><button class="btn sm" data-pdf>Monatsliste (PDF)</button><button class="btn sm" id="b-csv">CSV</button></div>
     <table class="list sortbar"><tr><th data-so="name">Name</th><th class="c">Term.</th><th class="c" style="color:var(--ok)">✓</th><th class="c" data-so="nein" style="color:var(--red)">✗</th><th class="c" data-so="offen">?</th><th class="c">da</th><th data-so="quote">Quote ▾</th></tr>
     ${rows.map(r => `<tr><td><b>${esc(r.s.anzeige)}</b>${r.spaet ? ` <span class="pill warn" title="kurzfristige Absagen">${r.spaet}× kurzfr.</span>` : ''}</td><td class="c">${r.termine}</td><td class="c">${r.ja}</td><td class="c">${r.nein}</td><td class="c">${r.offen}</td><td class="c">${r.erf ? r.da + '/' + r.erf : '–'}</td>
       <td><div class="row" style="gap:6px;flex-wrap:nowrap"><div class="bar grow ${r.quote < .5 ? 'rot' : ''}"><i style="width:${Math.round(r.quote * 100)}%"></i></div><span class="muted" style="width:38px;text-align:right">${r.termine ? Math.round(r.quote * 100) + '%' : '–'}</span></div></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Keine Daten im Zeitraum.</td></tr>'}</table>
@@ -467,6 +479,153 @@ function vStatistik() {
 }
 
 // ============================================================
+//  Monatliche Anwesenheitsliste als PDF (pdf-lib, lokal)
+// ============================================================
+function monatsDialog() {
+  const f = $('#f-pdf'), heute = K.today(), monate = new Set([heute.slice(0, 7)]);
+  D.termine.forEach(t => monate.add(t.datum.slice(0, 7)));
+  const def = +heute.slice(8, 10) <= 5 && monate.has(plusTage(heute.slice(0, 8) + '01', -1).slice(0, 7)) ? plusTage(heute.slice(0, 8) + '01', -1).slice(0, 7) : heute.slice(0, 7);
+  f.monat.innerHTML = [...monate].sort().reverse().map(m => `<option value="${m}" ${m === def ? 'selected' : ''}>${MON[+m.slice(5) - 1]} ${m.slice(0, 4)}</option>`).join('');
+  f.trainer.value = localStorage.getItem('anw_trainer_name') || '';
+  $('#pdf-fertig').hidden = true;
+  const dlg = $('#dlg-pdf');
+  $('#pdf-los').onclick = e => {
+    e.preventDefault();
+    const arten = ['training', 'spiel', 'sonstiges'].filter(a => f[a].checked);
+    if (!arten.length) return toast('Mindestens eine Terminart wählen');
+    localStorage.setItem('anw_trainer_name', f.trainer.value.trim());
+    knopf(e.target, () => monatsPdf(f.monat.value, arten, f.trainer.value.trim()));
+  };
+  dlg.showModal();
+}
+
+let LOGO = null;
+const hex2rgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255); };
+const dateiname = s => String(s || '').replace(/[^\wäöüÄÖÜß-]+/g, '_').replace(/^_|_$/g, '');
+const de = s => s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4);
+
+async function monatsPdf(monat, arten, trainerName) {
+  if (!window.PDFLib) throw new Error('PDF-Bibliothek fehlt');
+  const { PDFDocument, StandardFonts, rgb } = window.PDFLib, g = gruppe();
+  const termine = D.termine.filter(t => t.datum.slice(0, 7) === monat && arten.includes(t.art));
+  const aktiv = termine.filter(t => !t.abgesagt), ausgefallen = termine.filter(t => t.abgesagt);
+  const spieler = D.spieler.filter(s => s.aktiv || aktiv.some(t => D.tn.has(t.id + '|' + s.id)))
+    .sort((a, b) => (parseInt(a.nummer) || 999) - (parseInt(b.nummer) || 999) || a.anzeige.localeCompare(b.anzeige));
+  const doc = await PDFDocument.create();
+  const f = await doc.embedFont(StandardFonts.Helvetica), fb = await doc.embedFont(StandardFonts.HelveticaBold);
+  if (!LOGO) LOGO = await (await fetch(A.verein.logo)).arrayBuffer();
+  const logo = new Uint8Array(LOGO)[0] === 0x89 ? await doc.embedPng(LOGO) : await doc.embedJpg(LOGO);
+  const [cr, cg, cb] = hex2rgb(A.verein.farbe), col = rgb(cr, cg, cb), tint = rgb(1 - (1 - cr) * .12, 1 - (1 - cg) * .12, 1 - (1 - cb) * .12);
+  const ink = rgb(.07, .07, .07), grey = rgb(.42, .42, .42), line = rgb(.71, .71, .71), zebra = rgb(.955, .955, .955), dark = rgb(.13, .15, .18);
+  const gruen = rgb(.12, .55, .3), weiss = rgb(1, 1, 1);
+  const T = (pg, s, x, y, o = {}) => { s = String(s == null ? '' : s); if (!s) return; const ft = o.bold ? fb : f; let sz = o.size || 9, w = ft.widthOfTextAtSize(s, sz);
+    if (o.max && w > o.max) { sz = sz * o.max / w; w = o.max; }
+    pg.drawText(s, { x: o.center ? x - w / 2 : o.right ? x - w : x, y, size: sz, font: ft, color: o.color || ink }); };
+  const haken = (pg, x, y, s, c) => { pg.drawLine({ start: { x: x - s * .55, y: y }, end: { x: x - s * .15, y: y - s * .45 }, thickness: 1.6, color: c });
+    pg.drawLine({ start: { x: x - s * .15, y: y - s * .45 }, end: { x: x + s * .6, y: y + s * .5 }, thickness: 1.6, color: c }); };
+
+  const PW = 841.89, PH = 595.28, L = 36, R = PW - 36, W = R - L;
+  const wNr = 22, wName = 118, wSum = 46, wQ = 40, n = Math.max(1, aktiv.length);
+  const wT = Math.min(44, (W - wNr - wName - wSum - wQ) / n), tabW = wNr + wName + wT * aktiv.length + wSum + wQ;
+  const xT = i => L + wNr + wName + i * wT;
+  const rh = 17, hh = 36, proSeite = 17;
+  const seiten = Math.max(1, Math.ceil(spieler.length / proSeite));
+  // Werte je Zelle
+  const zelle = (t, s) => {
+    if (t.datum < s.erstellt.slice(0, 10) && !D.tn.has(t.id + '|' + s.id)) return 'nb';     // noch nicht in der Gruppe
+    const e = eff(t, s);
+    if (e.da === true) return 'da';
+    if (e.da === false) return e.a === 'nein' ? 'E' : 'F';
+    if (vorbei(t) && e.a === 'nein') return 'E';
+    return '';
+  };
+  const summe = s => { let da = 0, erf = 0; for (const t of aktiv) { const z = zelle(t, s); if (z === 'da') { da++; erf++; } else if (z === 'E' || z === 'F') erf++; } return { da, erf }; };
+  const MONAT = MON[+monat.slice(5) - 1] + ' ' + monat.slice(0, 4), heute = K.today();
+
+  for (let p = 0; p < seiten; p++) {
+    const pg = doc.addPage([PW, PH]), last = p === seiten - 1, rows = spieler.slice(p * proSeite, p * proSeite + proSeite);
+    const lh = 42, lw = logo.width * lh / logo.height;
+    pg.drawImage(logo, { x: L, y: PH - 26 - lh, width: lw, height: lh });
+    T(pg, 'Anwesenheitsliste', R, PH - 50, { right: true, bold: true, size: 22, color: col });
+    T(pg, A.verein.kurz + ' · ' + A.verein.sparte, R, PH - 64, { right: true, size: 9, color: grey });
+    pg.drawLine({ start: { x: L, y: PH - 78 }, end: { x: R, y: PH - 78 }, thickness: 1.5, color: col });
+    let y = PH - 98;
+    const feld = (lab, x, x2, val) => { T(pg, lab, x, y, { bold: true, size: 9.5 }); const xs = x + fb.widthOfTextAtSize(lab, 9.5) + 6;
+      pg.drawLine({ start: { x: xs, y: y - 2 }, end: { x: x2, y: y - 2 }, thickness: .6, color: line }); T(pg, val, xs + 3, y + 1, { size: 10, max: x2 - xs - 6 }); };
+    feld('Mannschaft:', L, L + 300, g.name); feld('Monat:', L + 320, L + 470, MONAT); feld('Trainer/in:', L + 490, R, trainerName);
+    // Tabellenkopf
+    let ty = y - 16;
+    pg.drawRectangle({ x: L, y: ty - hh, width: tabW, height: hh, color: col });
+    T(pg, 'Nr', L + wNr / 2, ty - hh / 2 - 3, { center: true, bold: true, color: weiss });
+    T(pg, 'Spieler/in', L + wNr + 5, ty - hh / 2 - 3, { bold: true, color: weiss });
+    aktiv.forEach((t, i) => {
+      if (t.art !== 'training') pg.drawRectangle({ x: xT(i), y: ty - hh, width: wT, height: hh, color: dark });
+      const cx = xT(i) + wT / 2;
+      T(pg, K.wd(t.datum), cx, ty - 11, { center: true, size: 7.5, color: weiss });
+      T(pg, t.datum.slice(8, 10) + '.' + t.datum.slice(5, 7) + '.', cx, ty - 21, { center: true, bold: true, size: 8.5, color: weiss, max: wT - 3 });
+      T(pg, t.art === 'spiel' ? 'Spiel' : t.art === 'sonstiges' ? 'Termin' : (t.beginn || ''), cx, ty - 31, { center: true, size: 6.5, color: weiss, max: wT - 3 });
+    });
+    const xS = L + wNr + wName + wT * aktiv.length;
+    T(pg, 'anwesend', xS + wSum / 2, ty - hh / 2 - 3, { center: true, bold: true, size: 7.5, color: weiss });
+    T(pg, 'Quote', xS + wSum + wQ / 2, ty - hh / 2 - 3, { center: true, bold: true, size: 7.5, color: weiss });
+    ty -= hh;
+    // Zeilen
+    rows.forEach((s, i) => {
+      const yy = ty - (i + 1) * rh;
+      if (i % 2) pg.drawRectangle({ x: L, y: yy, width: tabW, height: rh, color: zebra });
+      T(pg, s.nummer || '', L + wNr / 2, yy + 5.5, { center: true, size: 8.5, color: grey });
+      T(pg, s.anzeige + (s.aktiv ? '' : ' (inaktiv)'), L + wNr + 5, yy + 5.5, { size: 9.5, max: wName - 8 });
+      aktiv.forEach((t, k) => {
+        const z = zelle(t, s), cx = xT(k) + wT / 2;
+        if (z === 'da') haken(pg, cx, yy + 8, 6, gruen);
+        else if (z === 'E') T(pg, 'E', cx, yy + 5, { center: true, bold: true, size: 9, color: grey });
+        else if (z === 'F') T(pg, 'F', cx, yy + 5, { center: true, bold: true, size: 9, color: col });
+        else if (z === 'nb') T(pg, '–', cx, yy + 5, { center: true, size: 9, color: line });
+      });
+      const sm = summe(s);
+      T(pg, sm.erf ? sm.da + ' / ' + sm.erf : '–', xS + wSum / 2, yy + 5.5, { center: true, bold: true, size: 9 });
+      T(pg, sm.erf ? Math.round(sm.da / sm.erf * 100) + ' %' : '–', xS + wSum + wQ / 2, yy + 5.5, { center: true, size: 9 });
+    });
+    const tabH = rows.length * rh;
+    // Gitter
+    pg.drawRectangle({ x: L, y: ty - tabH, width: tabW, height: tabH, borderColor: line, borderWidth: .5 });
+    for (let i = 1; i < rows.length; i++) pg.drawLine({ start: { x: L, y: ty - i * rh }, end: { x: L + tabW, y: ty - i * rh }, thickness: .3, color: line });
+    [L + wNr, L + wNr + wName, ...aktiv.map((_, i) => xT(i + 1)), xS + wSum].forEach(x => pg.drawLine({ start: { x, y: ty - tabH }, end: { x, y: ty + hh }, thickness: .5, color: line }));
+    ty -= tabH;
+    // Summenzeile je Termin (auf jeder Seite für alle Spieler)
+    pg.drawRectangle({ x: L, y: ty - rh - 2, width: tabW, height: rh + 2, color: tint, borderColor: line, borderWidth: .5 });
+    T(pg, 'anwesend gesamt', L + wNr + 5, ty - rh + 4, { bold: true, size: 9, color: col });
+    let gDa = 0, gErf = 0;
+    aktiv.forEach((t, k) => { let da = 0, erf = 0; spieler.forEach(s => { const z = zelle(t, s); if (z === 'da') { da++; erf++; } else if (z === 'E' || z === 'F') erf++; });
+      gDa += da; gErf += erf; T(pg, erf ? String(da) : '', xT(k) + wT / 2, ty - rh + 4, { center: true, bold: true, size: 9, color: col }); });
+    T(pg, gErf ? Math.round(gDa / gErf * 100) + ' %' : '–', xS + wSum + wQ / 2, ty - rh + 4, { center: true, bold: true, size: 9, color: col });
+    ty -= rh + 2;
+    // Legende + Unterschriften
+    let by = ty - 16;
+    haken(pg, L + 5, by + 3, 5, gruen);
+    T(pg, 'anwesend      E = entschuldigt (abgesagt)      F = fehlt ohne Abmeldung      – = noch nicht in der Gruppe      leer = nicht erfasst / noch offen', L + 14, by, { size: 7.5, color: grey });
+    if (g.modus === 'anwesend' || aktiv.some(t => t.modus === 'anwesend')) { by -= 11; T(pg, 'Modus „alle anwesend“: ohne Abmeldung gilt ein Kind als anwesend, sofern der Trainer nichts anderes eingetragen hat.', L + 14, by, { size: 7.5, color: grey }); }
+    if (ausgefallen.length) { by -= 11; T(pg, 'Ausgefallen: ' + ausgefallen.map(t => K.wd(t.datum) + ' ' + t.datum.slice(8, 10) + '.' + t.datum.slice(5, 7) + '. ' + ART[t.art]).join(', '), L + 14, by, { size: 7.5, color: grey, max: W - 14 }); }
+    if (last) {
+      by -= 30; const sw = 220;
+      [[L, 'Datum, Unterschrift Trainer/in'], [R - sw, 'Datum, Unterschrift Spartenleitung']].forEach(([x0, lab]) => {
+        pg.drawLine({ start: { x: x0, y: by }, end: { x: x0 + sw, y: by }, thickness: .7, color: ink });
+        T(pg, lab, x0, by - 10, { size: 8, color: grey });
+      });
+    }
+    T(pg, `${g.name} · ${MONAT} · erstellt ${de(heute)}`, L, 14, { size: 7, color: rgb(.6, .6, .6) });
+    T(pg, `Seite ${p + 1}/${seiten}`, R, 14, { right: true, size: 7, color: rgb(.6, .6, .6) });
+  }
+  doc.setTitle(`${A.verein.kurz} Anwesenheitsliste ${g.name} ${MONAT}`); doc.setAuthor(trainerName || A.verein.kurz);
+  const url = URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' }));
+  const name = `${dateiname(A.verein.kurz)}_Anwesenheit_${dateiname(g.name)}_${monat}.pdf`.replace(/_+/g, '_');
+  $('#pdf-open').href = url; $('#pdf-dl').href = url; $('#pdf-dl').download = name;
+  $('#pdf-info').textContent = `${name} · ${aktiv.length} Termine · ${spieler.length} Spieler`;
+  $('#pdf-fertig').hidden = false;
+  $('#dlg-pdf').onclose = () => setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+// ============================================================
 //  Gruppe: Name, Frist, Trainingszeiten, Co-Trainer
 // ============================================================
 function vGruppe() {
@@ -481,6 +640,9 @@ function vGruppe() {
       <div style="margin:12px 0 4px" class="muted">Rückmeldefrist</div>
       <select name="f">${[0, 1, 2, 3, 4, 6, 12, 24, 48].map(h => `<option value="${h}" ${g.frist_std === h ? 'selected' : ''}>${h ? h + ' Std. vor Beginn' : 'bis Beginn'}</option>`).join('')}</select>
       <p class="hinweis">Nach der Frist können Eltern nur noch absagen (wird als „kurzfristig“ markiert). Bei Spielen zählt der Treffpunkt.</p>
+      <div style="margin:12px 0 4px" class="muted">Anwesenheit (Standard der Gruppe, je Termin änderbar)</div>
+      <select name="m">${Object.entries(MODI).map(([k, v]) => `<option value="${k}" ${g.modus === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <p class="hinweis">„Alle anwesend“: Ohne Rückmeldung gilt das Kind als dabei und nach dem Termin als anwesend – du korrigierst nur Abweichungen. Die Eltern sehen den Modus bei jedem Termin.</p>
       <div style="margin:12px 0 4px" class="muted">Regelmäßige Trainingszeiten</div>
       <table class="zeiten">${[1, 2, 3, 4, 5, 6, 7].map(zeile).join('')}</table>
       <div class="row" style="margin-top:12px"><button class="btn pri">Speichern</button></div></form></div>
@@ -492,7 +654,7 @@ function vGruppe() {
     ${g.eigene || ich.admin ? `<div class="card"><button class="btn del" id="b-gr-del">Gruppe löschen</button> <span class="muted">löscht Spieler, Termine und Statistik dieser Gruppe</span></div>` : ''}`;
   $('#f-gr').onsubmit = e => { e.preventDefault(); const f = e.target; knopf(e.submitter, async () => {
     const zeiten = [1, 2, 3, 4, 5, 6, 7].filter(i => f['t' + i].checked).map(i => ({ tag: i, beginn: f['b' + i].value, ende: f['e' + i].value, ort: f['o' + i].value.trim() }));
-    await rpc('anw_t_gruppe', { p: { id: gid, name: f.n.value, frist_std: +f.f.value, zeiten } }); await start(); toast('Gespeichert');
+    await rpc('anw_t_gruppe', { p: { id: gid, name: f.n.value, frist_std: +f.f.value, modus: f.m.value, zeiten } }); await start(); toast('Gespeichert');
   }); };
   if ($('#f-co')) $('#f-co').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => { await rpc('anw_t_cotrainer', { p_gruppe: gid, p_email: e.target.m.value, p_an: true }); await start(); toast('Co-Trainer eingetragen'); }); };
   $('#app').querySelectorAll('[data-co]').forEach(b => b.onclick = () => knopf(b, async () => { await rpc('anw_t_cotrainer', { p_gruppe: gid, p_email: b.dataset.co, p_an: false }); await start(); }));
@@ -511,14 +673,14 @@ async function vSparte() {
   $('#app').innerHTML = '<div class="leer">lädt …</div>';
   let liste; try { liste = await rpc('anw_s_uebersicht', { p_von: von, p_bis: bis }); } catch (e) { $('#app').innerHTML = `<div class="card leer">${esc(e.message)}</div>`; return; }
   const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '–';
-  const t = liste.reduce((s, g) => { for (const k of ['spieler', 'training', 'spiele', 'plaetze', 'ja', 'nein', 'spaet', 'da', 'erfasst']) s[k] = (s[k] || 0) + g[k]; return s; }, {});
+  const t = liste.reduce((s, g) => { for (const k of ['spieler', 'training', 'spiele', 'plaetze', 'ja', 'nein', 'spaet', 'da', 'erfasst', 'antworten']) s[k] = (s[k] || 0) + g[k]; return s; }, {});
   $('#app').innerHTML = `<div class="card"><h2>Spartenübersicht Handball</h2>
     <div class="tabs">${Object.entries(ZR).map(([k, v]) => `<button data-sz="${k}" class="${spartZeit === k ? 'on' : ''}">${v}</button>`).join('')}</div>
     <div class="kpi"><div><b>${liste.length}</b><span>Gruppen</span></div><div><b>${t.spieler || 0}</b><span>aktive Spieler</span></div>
       <div><b>${(t.training || 0) + (t.spiele || 0)}</b><span>Termine (${t.training || 0} Tr. / ${t.spiele || 0} Sp.)</span></div><div><b>${pct(t.da, t.erfasst)}</b><span>Anwesenheit</span></div></div></div>
     <div class="card" style="overflow-x:auto"><table class="list"><tr><th>Gruppe</th><th>Trainer</th><th class="c">Spieler</th><th class="c">Training</th><th class="c">Spiele</th><th class="c">Zusagen</th><th class="c">Rückmeldung</th><th class="c">Anwesenheit</th><th class="c">kurzfr.</th><th>Gründe</th></tr>
     ${liste.map(g => `<tr data-gr="${g.id}" style="cursor:pointer"><td><b>${esc(g.name)}</b></td><td class="muted">${esc(g.trainer || '')}</td><td class="c">${g.spieler}</td><td class="c">${g.training}</td><td class="c">${g.spiele}</td>
-      <td class="c">${pct(g.ja, g.plaetze)}</td><td class="c">${pct(g.ja + g.nein, g.plaetze)}</td><td class="c">${pct(g.da, g.erfasst)}</td><td class="c">${g.spaet}</td>
+      <td class="c">${pct(g.ja, g.plaetze)}</td><td class="c">${pct(g.antworten, g.plaetze)}</td><td class="c">${pct(g.da, g.erfasst)}</td><td class="c">${g.spaet}</td>
       <td class="muted" style="font-size:12px">${Object.entries(g.gruende || {}).map(([k, v]) => GRUENDE[k] + ' ' + v).join(', ')}</td></tr>`).join('') || '<tr><td colspan="10" class="muted">Noch keine Gruppen.</td></tr>'}</table>
     <p class="hinweis">Zeile antippen öffnet die Gruppe (nur lesen, sofern nicht deine eigene). Zusagen/Rückmeldung bezogen auf alle möglichen Teilnahmen (aktive Spieler × stattgefundene Termine).</p></div>`;
   $('#app').querySelectorAll('[data-sz]').forEach(b => b.onclick = () => { spartZeit = b.dataset.sz; vSparte(); });
