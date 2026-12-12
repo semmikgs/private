@@ -1182,7 +1182,12 @@
         this.note('🛸 ' + e.label + ' hat das ARTEFAKT gefunden! Hebe es mit „hebe Artefakt“ auf und bringe es zum Startturm.', 'good');
         this.emit('found', { res: 'artefakt', x: A.x, y: A.y }); found.add('artefakt');
       }
-      e.lastProbe = found.size > 0;
+      e.lastProbe = found.size > 0; e.probeAt = this.tick;
+      if (!found.size) {   // Rückmeldung auch bei leerer Probe – mit den aktuellen Signalen als Hinweis
+        const sig = ['eis', 'erz', 'silizium'].map(r => [r, this.signal(e, r)]).filter(x => x[1] > 0);
+        this.note('🧪 ' + e.label + ': Probe ohne Fund.' + (sig.length ? ' Signale hier: ' + sig.map(x => RES[x[0]].name + ' ' + x[1]).join(', ') + ' – näher heranfahren (ab ca. 90 liegt es direkt nebenan).' : ' Kein Signal in Reichweite.'), 'info');
+        this.emit('probe', { x: p.x, y: p.y, ok: false });
+      }
       return found.size;
     }
     // Neues Band neben einem Gebäude: freien Ein-/Ausgang automatisch dorthin drehen

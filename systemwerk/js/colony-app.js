@@ -677,6 +677,7 @@
       else if (e.building) txt = '🏗';
       else if (e.noPower) txt = '⚡';
       else if (C.MOB(e.kind) && e.battery < 20) txt = '🪫';
+      else if (e.kind === 'rover' && e.probeAt != null && col.tick - e.probeAt < 8) { txt = e.lastProbe ? '🧪 Fund!' : '🧪 nichts – Eis ' + col.signal(e, 'eis'); cls = 'mk lbl'; }
       else if (e.kind === 'solar' && e.hp <= 0) txt = '💥';
       else if (e.kind === 'habitat') { txt = e.temp.toFixed(0) + ' °C'; cls += ' lbl'; }
       else if (e.status) txt = '⏳';
