@@ -10,7 +10,9 @@
   const defs = [
     Object.assign({ type: 'c_fly', message0: '🚁  fliege zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS).filter(o => o[1] !== 'artifact') }], colour: COL.move, tooltip: 'Die Drohne fliegt zum Ziel. Kostet Akku (im Sturm doppelt).' }, stmt),
     Object.assign({ type: 'c_drive', message0: '🚙  fahre zu %1', args0: [{ type: 'field_dropdown', name: 'T', options: opts(C.TARGETS) }], colour: COL.move, tooltip: 'Der Rover fährt zum Ziel – langsam, aber sparsam. Er hinterlässt Spuren im Staub.' }, stmt),
-    Object.assign({ type: 'c_drive_dir', message0: '🚙  fahre %1 Felder nach %2', args0: [{ type: 'field_number', name: 'N', value: 3, min: 1, max: 20 }, { type: 'field_dropdown', name: 'D', options: [['Osten', '0'], ['Südosten', '1'], ['Südwesten', '2'], ['Westen', '3'], ['Nordwesten', '4'], ['Nordosten', '5'], ['zum Eis-Signal', 'sig_eis'], ['zum Erz-Signal', 'sig_erz'], ['zum Silizium-Signal', 'sig_silizium'], ['zufällig', 'rnd']] }], colour: COL.move, tooltip: 'Der Rover fährt geradeaus in eine Himmelsrichtung – oder in die Richtung, aus der ein Signal kommt.' }, stmt),
+    Object.assign({ type: 'c_drive_dir', message0: '🚙  fahre %1 Felder %2', args0: [{ type: 'field_number', name: 'N', value: 2, min: 1, max: 20 }, { type: 'field_dropdown', name: 'D', options: [['geradeaus', 'fwd'], ['nach Osten', '0'], ['nach Südosten', '1'], ['nach Südwesten', '2'], ['nach Westen', '3'], ['nach Nordwesten', '4'], ['nach Nordosten', '5'], ['in zufällige Richtung', 'rnd']] }], colour: COL.move, tooltip: 'Fährt geradeaus (in Fahrtrichtung) oder in eine Himmelsrichtung – danach zeigt der Rover in diese Richtung.' }, stmt),
+    Object.assign({ type: 'c_turn', message0: '↻  drehe %1', args0: [{ type: 'field_dropdown', name: 'W', options: [['nach rechts', 'right'], ['nach links', 'left'], ['um', 'back']] }], colour: COL.move, tooltip: 'Dreht den Rover um 60° (ein Sechseck-Feld weiter) oder ganz um.' }, stmt),
+    Object.assign({ type: 'c_drive_sig', message0: '🚙  fahre %1 Felder zum %2', args0: [{ type: 'field_number', name: 'N', value: 2, min: 1, max: 20 }, { type: 'field_dropdown', name: 'R', options: [['Eis-Signal', 'eis'], ['Erz-Signal', 'erz'], ['Silizium-Signal', 'silizium']] }], colour: COL.move, tooltip: 'Nur im Tutorial: Der Rover peilt die Richtung selbst.' }, stmt),
     Object.assign({ type: 'c_drive_alien', message0: '🛸  fahre %1 Felder zum Alien-Signal', args0: [{ type: 'field_number', name: 'N', value: 3, min: 1, max: 20 }], colour: COL.move, tooltip: 'Fährt in die Richtung der fremden Energiequelle.' }, stmt),
     Object.assign({ type: 'c_grab', message0: '🛸  hebe Artefakt', colour: COL.work, tooltip: 'Lädt das gefundene Artefakt auf den Rover. Der Rover muss genau auf seinem Feld stehen.' }, stmt),
     Object.assign({ type: 'c_drop', message0: '🛸  setze Artefakt ab', colour: COL.work, tooltip: 'Setzt das Artefakt ab. Direkt am Startturm landet es auf der Startrampe.' }, stmt),
@@ -59,6 +61,7 @@
     { type: 'c_carry', message0: 'trage Artefakt?', output: 'Boolean', colour: COL.sens },
     { type: 'c_at_artifact', message0: 'beim Artefakt?', output: 'Boolean', colour: COL.sens },
     { type: 'c_artifact_ready', message0: 'Artefakt an der Rampe?', output: 'Boolean', colour: COL.sens },
+    { type: 'c_heading', message0: 'Fahrtrichtung (0–5)', output: 'Number', colour: COL.sens, tooltip: '0 = Osten, 1 = Südosten, 2 = Südwesten, 3 = Westen, 4 = Nordwesten, 5 = Nordosten.' },
     { type: 'c_blocked', message0: 'blockiert?', output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, solange der letzte Auftrag blockiert ist (es fehlt etwas oder der Ausgang ist voll).' },
     { type: 'c_can_make', message0: 'kann %1 herstellen?', args0: [{ type: 'field_dropdown', name: 'R', options: Object.keys(C.RECIPES).map(k => [C.RECIPES[k].name, k]) }], output: 'Boolean', colour: COL.sens, tooltip: 'Wahr, wenn genug im Eingang liegt und der Ausgang Platz hat.' },
     { type: 'c_out_full', message0: 'Ausgang voll?', output: 'Boolean', colour: COL.sens, tooltip: 'Raffinerie: 10 fertige Teile · Bohrer: Puffer voll · Silo: voll' },
@@ -91,7 +94,7 @@
   ];
   const ACTIONS = {
     drone: ['c_fly', 'c_mine', 'c_pickup', 'c_take', 'c_unload', 'c_charge', 'c_repair', 'c_abort_after'],
-    rover: ['c_drive', 'c_drive_dir', 'c_probe', 'c_charge'],
+    rover: ['c_drive', 'c_drive_dir', 'c_turn', 'c_probe', 'c_charge'],
     tower: ['c_catch', 'c_arms_open', 'c_unload_rocket', 'c_load_rocket', 'c_launch'],
     comms: ['c_clearance'],
     base: ['c_store_out'], silo: ['c_store_out'], depot: ['c_store_out'],
@@ -100,7 +103,7 @@
   };
   const SENSORS = {
     drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare', 'c_blocked'],
-    rover: ['c_scan', 'c_found', 'c_battery', 'c_at', 'c_flare'],
+    rover: ['c_scan', 'c_heading', 'c_found', 'c_battery', 'c_at', 'c_flare'],
     tower: ['c_rocket_alt', 'c_rocket_landed', 'c_rocket_cargo', 'c_blocked'],
     comms: ['c_rocket_wait', 'c_key', 'c_rocket_alt'],
     drill: ['c_buffer', 'c_out_full', 'c_deposit', 'c_hp'],
@@ -134,7 +137,7 @@
     const artA = { rover: ['c_drive_alien', 'c_grab', 'c_drop'], tower: ['c_load_artifact'] }[kind] || [];
     const artS = { rover: ['c_alien', 'c_at_artifact', 'c_carry'], tower: ['c_artifact_ready'] }[kind] || [];
     const groups = [
-      [C.KINDS[kind].name, (ACTIONS[kind] || []).concat(ART ? artA : [])],
+      [C.KINDS[kind].name, (ACTIONS[kind] || []).concat(ART ? artA : [], kind === 'rover' && col && col.mode === 'tutorial' ? ['c_drive_sig'] : [])],
       ['Funk', col && col.has('radio') ? RADIO : []],
       ['Text & Schlüssel', kind === 'comms' ? ['sw_foreach', 'sw_letter', 'sw_isletter', 'sw_shift', 'sw_pos', 'sw_write', 'sw_clear', 'sw_outcontains', 'sw_text'] : []],
       ['Steuerung', CTRL],
@@ -173,6 +176,8 @@
     switch (b.type) {
       case 'c_fly': case 'c_drive': return { type: b.type, target: b.getFieldValue('T'), id };
       case 'c_drive_dir': return { type: 'c_drive_dir', n: b.getFieldValue('N'), dir: b.getFieldValue('D'), id };
+      case 'c_drive_sig': return { type: 'c_drive_dir', n: b.getFieldValue('N'), dir: 'sig_' + b.getFieldValue('R'), id };
+      case 'c_turn': return { type: 'c_turn', way: b.getFieldValue('W'), id };
       case 'c_drive_alien': return { type: 'c_drive_alien', n: b.getFieldValue('N'), id };
       case 'c_grab': case 'c_drop': case 'c_load_artifact': return { type: b.type, id };
       case 'c_probe': case 'c_clearance': case 'c_catch': case 'c_arms_open': case 'c_launch': return { type: b.type, id };

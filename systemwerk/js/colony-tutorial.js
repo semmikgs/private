@@ -138,7 +138,7 @@
     {
       title: 'Der Rover',
       text: 'Nicht alle Vorkommen sind sichtbar. Der Rover misst Signale verborgener Vorkommen (0–100, je näher, desto stärker) und deckt sie mit einer Bohrprobe auf.',
-      task: 'Baue einen Rover und programmiere ihn: wiederhole, bis „letzte Probe fündig?“ → fahre 2 Felder „zum Eis-Signal“ → nimm Bohrprobe. Finde das verborgene Eis.',
+      task: 'Baue einen Rover und programmiere ihn: wiederhole, bis „letzte Probe fündig?“ → fahre 2 Felder „zum Eis-Signal“ → nimm Bohrprobe. Finde das verborgene Eis. (Nur im Tutorial peilt der Rover selbst – in der Kampagne musst du die Richtung über den Signalvergleich finden.)',
       hint: 'Rover findest du in der Bauleiste. Bausteine: Rubrik „Rover“; „wiederhole bis“ in „Steuerung“; „letzte Probe fündig?“ in „Sensoren“.',
       setup(col) { const b = prep(col, 12); place(col, 'solar', b.x - 2, b.y + 1, 0, { open: true }); place(col, 'battery', b.x - 2, b.y + 2); for (const [dx, dy] of [[7, -4], [8, -4], [7, -3]]) dep(col, b.x + dx, b.y + dy, 'eis', 200, true); col.stock.stahl = 20; col.stock.zelle = 6; col.stats.found = 0; },
       check(col) { const k = col.stats.found || 0; const r = col.entities.find(e => e.kind === 'rover'); return { done: k >= 1, text: k ? 'Eis entdeckt! 🧪' : r ? 'Eis-Signal: ' + col.signal(r, 'eis') : 'Rover bauen' }; }

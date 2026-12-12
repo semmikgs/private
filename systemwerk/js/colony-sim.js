@@ -105,7 +105,7 @@
       unlock: [], goals: ['shuttle', 'entladen', 'staubfrei'], storms: false, events: false, supplySoon: true },
     { title: 'Atemluft', story: 'Die ersten Kolonisten kommen bald. Sie brauchen ein warmes Habitat und Sauerstoff – den liefert die Elektrolyse aus Wasser. Und ab jetzt ziehen Staubstürme auf.',
       unlock: ['habitat', 'electrolysis'], goals: ['warm', 'luft', 'sturm'], storms: true, events: false },
-    { title: 'Expansion', story: 'Die Vorkommen am Landeplatz gehen zur Neige – für die nächsten Missionen reichen sie nicht. Baue einen Rover: Er misst Signale verborgener Vorkommen und findet sie mit Bohrproben.',
+    { title: 'Expansion', story: 'Die Vorkommen am Landeplatz gehen zur Neige – für die nächsten Missionen reichen sie nicht. Baue einen Rover: Er misst Signale verborgener Vorkommen. Finde heraus, in welcher Richtung das Signal stärker wird – und nimm dort eine Bohrprobe.',
       unlock: ['rover'], goals: ['fund', 'neuabbau'], storms: true, events: false },
     { title: 'Nahrung', story: 'Kolonisten wollen essen. Baue ein Gewächshaus, achte auf das richtige Licht – und bringe die Ernte ins Habitat.',
       unlock: ['greenhouse'], goals: ['ernte', 'crew'], storms: true, events: false },
@@ -872,6 +872,11 @@
           else { A.state = 'found'; A.x = p.x; A.y = p.y; }
           A.by = null; e.busy = 8; return;
         }
+        case 'c_turn': {
+          if (e.kind !== 'rover') return err('Nur ein Rover kann sich drehen.');
+          e.rdir = ((e.rdir || 0) + ({ right: 1, left: 5, back: 3 })[n.way] + 6) % 6;
+          e.heading = e.rdir * Math.PI / 3; e.busy = 2; return;
+        }
         case 'c_probe': {
           if (e.kind !== 'rover') return err('Nur ein Rover kann Bohrproben nehmen.');
           e.battery -= 1; e.busy = 10; e.probing = true;
@@ -986,6 +991,7 @@
         case 'c_rocket_cargo': { const R = this.rocket; return R && R.phase === 'landed' ? Object.values(R.cargo).reduce((a, b) => a + b, 0) : 0; }
         case 'c_scan': return e.kind === 'rover' ? this.signal(e, arg) : 0;
         case 'c_found': return !!e.lastProbe;
+        case 'c_heading': return e.rdir || 0;
         case 'c_alien': return e.kind === 'rover' ? this.alienSignal(e) : 0;
         case 'c_carry': return !!(this.artifact && this.artifact.state === 'carried' && this.artifact.by === e.id);
         case 'c_at_artifact': { const A = this.artifact; return !!(A && A.state === 'found' && wd(A.x, A.y, e.x, e.y) <= 0.8); }
@@ -1149,7 +1155,9 @@
         const ang = Math.atan2(HEX.wz(h.x, h.y) - HEX.wz(p.x, p.y), HEX.wx(h.x, h.y) - HEX.wx(p.x, p.y));
         d = ((Math.round(ang / (Math.PI / 3)) % 6) + 6) % 6;
       } else if (d === 'rnd') d = Math.floor(this.rng() * 6);
+      else if (d === 'fwd') d = e.rdir || 0;
       else d = +d;
+      e.rdir = d;   // Rover schaut danach in diese Richtung
       let x = p.x, y = p.y;
       for (let i = 0; i < Math.max(1, Math.min(20, Math.round(n.n || 1))); i++) { const nx = x + DIRS[d].x, ny = y + DIRS[d].y; if (!this.tileAt(nx, ny)) break; x = nx; y = ny; }
       return { x, y };
@@ -1530,7 +1538,7 @@
         shared: this.shared, shareOff: this.shareOff || {}, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
           const o = { id: e.id, kind: e.kind, x: e.x, y: e.y, label: e.label, hp: e.hp, state: e.state, building: e.building };
-          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store', 'pin', 'pout', 'abortAfter', 'arms', 'lastProbe', 'level', 'shape', 'dust', 'food', 'plants']) if (e[k] !== undefined) o[k] = e[k];
+          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store', 'pin', 'pout', 'abortAfter', 'arms', 'lastProbe', 'level', 'shape', 'dust', 'food', 'plants', 'rdir']) if (e[k] !== undefined) o[k] = e[k];
           return o;
         })
       };
@@ -1612,7 +1620,7 @@
     { id: 'staubfrei', title: 'Staubschutz', text: 'Fange eine Rakete, während ein Solarfeld im Staubbereich steht – ohne dass es verstaubt.', reward: { zelle: 3 },
       hint: 'Solarfeld: falls Rakete landet/startet in der Nähe → einklappen, sonst → ausklappen' },
     { id: 'fund', title: 'Neuland', text: 'Entdecke mit dem Rover 3 neue Vorkommen.', reward: { stahl: 8, zelle: 2 },
-      hint: 'Rover: wiederhole: falls Signal Eis > 0 → fahre 2 Felder zum Eis-Signal, sonst → fahre 4 Felder zufällig · nimm Bohrprobe' },
+      hint: 'Rover: merke Signal in „alt“ · wiederhole: fahre 2 Felder geradeaus · falls Signal < alt → drehe nach rechts · setze alt auf Signal · falls Signal ≥ 90 → nimm Bohrprobe. Kein Signal? Erst in eine zufällige Richtung fahren.' },
     { id: 'neuabbau', title: 'Neue Mine', text: 'Baue 10 Einheiten aus einem neu entdeckten Vorkommen ab.', reward: { stahl: 6 },
       hint: 'Bohrer auf das neue Vorkommen setzen oder die Drohne dorthin schicken.' },
     { id: 'ernte', title: 'Volle Teller', text: 'Bringe 10 Nahrung ins Habitat – per Band oder Drohne.', reward: { zelle: 2, nahrung: 4 },

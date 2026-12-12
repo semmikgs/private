@@ -403,5 +403,21 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   check('Europa: schwaches Licht, kälter, keine Staubstürme', e.sunlight() < m.sunlight() && e.outsideTemp() < m.outsideTemp() - 50 && e.hazards().storms === false);
   const e2 = C.Colony.load(JSON.parse(JSON.stringify(e.serialize())));
   check('Europa bleibt beim Laden Europa', e2.world === 'europa'); }
+
+// 24) Rover-Suche ohne Peil-Baustein: fahren, messen, vergleichen, drehen
+{ const col = new C.Colony({ seed: 7 }); col.stock.stahl += 40; col.stock.zelle += 10;
+  const rv = col.build('rover').entity;
+  let tgt = null; for (let i = 0; i < col.map.tiles.length; i++) { const t = col.map.tiles[i]; if (t && t.hidden && t.dep === 'eis') { tgt = { x: i % col.size, y: Math.floor(i / col.size) }; break; } }
+  rv.x = tgt.x - 6; rv.y = tgt.y + 2; rv.battery = 100;
+  const v = name => ({ type: 'var', name });
+  col.setProgram(rv.id, [c('set', { name: 'alt', value: sens('c_scan', 'eis') }),
+    c('until', { cond: sens('c_found'), body: [
+      c('c_drive_dir', { n: 1, dir: 'fwd' }),
+      c('if', { cond: cmp(sens('c_scan', 'eis'), 'LT', v('alt')), then: [c('c_turn', { way: 'right' })] }),
+      c('set', { name: 'alt', value: sens('c_scan', 'eis') }),
+      c('if', { cond: cmp(sens('c_scan', 'eis'), 'GE', num(90)), then: [c('c_probe')] })] })]);
+  run(col, 3000);
+  check('Rover findet Eis mit Vergleichs-Strategie', (col.stats.found || 0) >= 1, { err: rv.error, sig: col.signal(rv, 'eis') });
+  check('Sensor Fahrtrichtung', col.sensor(rv, 'c_heading') === (rv.rdir || 0)); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);
