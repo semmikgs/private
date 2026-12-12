@@ -7,7 +7,7 @@ const ELTERN_URL = new URL('./', location.href).href;
 const MODI = { abwesend: 'Alle abwesend – Eltern sagen aktiv zu', anwesend: 'Alle anwesend – Eltern sagen aktiv ab' };
 const WT = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
-let ich = null, gid = null, tab = 'termine', D = null, zeigVergangen = false, kalStart = null, auswahl = new Set();
+let ich = null, gid = null, tab = 'start', D = null, zeigVergangen = false, kalStart = null, auswahl = new Set();
 let statZeit = 'saison', statArt = 'alle', statSort = 'quote', spartZeit = 'saison', neueCodes = null;
 
 const rpc = (fn, args) => {
@@ -50,22 +50,29 @@ async function start() {
   $('#unter').textContent = ich.email;
   const gespeichert = localStorage.getItem('anw_t_gruppe');
   if (!gid || !ich.gruppen.some(g => g.id === gid)) gid = (ich.gruppen.find(g => g.id === gespeichert) || ich.gruppen.find(g => g.eigene) || ich.gruppen[0] || {}).id || null;
-  if (!gid && tab !== 'admin' && tab !== 'sparte') tab = 'neu';
+  if (!gid && tab !== 'admin' && tab !== 'sparte') tab = ich.trainer ? 'neu' : (ich.sparte ? 'sparte' : 'neu');
   kopf(); await laden();
 }
 
+const ICON = {
+  start: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  termine: '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1"/><circle cx="3.5" cy="12" r="1"/><circle cx="3.5" cy="18" r="1"/>',
+  kalender: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  spieler: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/>',
+  statistik: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+};
+const HAUPT = [['start', 'Start'], ['termine', 'Termine'], ['kalender', 'Kalender'], ['spieler', 'Spieler'], ['statistik', 'Statistik']];
 function kopf() {
-  const sel = $('#sel-gruppe');
-  sel.hidden = !ich.gruppen.length;
-  sel.innerHTML = ich.gruppen.map(g => `<option value="${g.id}" ${g.id === gid ? 'selected' : ''}>${esc(g.name)}${g.schreiben ? '' : ' (lesen)'}</option>`).join('')
-    + (ich.trainer ? '<option value="+">+ Neue Gruppe</option>' : '');
+  const g = gruppe(), bg = $('#b-gruppe');
+  bg.hidden = !ich.gruppen.length && !ich.trainer;
+  bg.innerHTML = `<span>${esc(g ? g.name : 'Gruppe wählen')}</span>${g && !g.schreiben ? '<small>👁</small>' : ''}<b>▾</b>`;
   $('#b-menu').hidden = false;
-  const tabs = gid ? [['termine', 'Termine'], ['kalender', 'Kalender'], ['spieler', 'Spieler'], ['statistik', 'Statistik'], ['gruppe', 'Gruppe']] : [];
-  if (ich.sparte) tabs.push(['sparte', 'Sparte']);
-  if (ich.admin) tabs.push(['admin', 'Admin']);
-  $('#menu').hidden = false;
-  $('#menu').innerHTML = `<div class="tabs" style="margin:0;flex:1">${tabs.map(([k, v]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+  const tb = $('#tabbar');
+  tb.hidden = !gid; document.body.classList.toggle('mit-tabbar', !!gid);
+  tb.innerHTML = HAUPT.map(([k, v]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${v}</button>`).join('');
 }
+function sheet(html) { $('#sheet-in').innerHTML = html; const d = $('#dlg-sheet'); if (!d.open) d.showModal(); return d; }
+$('#dlg-sheet').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });   // Tipp daneben schließt
 
 async function laden() {
   if (gid && !['sparte', 'admin', 'neu'].includes(tab)) {
@@ -81,23 +88,51 @@ async function laden() {
 
 function zeichnen() {
   kopf();
-  const f = { termine: vTermine, kalender: vKalender, spieler: vSpieler, statistik: vStatistik, gruppe: vGruppe, sparte: vSparte, admin: vAdmin, neu: vNeu }[tab] || vTermine;
+  const f = { start: vStart, termine: vTermine, kalender: vKalender, spieler: vSpieler, statistik: vStatistik, gruppe: vGruppe, sparte: vSparte, admin: vAdmin, neu: vNeu }[tab] || vTermine;
   f();
 }
 
-$('#menu').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; auswahl.clear(); laden(); } });
+function gehe(t) { tab = t; auswahl.clear(); window.scrollTo(0, 0); laden(); }
+$('#tabbar').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) gehe(b.dataset.tab); });
+
+// ☰-Menü: Selteneres (Gruppe, PDF, Sparte, Admin, Konto)
 $('#b-menu').addEventListener('click', () => {
-  $('#info-in').innerHTML = `<h3>Konto</h3><p class="muted">${esc(ich.email)}${ich.sparte ? ' · Spartenleitung' : ''}${ich.admin ? ' · Admin' : ''}</p>
-    <div class="row"><a class="btn" href="/konto/">lehrkram-Konto</a><a class="btn" href="./">Elternansicht</a><button class="btn del" id="b-out">Abmelden</button><button class="btn" id="b-zu">Schließen</button></div>`;
-  $('#dlg-info').showModal();
-  $('#b-out').onclick = () => { L.abmelden(); location.reload(); };
-  $('#b-zu').onclick = () => $('#dlg-info').close();
+  const g = gruppe(), p = (id, ic, t, u, sonst = '') => `<button data-m="${id}" ${sonst}><span class="ic">${ic}</span><span>${t}${u ? `<small>${u}</small>` : ''}</span></button>`;
+  const d = sheet(`<h3 style="margin-bottom:4px">Menü</h3><p class="muted" style="margin:0 0 6px">${esc(ich.email)}${ich.sparte ? ' · Spartenleitung' : ''}${ich.admin ? ' · Admin' : ''}</p>
+    <div class="mlist">
+      ${g ? p('gruppe', '⚙️', 'Gruppe & Einstellungen', 'Name, Trainingszeiten, Modus, Frist, Co-Trainer') : ''}
+      ${g ? p('pdf', '📄', 'Monatsliste (PDF)', 'Anwesenheitsliste im MTV-Layout') : ''}
+      ${g ? p('teilen', '🔗', 'Eltern-Link teilen', '') : ''}
+      ${ich.sparte ? p('sparte', '📊', 'Spartenübersicht', 'alle Gruppen') : ''}
+      ${ich.admin ? p('admin', '🛡️', 'Admin', 'Spartenleitung festlegen') : ''}
+      <a href="./"><span class="ic">👪</span><span>Elternansicht</span></a>
+      <a href="/konto/"><span class="ic">👤</span><span>lehrkram-Konto</span></a>
+      ${p('aus', '↩︎', 'Abmelden', '', 'style="color:var(--red)"')}
+    </div><div class="row" style="margin-top:12px"><button class="btn" data-m="zu">Schließen</button></div>`);
+  $('#sheet-in').querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
+    const m = b.dataset.m; d.close();
+    if (m === 'pdf') monatsDialog();
+    else if (m === 'teilen') teilen(`Zu- und Absagen für ${g.name} (${A.verein.kurz}): ${ELTERN_URL}\nDen persönlichen Code/QR für euer Kind bekommt ihr von mir.`);
+    else if (m === 'aus') { L.abmelden(); location.reload(); }
+    else if (m !== 'zu') gehe(m);
+  });
 });
-$('#sel-gruppe').addEventListener('change', e => {
-  if (e.target.value === '+') { tab = 'neu'; zeichnen(); return; }
-  gid = e.target.value; localStorage.setItem('anw_t_gruppe', gid);
-  if (['neu', 'sparte', 'admin'].includes(tab)) tab = 'termine';
-  laden();
+
+// Gruppenwechsel als große Karten
+$('#b-gruppe').addEventListener('click', () => {
+  const d = sheet(`<h3>Gruppe wählen</h3>
+    ${ich.gruppen.map(g => `<button class="gkarte ${g.id === gid ? 'on' : ''}" data-g="${g.id}"><span class="ic" style="font-size:24px">${g.eigene ? '🤾' : g.schreiben ? '🤝' : '👁'}</span>
+      <span class="grow"><b>${esc(g.name)}</b><small>${g.spieler} Spieler · ${g.modus === 'anwesend' ? 'alle anwesend' : 'Zusage nötig'}${g.eigene ? '' : g.schreiben ? ' · Co-Trainer' : ' · nur lesen (' + esc(g.trainer || '') + ')'}</small></span>${g.id === gid ? '✓' : ''}</button>`).join('')}
+    ${ich.trainer ? '<button class="gkarte" data-g="+"><span class="ic" style="font-size:24px">＋</span><span class="grow"><b>Neue Gruppe anlegen</b></span></button>' : ''}
+    <div class="row" style="margin-top:6px"><button class="btn" data-g="zu">Schließen</button></div>`);
+  $('#sheet-in').querySelectorAll('[data-g]').forEach(b => b.onclick = () => {
+    const v = b.dataset.g; d.close();
+    if (v === 'zu') return;
+    if (v === '+') { tab = 'neu'; zeichnen(); return; }
+    gid = v; localStorage.setItem('anw_t_gruppe', gid);
+    if (['neu', 'sparte', 'admin'].includes(tab)) tab = 'start';
+    laden();
+  });
 });
 
 // ============================================================
@@ -135,7 +170,7 @@ function terminZeile(t) {
   return `<div class="card" data-open="${t.id}" style="cursor:pointer;padding:12px"><div class="term ${t.abgesagt ? 'aus' : ''}">${datumBox(t)}<div class="info">
     <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}${t.modus === 'anwesend' ? '<span class="pill ok" title="alle automatisch anwesend">auto ✓</span>' : ''}</div>
     <div class="titel">${esc(titel(t))}</div><div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
-    ${t.abgesagt ? '' : `<div class="zahl"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span><span class="o">? ${z.offen}</span>${alt ? `<span style="margin-left:auto" class="${z.erf ? '' : 'o'}">${z.erf ? `da ${z.da}/${z.n}` : 'Anwesenheit offen'}</span>` : ''}</div>`}
+    ${t.abgesagt ? '' : `<div class="zahl"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span>${t.modus === 'anwesend' ? '' : `<span class="o">? ${z.offen}</span>`}${alt ? `<span style="margin-left:auto" class="${z.erf ? '' : 'o'}">${z.erf ? `da ${z.da}/${z.n}` : 'Anwesenheit offen'}</span>` : ''}</div>`}
   </div></div></div>`;
 }
 function vTermine() {
@@ -143,7 +178,7 @@ function vTermine() {
   const kommend = D.termine.filter(t => !vorbei(t) || t.datum === heute);
   const alt = D.termine.filter(t => vorbei(t) && t.datum !== heute).reverse();
   const offenAnw = alt.filter(t => !t.abgesagt && zaehle(t).erf === 0 && t.datum >= plusTage(heute, -21));
-  let h = rw() ? `<div class="row" style="margin-bottom:12px"><button class="btn pri" data-neu="training">+ Training</button><button class="btn pri" data-neu="spiel">+ Spiel</button><button class="btn" data-neu="sonstiges">+ Termin</button><button class="btn" data-pdf style="margin-left:auto">Monatsliste (PDF)</button></div>` : `<div class="row" style="margin-bottom:12px"><button class="btn" data-pdf>Monatsliste (PDF)</button></div>`;
+  let h = rw() ? `<div class="row" style="margin-bottom:12px"><button class="btn pri" data-neu="training">+ Training</button><button class="btn pri" data-neu="spiel">+ Spiel</button><button class="btn" data-neu="sonstiges">+ Termin</button></div>` : '';
   if (rw() && offenAnw.length) h += `<div class="card" style="background:#fff4e5;border-color:#f5c27a"><b>Anwesenheit nachtragen</b><div class="muted">${offenAnw.length} Termin(e) der letzten 3 Wochen ohne Anwesenheit:</div>
     <div class="row" style="margin-top:6px">${offenAnw.slice(0, 6).map(t => `<button class="btn sm" data-open="${t.id}">${kurz(t.datum)} ${ART[t.art]}</button>`).join('')}</div></div>`;
   h += kommend.length ? kommend.slice(0, 40).map(terminZeile).join('') : '<div class="card leer">Keine kommenden Termine. Trainings am schnellsten über „Kalender“ → „Regelmäßige Trainings eintragen“.</div>';
@@ -157,6 +192,42 @@ $('#app').addEventListener('click', e => {
   const n = e.target.closest('[data-neu]'); if (n) { terminForm(null, n.dataset.neu); return; }
   if (e.target.closest('[data-pdf]')) monatsDialog();
 });
+
+// ============================================================
+//  Start: Heute / nächster Termin / Offenes
+// ============================================================
+function vStart() {
+  const g = gruppe(), heute = K.today(), n = jetzt();
+  const kommend = D.termine.filter(t => !t.abgesagt && (new Date(t.beginnt) > n || t.datum === heute));
+  const naechster = kommend[0], danach = kommend.slice(1, 4);
+  const offenAnw = rw() ? D.termine.filter(t => !t.abgesagt && vorbei(t) && t.datum !== heute && t.datum >= plusTage(heute, -21) && t.modus !== 'anwesend' && zaehle(t).erf === 0) : [];
+  const nieAng = D.spieler.filter(s => s.aktiv && !s.zuletzt).length;
+  let h = '';
+  if (naechster) {
+    const z = zaehle(naechster), sp = D.spieler.filter(s => s.aktiv);
+    const absagen = sp.filter(s => eff(naechster, s).a === 'nein').map(s => s.anzeige);
+    const offen = naechster.modus === 'anwesend' ? [] : sp.filter(s => !eff(naechster, s).a).map(s => s.anzeige);
+    h += `<div class="card start-k"><div class="muted" style="font-weight:700;margin-bottom:6px">${naechster.datum === heute ? 'Heute' : 'Nächster Termin'}</div>
+      <div class="term" data-open="${naechster.id}" style="cursor:pointer">${datumBox(naechster)}<div class="info">
+        <div class="titel">${esc(titel(naechster))}</div><div class="sub">${esc([zeit(naechster), naechster.ort].filter(Boolean).join(' · '))}</div>
+        <div class="zahl" style="font-size:16px"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span>${naechster.modus === 'anwesend' ? '<span class="pill ok">auto ✓</span>' : `<span class="o">? ${z.offen}</span>`}</div></div></div>
+      ${absagen.length ? `<div class="hinweis" style="font-size:13px">Abgesagt: ${esc(absagen.join(', '))}</div>` : ''}
+      ${offen.length ? `<div class="hinweis" style="font-size:13px">Ohne Rückmeldung: ${esc(offen.join(', '))}</div>` : ''}
+      <div class="row" style="margin-top:10px"><button class="btn pri sm" data-open="${naechster.id}">${naechster.datum === heute && rw() ? 'Anwesenheit / Details' : 'Details'}</button>
+        ${rw() && offen.length ? `<button class="btn sm" id="s-erinn">Erinnerung teilen</button>` : ''}</div></div>`;
+    if (rw() && offen.length) setTimeout(() => { const b = $('#s-erinn'); if (b) b.onclick = () => teilen(`${A.verein.kurz} ${g.name}: ${ART[naechster.art]} ${K.wd(naechster.datum)} ${naechster.datum.slice(8, 10)}.${naechster.datum.slice(5, 7)}.${naechster.beginn ? ' um ' + (naechster.treffpunkt || naechster.beginn) + ' Uhr' : ''}\nNoch keine Rückmeldung: ${offen.join(', ')}\nBitte kurz zu- oder absagen: ${ELTERN_URL}`); });
+  } else h += `<div class="card leer">Keine kommenden Termine.${rw() ? ' Trainings anlegen über „Kalender“.' : ''}</div>`;
+  if (offenAnw.length) h += `<div class="card" style="background:#fff4e5;border-color:#f5c27a"><b>Anwesenheit nachtragen</b>
+    <div class="row" style="margin-top:6px">${offenAnw.slice(0, 8).map(t => `<button class="btn sm" data-open="${t.id}">${kurz(t.datum)} ${ART[t.art]}</button>`).join('')}</div></div>`;
+  if (rw()) h += `<div class="schnell" style="margin-bottom:12px">
+      <button data-neu="training"><span>＋</span>Training</button><button data-neu="spiel"><span>🤾</span>Spiel</button>
+      <button data-s="kalender"><span>📅</span>Trainings planen</button><button data-s="pdf"><span>📄</span>Monatsliste</button></div>`;
+  if (danach.length) h += `<div class="wk">Danach</div>` + danach.map(terminZeile).join('');
+  if (rw() && nieAng) h += `<div class="card" data-s="spieler" style="cursor:pointer"><b>${nieAng} Familie(n) noch nicht angemeldet</b><div class="muted">QR-Karten unter „Spieler“ drucken oder Links teilen ›</div></div>`;
+  if (!D.spieler.length && rw()) h += `<div class="card" data-s="spieler" style="cursor:pointer;border:2px dashed var(--red)"><b>Erste Schritte</b><div class="muted">1. ☰ → Gruppe: Trainingszeiten + Modus · 2. Spieler anlegen + QR-Karten · 3. Kalender: Trainings eintragen ›</div></div>`;
+  $('#app').innerHTML = h;
+  $('#app').querySelectorAll('[data-s]').forEach(b => b.onclick = () => b.dataset.s === 'pdf' ? monatsDialog() : gehe(b.dataset.s));
+}
 
 // ---------- Termin-Detail: Zu-/Absagen + Anwesenheit ----------
 function terminDetail(tid) {
@@ -458,7 +529,7 @@ function vStatistik() {
       <div><b>${pct((sum.ja + sum.nein) / sum.termine)}</b><span>Rückmeldequote</span></div>
       <div><b>${sum.erf ? pct(sum.da / sum.erf) : '–'}</b><span>Anwesenheit (erfasst)</span></div>
       <div><b>${sum.spaet}</b><span>kurzfristige Absagen</span></div></div></div>`;
-  h += `<div class="card"><div class="row"><b class="grow">Spieler</b><button class="btn sm" data-pdf>Monatsliste (PDF)</button><button class="btn sm" id="b-csv">CSV</button></div>
+  h += `<div class="card"><div class="row"><b class="grow">Spieler</b><button class="btn sm" id="b-csv">CSV</button></div>
     <table class="list sortbar"><tr><th data-so="name">Name</th><th class="c">Term.</th><th class="c" style="color:var(--ok)">✓</th><th class="c" data-so="nein" style="color:var(--red)">✗</th><th class="c" data-so="offen">?</th><th class="c">da</th><th data-so="quote">Quote ▾</th></tr>
     ${rows.map(r => `<tr><td><b>${esc(r.s.anzeige)}</b>${r.spaet ? ` <span class="pill warn" title="kurzfristige Absagen">${r.spaet}× kurzfr.</span>` : ''}</td><td class="c">${r.termine}</td><td class="c">${r.ja}</td><td class="c">${r.nein}</td><td class="c">${r.offen}</td><td class="c">${r.erf ? r.da + '/' + r.erf : '–'}</td>
       <td><div class="row" style="gap:6px;flex-wrap:nowrap"><div class="bar grow ${r.quote < .5 ? 'rot' : ''}"><i style="width:${Math.round(r.quote * 100)}%"></i></div><span class="muted" style="width:38px;text-align:right">${r.termine ? Math.round(r.quote * 100) + '%' : '–'}</span></div></td></tr>`).join('') || '<tr><td colspan="7" class="muted">Keine Daten im Zeitraum.</td></tr>'}</table>
@@ -661,7 +732,7 @@ function vGruppe() {
   $('#b-link').onclick = () => teilen(`Zu- und Absagen für ${g.name} (${A.verein.kurz}): ${ELTERN_URL}\nDen persönlichen Code/QR für euer Kind bekommt ihr von mir.`);
   if ($('#b-gr-del')) $('#b-gr-del').onclick = e => knopf(e.target, async () => {
     if (prompt(`Zum Löschen den Gruppennamen eingeben: ${g.name}`) !== g.name) return toast('Abgebrochen');
-    await rpc('anw_t_gruppe_loeschen', { p_id: gid }); gid = null; tab = 'termine'; await start(); toast('Gruppe gelöscht');
+    await rpc('anw_t_gruppe_loeschen', { p_id: gid }); gid = null; tab = 'start'; await start(); toast('Gruppe gelöscht');
   });
 }
 

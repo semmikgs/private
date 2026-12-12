@@ -1,7 +1,7 @@
 /* Elternseite: Anmelden mit Code (QR), Zu-/Absagen, Mannschaft sehen */
 (function () {
 'use strict';
-const { $, esc, toast, rpcAnon, ARTPILL, ART, GRUENDE, titel, zeit, kurz, zeitpunkt, datumBox, wochenStart, plusTage, monat } = window.ANW;
+const { $, esc, toast, rpcAnon, ARTPILL, ART, GRUENDE, titel, zeit, wdLang, kurz, zeitpunkt, datumBox, wochenStart, plusTage, monat } = window.ANW;
 const K = window.Kal;
 const LS_CODES = 'anw_codes', LS_AKTIV = 'anw_aktiv', LS_CACHE = 'anw_cache_';
 
@@ -146,7 +146,7 @@ function kalender() {
   return h + `</div><div class="legend"><span><i style="border:2px solid var(--red)"></i>Training offen</span><span><i style="background:var(--dark)"></i>Spiel offen</span>
     <span><i style="background:var(--ok)"></i>zugesagt</span><span><i style="background:var(--red)"></i>abgesagt</span><span><i style="background:#eee"></i>fällt aus</span>
     <span><i style="background:repeating-linear-gradient(135deg,#ddd 0 3px,#f8f8f8 3px 6px)"></i>Ferien/Feiertag</span></div>
-    <p class="hinweis">Tag antippen, um zum Termin zu springen.</p></div>`;
+    <p class="hinweis">Termintag antippen = schnell zu- oder absagen.</p></div>`;
 }
 
 function zeichnen() {
@@ -171,19 +171,61 @@ async function antworten(tid, antwort, grund, notiz) {
     toast(antwort === 'ja' ? '✓ Zugesagt' : antwort === 'nein' ? (r.spaet ? 'Abgesagt (kurzfristig)' : 'Abgesagt') : auto(daten.termine.find(x => x.id === tid) || {}) ? '✓ Wieder dabei' : 'Rückmeldung zurückgenommen');
   } catch (e) { toast(e.message); }
   await aktualisieren();
+  if ($('#dlg-tag').open && tagOffen) tagInhalt(tagOffen);
 }
+
+// ---------- Kalender: Tag antippen → kurzes Overlay zum Zu-/Absagen ----------
+let tagOffen = null;
+function tagInhalt(datum) {
+  tagOffen = datum;
+  const ts = daten.termine.filter(t => t.datum === datum);
+  $('#tag-titel').textContent = wdLang(datum) + ', ' + datum.slice(8, 10) + '.' + datum.slice(5, 7) + '.';
+  $('#tag-in').innerHTML = ts.map(t => {
+    const st = status(t), m = t.meine || {}, a = effA(t, m.antwort || null), zu = t.abgesagt || st.vorbei;
+    return `<div class="tag-t" data-tt="${t.id}">
+      <div class="row" style="gap:6px"><b class="grow">${esc(titel(t))}</b>${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}</div>
+      <div class="sub muted">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
+      ${zu ? `<div class="hinweis">${t.abgesagt ? 'Dieser Termin fällt aus.' : 'Termin hat schon begonnen.'}</div>` : `
+      <div class="antw"><button class="ja ${a === 'ja' ? 'on' : ''}" data-ta="ja" ${st.nachFrist && a !== 'ja' ? 'disabled' : ''}>✓ Dabei${!m.antwort && auto(t) ? ' (auto)' : ''}</button>
+        <button class="nein ${a === 'nein' ? 'on' : ''}" data-ta="nein">✗ Absage</button></div>
+      ${a === 'nein' ? `<div class="hinweis">Grund (freiwillig, sieht nur der Trainer):</div><div class="chips" style="margin:4px 0 0">${Object.entries(GRUENDE).map(([k, v]) => `<button data-tg="${k}" class="${m.grund === k ? 'on' : ''}">${v}</button>`).join('')}</div>` : ''}
+      <div class="hinweis ${st.nachFrist ? 'warn' : ''}">${auto(t) ? '🟢 automatisch angemeldet – nur bei Verhinderung absagen' : '⚪ bitte aktiv zusagen'}${st.nachFrist ? ' · Frist abgelaufen, nur noch Absage' : ' · bis ' + esc(zeitpunkt(t.frist)) + ' Uhr'}</div>`}
+    </div>`;
+  }).join('');
+}
+function tagOverlay(datum) {
+  if (!daten.termine.some(t => t.datum === datum)) return;
+  tagInhalt(datum); $('#dlg-tag').showModal();
+}
+$('#tag-in').addEventListener('click', e => {
+  const box = e.target.closest('[data-tt]'); if (!box) return;
+  const t = daten.termine.find(x => x.id === box.dataset.tt); if (!t) return;
+  if (offline) { toast('Keine Verbindung.'); return; }
+  const alt = t.meine && t.meine.antwort, nf = status(t).nachFrist;
+  const g = e.target.closest('[data-tg]');
+  if (g) return antworten(t.id, 'nein', t.meine && t.meine.grund === g.dataset.tg ? null : g.dataset.tg, t.meine && t.meine.notiz);
+  const b = e.target.closest('[data-ta]'); if (!b || b.disabled) return;
+  if (b.dataset.ta === 'ja') {
+    if (auto(t)) { if (alt === 'nein') return antworten(t.id, null); toast('Ist schon zugesagt (automatisch).'); return; }
+    return antworten(t.id, alt === 'ja' && !nf ? null : 'ja');
+  }
+  if (alt === 'nein') { if (!auto(t) && !nf) return antworten(t.id, null); return; }
+  antworten(t.id, 'nein');
+});
+$('#tag-zu').addEventListener('click', () => $('#dlg-tag').close());
+$('#tag-liste').addEventListener('click', () => {
+  const t = daten.termine.find(x => x.datum === tagOffen); $('#dlg-tag').close(); if (!t) return;
+  ansicht = 'liste'; zeichnen();
+  const el = document.getElementById('t-' + t.id); el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.style.boxShadow = '0 0 0 3px #2563eb'; setTimeout(() => el.style.boxShadow = '', 1800);
+});
+$('#dlg-tag').addEventListener('click', e => { if (e.target === e.currentTarget) e.currentTarget.close(); });
 
 $('#app').addEventListener('click', e => {
   const v = e.target.closest('[data-v]'); if (v) { ansicht = v.dataset.v; zeichnen(); return; }
   const k = e.target.closest('[data-kind]'); if (k) { aktiv = k.dataset.kind; schreib(LS_AKTIV, aktiv); const c = lies(LS_CACHE + aktiv, null); daten = c && c.d; zeichnen(); aktualisieren(); return; }
   const tag = e.target.closest('[data-tag]');
-  if (tag) {
-    const t = daten.termine.find(x => x.datum === tag.dataset.tag);
-    if (!t) return;
-    ansicht = 'liste'; zeichnen();
-    const el = document.getElementById('t-' + t.id); el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    el.style.boxShadow = '0 0 0 3px #2563eb'; setTimeout(() => el.style.boxShadow = '', 1800); return;
-  }
+  if (tag) { tagOverlay(tag.dataset.tag); return; }
   const karte = e.target.closest('[data-t]'); if (!karte) return;
   const tid = karte.dataset.t, t = daten.termine.find(x => x.id === tid);
   if (e.target.closest('[data-team]')) { offenTeam.has(tid) ? offenTeam.delete(tid) : offenTeam.add(tid); zeichnen(); return; }

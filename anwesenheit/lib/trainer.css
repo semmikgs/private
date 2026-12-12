@@ -1,4 +1,3 @@
-.menu{position:sticky;top:59px;z-index:4;background:#fff;border-bottom:1px solid var(--line);display:flex;gap:6px;padding:8px 14px;overflow-x:auto;flex-wrap:wrap;justify-content:flex-end}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
 .seg button{border:0;background:#fff;padding:7px 10px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;color:var(--muted);min-width:36px}
 .seg button+button{border-left:1px solid var(--line)}
@@ -33,7 +32,34 @@
 .karte .g{font-size:9pt;color:#555}
 .karte .cd{font:700 11pt ui-monospace,Menlo,monospace;color:var(--red);margin-top:2mm;letter-spacing:.5px}
 .karte .h{font-size:8pt;color:#555;margin-top:2mm;line-height:1.3}
-#sel-gruppe{max-width:320px;text-overflow:ellipsis}
-@media(max-width:600px){header h1{font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}header h1 small{display:none}#sel-gruppe{max-width:44vw;font-size:13px}header img{height:34px}}
+
+@media(max-width:600px){header h1{font-size:14px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}header h1 small{display:none}.gwahl{font-size:13px}header img{height:34px}}
 .seg button.on.auto.j{background:#bfe5cd;color:#14632f}
 .seg button.on.auto.n{background:#f6c3c8;color:#8a0c1f}
+/* Kopf: Gruppenwahl */
+.gwahl{display:flex;align-items:center;gap:6px;max-width:46vw;border:1px solid var(--line);background:var(--pink);color:var(--red);border-radius:12px;padding:7px 11px;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.gwahl span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+/* Untere Tab-Leiste wie eine App */
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--line);display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom);box-shadow:0 -4px 14px rgba(0,0,0,.06)}
+.tabbar button{flex:1;max-width:130px;border:0;background:none;padding:7px 2px 6px;font:inherit;font-size:11px;font-weight:700;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+.tabbar button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabbar button.on{color:var(--red)}
+body.mit-tabbar main{padding-bottom:90px}
+body.mit-tabbar footer{padding-bottom:90px}
+body.mit-tabbar .selbar{bottom:76px}
+/* Auswahl-Blatt (Gruppen, Menü) */
+dialog.sheet{margin:auto auto 0;width:100%;max-width:560px;border-radius:18px 18px 0 0;max-height:85vh}
+@media(min-width:700px){dialog.sheet{margin:auto;border-radius:16px}}
+.mlist button,.mlist a{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:13px 4px;font:inherit;font-size:16px;color:var(--ink);cursor:pointer;text-decoration:none}
+.mlist .ic{width:34px;height:34px;border-radius:10px;background:var(--bg);display:flex;align-items:center;justify-content:center;flex:none;font-size:17px}
+.mlist small{display:block;color:var(--muted);font-size:12px}
+.gkarte{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:2px solid var(--line);border-radius:14px;background:#fff;padding:12px;margin-bottom:8px;font:inherit;cursor:pointer;color:var(--ink)}
+.gkarte.on{border-color:var(--red);background:var(--pink)}
+.gkarte b{font-size:16px}.gkarte small{display:block;color:var(--muted);font-size:12px}
+/* Start */
+.start-k{border-left:4px solid var(--red)}
+.schnell{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+@media(min-width:600px){.schnell{grid-template-columns:repeat(4,1fr)}}
+.schnell button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px 6px;font:inherit;font-weight:700;font-size:14px;cursor:pointer;color:var(--ink)}
+.schnell button span{display:block;font-size:20px;margin-bottom:2px}
+body.mit-tabbar #toast{bottom:86px}

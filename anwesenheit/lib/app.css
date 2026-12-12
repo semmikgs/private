@@ -109,3 +109,9 @@ footer a{color:var(--muted)}
   header,main,footer,nav,#toast,dialog{display:none!important}
   #druck{display:block}
 }
+/* Overlay „Tag“ (Eltern-Kalender) */
+dialog.sheet{margin:auto auto 0;width:100%;max-width:520px;border-radius:18px 18px 0 0}
+@media(min-width:700px){dialog.sheet{margin:auto;border-radius:16px}}
+.tag-t{border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.tag-t .antw{margin-top:8px}
+.day.mehr.ja,.day.mehr.nein{box-shadow:inset 0 -4px 0 var(--warn)}
