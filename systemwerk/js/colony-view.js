@@ -456,7 +456,7 @@
         const noise = Math.abs((Math.sin(q * 12.9898 + r * 78.233) * 43758.5453) % 1);
         tmp.copy(cA).lerp(cB, noise * 0.6).lerp(cD, Math.max(0, 0.5 - t.h) * 0.8);
         if (t.type === 'rock') tmp.lerp(cR, 0.75);
-        if (EU) { const ln = Math.abs(Math.sin(q * 0.31 + r * 0.17) + Math.sin(q * 0.07 - r * 0.23) * 1.3); if (ln < 0.12) tmp.lerp(cL, 0.55 * (1 - ln / 0.12)); }
+        if (EU) { const ln = Math.abs(Math.sin(q * 0.31 + r * 0.17) + Math.sin(q * 0.07 - r * 0.23) * 1.3); if (ln < 0.05) tmp.lerp(cL, 0.4 * (1 - ln / 0.05)); }
         const start = pos.length / 3;
         const top = tmp.clone(), rim = tmp.clone().multiplyScalar(0.9), side = tmp.clone().multiplyScalar(0.62);
         // Oberseite: Mitte hell, Rand etwas dunkler → Raster gut erkennbar
@@ -490,7 +490,9 @@
         this.outer.rotation.x = -Math.PI / 2; this.outer.receiveShadow = true; this.scene.add(this.outer);
       }
       const mid = W(col.map.center, col.map.center);
-      this.outer.position.set(mid.x, EDGE_H - 0.35, mid.z);
+      let minH = EDGE_H; for (const t of col.map.tiles) if (t) minH = Math.min(minH, t.h * HS);
+      this.outer.position.set(mid.x, Math.min(EDGE_H - 0.35, minH - 0.4), mid.z);   // unter dem tiefsten Krater
+      this.outer.material.color.set(col.world === 'europa' ? 0x8fa9bf : 0x7a3412);
       this.fogVersion = -1;
       // Felsen
       this.rocks = new T.Group();
@@ -1052,15 +1054,21 @@
           bands.forEach((c, i) => { x.fillStyle = c; x.fillRect(0, i * 128 / bands.length, 256, 128 / bands.length + 1); });
           x.fillStyle = '#b5523a'; x.beginPath(); x.ellipse(170, 80, 18, 9, 0, 0, Math.PI * 2); x.fill();
           const tex = new T.CanvasTexture(cv);
-          this.jupiter = new T.Mesh(new T.SphereGeometry(30, 48, 24), new T.MeshBasicMaterial({ map: tex, fog: false }));
-          this.jupiter.rotation.z = 0.05; this.scene.add(this.jupiter);
+          // Jupiter steht groß über dem Horizont: als Bild am oberen Bildrand, über der fernen Eiswüste
+          const disc = document.createElement('canvas'); disc.width = disc.height = 256; const d = disc.getContext('2d');
+          d.save(); d.beginPath(); d.arc(128, 128, 120, 0, Math.PI * 2); d.clip(); d.drawImage(cv, 0, 0, 256, 128, -20, 0, 296, 256);
+          const shade = d.createRadialGradient(90, 90, 20, 128, 128, 130); shade.addColorStop(0, 'rgba(0,0,0,0)'); shade.addColorStop(1, 'rgba(0,0,10,0.75)'); d.fillStyle = shade; d.fillRect(0, 0, 256, 256); d.restore();
+          const glow = d.createRadialGradient(128, 128, 118, 128, 128, 128); glow.addColorStop(0, 'rgba(255,235,200,0.5)'); glow.addColorStop(1, 'rgba(255,235,200,0)'); d.fillStyle = glow; d.beginPath(); d.arc(128, 128, 128, 0, Math.PI * 2); d.fill();
+          this.jupiter = new T.Sprite(new T.SpriteMaterial({ map: new T.CanvasTexture(disc), depthTest: false, depthWrite: false, fog: false, transparent: true, opacity: 0.85, toneMapped: false }));
+          this.jupiter.renderOrder = 999; this.camera.add(this.jupiter); if (!this.camera.parent) this.scene.add(this.camera);
           const st = new T.BufferGeometry(), pts = [];
           for (let i = 0; i < 900; i++) { const a = Math.random() * Math.PI * 2, e = Math.random() * 1.2 + 0.1, R = 260; pts.push(Math.cos(a) * Math.cos(e) * R, Math.sin(e) * R, Math.sin(a) * Math.cos(e) * R); }
           st.setAttribute('position', new T.Float32BufferAttribute(pts, 3));
           this.stars = new T.Points(st, new T.PointsMaterial({ color: 0xffffff, size: 1.2, sizeAttenuation: false, fog: false })); this.scene.add(this.stars);
         }
-        this.jupiter.position.set(this.target.x - 120, 55, this.target.z - 140); this.jupiter.rotation.y += 0.0004;
-        this.stars.position.copy(this.target);
+        const zz = this.zoom, asp = this._w / this._h;
+        this.jupiter.scale.setScalar(zz * 0.55); this.jupiter.position.set(zz * asp * 0.62, zz * 0.72, -60);
+        this.stars.visible = false;
       }
       this.scene.background = sky;
       this.scene.fog.color.copy(sky);
