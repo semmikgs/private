@@ -10,6 +10,7 @@
   /* ---------- Konstanten ---------- */
   const REF_IN = 20, SILO_CAP = 60, DEPOT_CAP = 80;
   // Basislager in Ausbaustufen: 40 / 60 / 80 je Sorte
+  const BLAST_R = 7, BLAST_ALT = 36;   // Staubwolke der Rakete: Radius (Felder) und Höhe, ab der sie entsteht
   const BASE_CAPS = [0, 40, 60, 80], BASE_UP = { 2: { stahl: 15, zelle: 4 }, 3: { stahl: 30, zelle: 8, silizium: 6 } };
   // Anschlüsse: je Gebäude genau ein Eingang und ein Ausgang (Richtung 0–5)
   const PORTS = { drill: { out: 0 }, refinery: { in: 3, out: 0 }, silo: { in: 3, out: 0 }, depot: { in: 3, out: 0 }, base: { in: 3, out: 0 } };
@@ -106,7 +107,7 @@
       unlock: [], goals: ['autark'], storms: true, events: true }
   ];
   const ALWAYS = ['base'];
-  Object.assign(C, { REF_IN, SILO_CAP, DEPOT_CAP, BASE_CAPS, BASE_UP, PORTS, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
+  Object.assign(C, { BLAST_R, BLAST_ALT, REF_IN, SILO_CAP, DEPOT_CAP, BASE_CAPS, BASE_UP, PORTS, MOB, siloTotal, SOL, RES, RAW, RECIPES, KINDS, DIFF, TARGETS, DIRS, EVENTS, TECH, CHAPTERS });
 
   function mulberry32(a) {
     return function () {
@@ -381,7 +382,7 @@
       const light = this.daylight() * (this.storm ? 0.15 : 1);
       for (const e of this.entities) {
         if (e.building) continue;
-        if (e.kind === 'solar' && e.open && e.hp > 0) p += 0.55 * (this.has('solar2') ? 1.3 : 1) * light * e.hp / 100;
+        if (e.kind === 'solar' && e.open && e.hp > 0) p += 0.55 * (this.has('solar2') ? 1.3 : 1) * light * e.hp / 100 * (1 - 0.8 * (e.dust || 0) / 100);   // Staub schluckt Licht
         if (e.kind === 'rtg' && e.hp > 0) p += 0.4 * e.hp / 100;
         if (e.kind === 'solar' && e.open && this.storm && e.hp > 0) {
           e.hp = Math.max(0, e.hp - this.diff.damage);
@@ -638,7 +639,7 @@
         case 'c_panels': {
           if (e.kind !== 'solar') return err('Nur ein Solarfeld kann sich ein- und ausklappen.');
           const open = n.state === 'out';
-          if (e.open !== open) { e.open = open; e.anim = { start: this.tick, open }; e.busy = 5; } else e.busy = 1;
+          if (e.open !== open) { e.open = open; e.anim = { start: this.tick, open }; e.busy = 5; if (open && e.dust) e.dust = Math.round(e.dust * 0.3); } else e.busy = 1;   // Einfahren schüttelt Staub ab
           return;
         }
         case 'c_heat': {
@@ -918,6 +919,8 @@
         case 'c_temp_in': return e.kind === 'habitat' ? Math.round(e.temp * 10) / 10 : 0;
         case 'c_temp_out': return Math.round(this.outsideTemp());
         case 'c_open': return !!e.open;
+        case 'c_dust': return Math.round(e.dust || 0);
+        case 'c_rocket_near': { const R = this.rocket, tw = this.tower(); return !!(R && tw && ['wait', 'descent', 'abort', 'launch', 'leave'].includes(R.phase) && wd(e.x, e.y, tw.x, tw.y) <= BLAST_R); }
         case 'c_item': return !!e.item;
         case 'c_item_is': return !!e.item && e.item.res === arg;
         case 'c_lamp_on': return !!e.lamp;
@@ -1164,6 +1167,26 @@
         return;
       }
     }
+    // Triebwerksstaub: Bei Landung und Start (unter 36 m) wirbelt der Gegenschub Staub auf.
+    // Offene Solarfelder im Umkreis verschmutzen (weniger Strom) und nehmen Schaden – eingefahrene sind geschützt.
+    rocketBlast() {
+      const R = this.rocket, tw = this.tower();
+      for (const e of this.entities) if (e.kind === 'solar' && e.dust > 0 && e.open && !this.storm) e.dust = Math.max(0, e.dust - 0.02);   // Wind räumt langsam ab
+      this.blast = null;
+      if (!R || !tw || !['descent', 'abort', 'launch', 'leave'].includes(R.phase) || R.alt > BLAST_ALT) return;
+      const k = 1 - R.alt / BLAST_ALT;
+      this.blast = { x: tw.x, y: tw.y, k };
+      let hit = 0;
+      for (const e of this.entities) {
+        if (e.kind !== 'solar' || e.building || !e.open || e.hp <= 0) continue;
+        const d = wd(e.x, e.y, tw.x, tw.y); if (d > BLAST_R) continue;
+        const f = k * (1 - d / (BLAST_R + 1));
+        e.dust = Math.min(100, (e.dust || 0) + 4 * f);
+        e.hp = Math.max(0, e.hp - 0.35 * f * this.diff.damage);
+        hit++;
+      }
+      if (hit && R.blastWarned !== R.t) { R.blastWarned = R.t; this.note('🌪 Triebwerksstaub! ' + hit + ' offene Solarfelder in Turmnähe verschmutzen – vor Landung und Start einfahren.', 'warn'); this.stats.blastHits = (this.stats.blastHits || 0) + 1; }
+    }
     rocketLanded(caught) {
       const R = this.rocket, b = this.base(), tw = this.tower();
       R.phase = 'landed'; R.alt = 0; R.t = this.tick;
@@ -1274,6 +1297,7 @@
       this.updateWeather();
       this.updateEvents();
       this.updateSupply();
+      this.rocketBlast();
       this.updateEnergy();
       this.updateBelts();
       this.updateReveal();
@@ -1306,7 +1330,7 @@
         shared: this.shared, shareOff: this.shareOff || {}, explored: Array.from(this.explored).join(''),
         entities: this.entities.map(e => {
           const o = { id: e.id, kind: e.kind, x: e.x, y: e.y, label: e.label, hp: e.hp, state: e.state, building: e.building };
-          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store', 'pin', 'pout', 'abortAfter', 'arms', 'lastProbe', 'level', 'shape']) if (e[k] !== undefined) o[k] = e[k];
+          for (const k of ['battery', 'cargo', 'buffer', 'res', 'open', 'input', 'output', 'outN', 'temp', 'heat', 'crashed', 'draft', 'dirty', 'dir', 'item', 'lamp', 'own', 'store', 'pin', 'pout', 'abortAfter', 'arms', 'lastProbe', 'level', 'shape', 'dust']) if (e[k] !== undefined) o[k] = e[k];
           return o;
         })
       };

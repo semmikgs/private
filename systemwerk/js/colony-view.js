@@ -644,6 +644,39 @@
         this.tracks.push(m);
       }
     }
+    // Staubwolke der Rakete: Wolken rollen vom Startplatz nach außen, Warnring zeigt den Staubbereich
+    updateBlast(dt) {
+      const col = this.col, R = col.rocket, tw = col.tower();
+      if (!this.blastRing) {
+        this.blastRing = new T.Mesh(new T.RingGeometry(C.BLAST_R - 0.12, C.BLAST_R + 0.05, 64), new T.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.5, depthWrite: false, side: T.DoubleSide }));
+        this.blastRing.rotation.x = -Math.PI / 2; this.scene.add(this.blastRing);
+        this.puffs = []; this.puffGeo = new T.IcosahedronGeometry(1, 1);
+      }
+      const warn = R && tw && ['wait', 'descent', 'abort', 'launch', 'leave'].includes(R.phase);
+      this.blastRing.visible = !!warn;
+      if (warn) { const w = W(tw.x, tw.y); this.blastRing.position.set(w.x + 0.75, this.tileHeight(tw.x, tw.y) + 0.06, w.z); this.blastRing.material.opacity = col.blast ? 0.75 : 0.25 + 0.2 * Math.sin(this.time * 3); }
+      // neue Wolken
+      if (col.blast && tw) {
+        const w = W(tw.x, tw.y), h = this.tileHeight(tw.x, tw.y), n = Math.ceil(col.blast.k * 6 * Math.min(2, dt * 60));
+        for (let i = 0; i < n; i++) {
+          let p = this.puffs.find(q => !q.visible);
+          if (!p) { if (this.puffs.length > 160) break; p = new T.Mesh(this.puffGeo, new T.MeshLambertMaterial({ color: 0xc4703a, transparent: true, opacity: 0.5, depthWrite: false })); this.scene.add(p); this.puffs.push(p); }
+          const a = Math.random() * Math.PI * 2, sp = 2.5 + Math.random() * 3 * col.blast.k;
+          p.position.set(w.x + 0.75 + Math.cos(a) * 0.3, h + 0.2, w.z + Math.sin(a) * 0.3);
+          p.userData = { vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: 0.3 + Math.random() * 0.6, age: 0, life: 1.6 + Math.random() * 1.2, s: 0.25 + Math.random() * 0.25 };
+          p.visible = true;
+        }
+      }
+      for (const p of this.puffs || []) {
+        if (!p.visible) continue;
+        const u = p.userData; u.age += dt;
+        if (u.age > u.life) { p.visible = false; continue; }
+        const k = u.age / u.life;
+        p.position.x += u.vx * dt * (1 - k * 0.7); p.position.z += u.vz * dt * (1 - k * 0.7); p.position.y += u.vy * dt;
+        p.scale.setScalar(u.s * (1 + k * 3.5));
+        p.material.opacity = 0.55 * (1 - k);
+      }
+    }
     fadeTracks() {
       if (!this.tracks) return;
       for (const m of this.tracks) { const age = this.time - m.userData.born; m.material.opacity = Math.max(0, 0.5 * (1 - age / 90)); m.visible = m.material.opacity > 0.01; }
@@ -785,7 +818,11 @@
           P.pivot.rotation.z += ((open ? sunTilt : 0) - P.pivot.rotation.z) * 0.12;
           const sc = open ? 1 : 0.45;
           P.pivot.scale.x += (sc - P.pivot.scale.x) * 0.12; P.pivot.scale.z += (sc - P.pivot.scale.z) * 0.12;
-          P.panel.material = e.hp <= 0 ? M.panelBroken : M.panel;
+          // Staub färbt das Paneel rotbraun
+          const dk = Math.round((e.dust || 0) / 10);
+          if (e.hp <= 0) P.panel.material = M.panelBroken;
+          else if (!dk) P.panel.material = M.panel;
+          else { if (!P.dustMat) P.dustMat = M.panel.clone(); if (u.dk !== dk) { u.dk = dk; P.dustMat.color.copy(M.panel.color).lerp(new T.Color(0xa0522d), Math.min(0.85, dk / 11)); } P.panel.material = P.dustMat; }
         }
         if (e.kind === 'battery') { const k = col.grid.stored / col.grid.cap; P.bar.scale.y = Math.max(0.05, k); P.bar.position.y = 0.05 + 0.15 * k; }
         if (e.kind === 'refinery') { const on = e.action && e.action.type === 'c_process' && e.busy > 0 && e.recipe; P.win.material.emissiveIntensity = on ? 1.2 + Math.sin(t * 6) * 0.3 : 0.05; }
@@ -950,7 +987,7 @@
         this.dust.position.set(this.target.x, this.target.y, this.target.z);
       }
       this.syncEntities(selectedId);
-      this.updateFx(dt); this.fadeTracks();
+      this.updateFx(dt); this.fadeTracks(); this.updateBlast(dt);
       this.renderer.render(this.scene, this.camera);
     }
   }

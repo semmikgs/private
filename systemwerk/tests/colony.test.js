@@ -309,5 +309,18 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   const yb = col.build('belt', b.x + 2, b.y + 2, 0, 'y'); run(col, 4);
   check('Y-Zusammenführung baubar', yb.ok && yb.entity.shape === 'y');
   check('Basis Stufe 1 = 40', col.baseCap() === 40); }
+
+// 19) Triebwerksstaub: offene Solarfelder nahe dem Turm verschmutzen, eingefahrene nicht
+{ const col = new C.Colony({ seed: 3 }); col.stock.stahl = 40; col.stock.zelle = 12;
+  const tw = col.tower();
+  for (const [x, y] of [[tw.x + 2, tw.y], [tw.x + 2, tw.y + 1]]) { const t = col.tileAt(x, y); t.dep = null; t.type = 'sand'; t.hidden = false; col.explored[y * col.size + x] = 1; }
+  const s1 = col.build('solar', tw.x + 2, tw.y).entity, s2 = col.build('solar', tw.x + 2, tw.y + 1).entity; run(col, 35);
+  s1.open = true;
+  col.setProgram(s2.id, loop([c('if', { cond: sens('c_rocket_near'), then: [c('c_panels', { state: 'in' })], else: [c('c_panels', { state: 'out' })] })]));
+  col.nextSupply = col.tick + 2; run(col, 4);
+  col.cipher.output = col.rocket.msg.plain; col.setProgram(tw.id, [c('c_clearance')]); run(col, 60);
+  check('offenes Solarfeld verstaubt (' + Math.round(s1.dust || 0) + ' %)', (s1.dust || 0) > 10 && s1.hp < 100);
+  check('eingefahrenes Solarfeld bleibt sauber', !(s2.dust > 0) && s2.hp === 100, { dust: s2.dust, hp: s2.hp });
+  check('Sensor „Staub“', col.sensor(s1, 'c_dust') > 10); }
 console.log('\n' + pass + ' bestanden, ' + fail + ' fehlgeschlagen');
 process.exit(fail ? 1 : 0);

@@ -506,12 +506,15 @@
         : !prog ? '⚠ Der Startturm hat kein laufendes Programm. Tippe hier, entschlüssele die Nachricht und sende sie mit „📡 sende Ausgabe als Landefreigabe“.'
         : R.lastSent == null ? 'Der Turm arbeitet … noch keine Freigabe gesendet.' : 'Prüfe die Turm-Ausgabe: Sie muss genau der Klartext sein.')
         + ' Die Rakete wartet noch ' + H(2 * C.SOL - (col.tick - R.t)) + ' h.</div>';
+      const nearOpen = col.entities.filter(x => x.kind === 'solar' && x.open && tw && C.HEX.dist(x.x, x.y, tw.x, tw.y) <= C.BLAST_R).length;
+      if (nearOpen) h += '<div class="row hint">🌪 ' + nearOpen + ' offene Solarfelder im Staubbereich (oranger Ring) – vor der Landung einfahren, sonst verstauben sie.</div>';
     } else if (R.phase === 'descent' || R.phase === 'abort') {
       const k = Math.min(100, R.alt / 120 * 100);
       h += '<div class="rh-t"><span>' + (R.phase === 'abort' ? '↗ Abbruch – die Rakete setzt neu an' : '⬇ Sinkflug – Fangarme rechtzeitig schließen!') + '</span><span>' + Math.round(R.alt) + ' m</span></div>';
       h += '<div class="row"><span>Höhe</span><div class="alt"><b></b><i style="width:' + k + '%"></i></div></div>';
       h += '<div class="row"><span>Fangarme</span>' + (tw && tw.arms === 'closed' ? 'geschlossen' : 'offen') + '</div>';
       h += '<div class="row hint">Grüner Bereich = höchstens 8 m: Erst dann „🦾 Fangarme schließen“. Zu früh → Abbruch, zu spät → harte Landung.</div>';
+      if (col.blast) h += '<div class="row bad">🌪 Gegenschub wirbelt Staub auf!</div>';
     } else if (R.phase === 'landed') {
       const left = Object.keys(R.cargo).filter(r => R.cargo[r] > 0).map(r => R.cargo[r] + ' ' + C.RES[r].name).join(', ');
       h += '<div class="rh-t"><span>🛬 Rakete am Turm</span><span>' + (R.samples ? R.samples + ' Probenkisten an Bord' : '') + '</span></div>';
