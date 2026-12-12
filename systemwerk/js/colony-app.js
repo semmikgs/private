@@ -12,6 +12,17 @@
 
   /* ---------- Hilfen ---------- */
   const fmtCost = cost => Object.keys(cost || {}).map(r => cost[r] + ' ' + C.RES[r].name).join(' · ');
+  // Symbole: Stahl als Doppel-T-Träger, Solarzelle als Zelle mit Leiterbahnen
+  const SVG_ICON = {
+    stahl: '<svg class="ri" viewBox="0 0 20 20" aria-label="Stahl"><defs><linearGradient id="gSt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1f5f9"/><stop offset="1" stop-color="#64748b"/></linearGradient></defs>'
+      + '<path d="M2 3h16v3h-6.2v8H18v3H2v-3h6.2V6H2z" fill="url(#gSt)" stroke="#334155" stroke-width=".8" stroke-linejoin="round"/></svg>',
+    zelle: '<svg class="ri" viewBox="0 0 20 20" aria-label="Solarzelle"><rect x="2" y="2" width="16" height="16" rx="1.5" fill="#1e3a8a" stroke="#cbd5e1" stroke-width="1.2"/>'
+      + '<path d="M2 7.3h16M2 12.7h16M7.3 2v16M12.7 2v16" stroke="#93c5fd" stroke-width=".7"/><path d="M4 4l3 3" stroke="#dbeafe" stroke-width=".8" opacity=".7"/></svg>'
+  };
+  const RES_EMOJI = { eis: '🧊', erz: '🪨', silizium: '💎', wasser: '💧', o2: '🫁', nahrung: '🥬' };
+  const resIcon = r => SVG_ICON[r] || RES_EMOJI[r] || '';
+  // Kosten mit Symbolen (Bauleiste)
+  const costHtml = cost => Object.keys(cost || {}).map(r => '<span class="ci" title="' + C.RES[r].name + '">' + cost[r] + ' ' + resIcon(r) + '</span>').join('');
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2600); }
   const compile = state => SW.programFromState(state);
 
@@ -192,7 +203,7 @@
     for (const k of BUILD) {
       const d = C.KINDS[k], b = document.createElement('button');
       b.className = 'bb'; b.dataset.kind = k; b.title = d.info;
-      b.innerHTML = '<span class="ic">' + d.icon + '</span><span><span class="nm">' + d.name + '</span><span class="cs">' + fmtCost(d.cost) + '</span></span>';
+      b.innerHTML = '<span class="ic">' + d.icon + '</span><span><span class="nm">' + d.name + '</span><span class="cs">' + costHtml(d.cost) + '</span></span>';
       b.onclick = () => {
         if (C.MOB(k)) {
           if (!col.unlocked(k)) return toast(d.name + ' ist noch nicht freigeschaltet');
@@ -224,7 +235,7 @@
     for (const [ic, nm, tip, fn] of items) {
       const k = nm === 'Sortierer' ? 'sorter' : 'belt', it = document.createElement('button');
       it.className = 'bb'; it.title = tip;
-      it.innerHTML = '<span class="ic">' + ic + '</span><span><span class="nm">' + nm + '</span><span class="cs">' + fmtCost(C.KINDS[k].cost) + '</span></span>';
+      it.innerHTML = '<span class="ic">' + ic + '</span><span><span class="nm">' + nm + '</span><span class="cs">' + costHtml(C.KINDS[k].cost) + '</span></span>';
       if (k === 'sorter' && !col.unlocked('sorter')) it.classList.add('no');
       it.onclick = () => { m.remove(); lineStart = null; closePanel(); fn(); updateBuildBar(); };
       m.appendChild(it);
@@ -559,8 +570,7 @@
     const box = $('stock'); box.innerHTML = '';
     for (const r of ['eis', 'erz', 'silizium', 'stahl', 'zelle', 'wasser', 'o2', 'nahrung']) {
       const d = document.createElement('div'); d.className = 'res'; d.title = C.RES[r].name; d.dataset.r = r;
-      const ICON = { eis: '🧊', erz: '🪨', silizium: '💎', stahl: '🔩', zelle: '🔷', wasser: '💧', o2: '🫁', nahrung: '🥬' };
-      d.innerHTML = ICON[r] + '<span>' + C.RES[r].name + '</span><b>0</b>';
+      d.innerHTML = resIcon(r) + '<span>' + C.RES[r].name + '</span><b>0</b>';
       box.appendChild(d);
     }
   }

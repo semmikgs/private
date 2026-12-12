@@ -204,9 +204,9 @@ body.europa .logo span { color: #7dd3fc; }
 #buildbar::before { content: '🏗 BAUEN'; position: absolute; top: 9px; left: 12px; font: 600 11px Orbitron, sans-serif; letter-spacing: .12em; color: #fdba74; }
 #buildbar { position: fixed; }
 #bbToggle { z-index: 5; }
-body:not(.bb-hidden) #bbToggle { left: 178px; top: calc(var(--topH, 56px) + 54px); padding: 1px 7px; font-size: 12px; background: transparent; border-color: transparent; }
+body:not(.bb-hidden) #bbToggle { left: 128px; top: calc(var(--topH, 56px) + 54px); padding: 1px 7px; font-size: 12px; background: transparent; border-color: transparent; }
 body:not(.bb-hidden) #bbToggle::after { content: ' ✕'; font-size: 10px; color: var(--muted); }
-#buildbar .bb { background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 5px 8px; min-width: 150px; }
+#buildbar .bb { background: transparent; border: 1px solid transparent; border-radius: 9px; padding: 5px 8px; min-width: 150px; width: 160px; }
 #buildbar .bb:hover { background: rgba(251,146,60,.1); border-color: rgba(251,146,60,.25); }
 #buildbar .bb.on { background: rgba(34,211,238,.12); border-color: #22d3ee; }
 #buildbar .bb + .bb { box-shadow: 0 -1px 0 rgba(255,255,255,.04); }
@@ -234,3 +234,7 @@ body:not(.bb-hidden) #bbToggle::after { content: ' ✕'; font-size: 10px; color:
 .tut-state.ok { background: rgba(20,83,45,.6); color: #86efac; }
 .tut-state.bad { background: rgba(127,29,29,.55); color: #fca5a5; }
 .tut-btns { display: flex; gap: 6px; justify-content: flex-end; }
+/* Rohstoff-Symbole */
+.ri { width: 15px; height: 15px; vertical-align: -3px; flex: none; }
+.bb .cs { display: flex; gap: 8px; align-items: center; }
+.bb .cs .ci { display: inline-flex; align-items: center; gap: 3px; }

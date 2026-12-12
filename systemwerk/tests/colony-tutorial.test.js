@@ -24,6 +24,13 @@ const sol = {
   8: col => col.setProgram(col.comms().id, loop([c('if', { cond: sens('c_rocket_wait'), then: [c('clear'), c('foreach', { body: [c('if', { cond: { type: 'isletter', a: { type: 'curletter' } }, then: [c('write', { value: { type: 'shift', a: { type: 'curletter' }, b: { type: 'arith', op: 'MINUS', a: num(0), b: sens('c_key') } } })], else: [c('write', { value: { type: 'curletter' } })] })] }), c('c_clearance')] })])),
   9: col => col.setProgram(col.tower().id, loop([c('if', { cond: { type: 'and', a: cmp(sens('c_rocket_alt'), 'LE', num(6)), b: cmp(sens('c_rocket_alt'), 'GE', num(1)) }, then: [c('c_catch')] })]))
 };
+// Schritt 4 wie im Spiel: Bohrer läuft schon, Band kommt erst später
+{ const st = T[3], col = new C.Colony({ seed: 11, mode: 'tutorial' }); st.setup(col);
+  for (let i = 0; i < 40; i++) col.step();
+  const d = col.entities.find(e => e.kind === 'drill');
+  check('Bohrer ohne Band wartet (kein Abbruch)', !d.error && d.running && /kein Förderband/.test(d.status || ''), { err: d.error, st: d.status });
+  sol[3](col);
+  check('nach dem Anschließen wird gefördert', run(col, st, 600)); }
 T.forEach((st, i) => {
   const col = new C.Colony({ seed: 11, mode: 'tutorial' });
   st.setup(col);

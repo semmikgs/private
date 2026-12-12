@@ -673,7 +673,8 @@
           const S = this.stor(e), have = e.kind === 'base' ? Math.floor(this.stock[res]) : (S.store[res] || 0);
           if (have < 1) { e.busy = 2; e.status = 'wartet: kein ' + RES[res].name + ' im Lager'; return; }
           const belt = this.outBelt(S);
-          if (!belt) return err('Am Ausgang von ' + S.label + ' liegt kein Förderband. Lege das Band am Ausgang an (oranger Anschluss) oder drehe den Ausgang.');
+          if (!belt) { e.busy = 2; e.retry = true; e.status = 'blockiert: kein Förderband am Ausgang von ' + S.label; return; }
+          e.status = null;
           if (belt.item || belt.building) { e.busy = 1; e.status = 'wartet: Band belegt'; return; }
           e.status = null;
           if (e.kind === 'base') this.stock[res] -= 1; else S.store[res] -= 1;
@@ -738,7 +739,9 @@
           const has = e.kind === 'drill' ? e.buffer : e.outN;
           if (!has) { e.busy = 1; return; }
           const belt = this.outBelt(e);
-          if (!belt) return err('Am Ausgang von ' + e.label + ' liegt kein Förderband. Lege das Band am Ausgang an (oranger Anschluss) oder drehe den Ausgang.');
+          // kein Band am Ausgang: warten (blockiert) statt abbrechen – sobald ein Band angeschlossen wird, geht es weiter
+          if (!belt) { e.busy = 2; e.retry = true; e.status = 'blockiert: kein Förderband am Ausgang (oranger Anschluss)'; return; }
+          e.status = null;
           if (belt.item || belt.building) { e.busy = 1; return; }   // Band belegt: warten
           const res = e.kind === 'drill' ? e.res : e.output;
           if (e.kind === 'drill') e.buffer--; else { e.outN--; if (!e.outN) e.output = null; }
