@@ -1,0 +1,6 @@
+{
+  "name": "Abrechnung",
+  "adresse": "/handball/abrechnung/",
+  "sql": ["server/setup.sql"],
+  "hinweis": "setup.sql nur nach server/ verschoben und die Zeile zum Löschen der alten Tabelle mtv_admins entfernt; inhaltlich keine Änderung."
+}

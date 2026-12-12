@@ -39,9 +39,6 @@ language sql stable security definer set search_path = '' as $$
   select kern.ist_admin()
 $$;
 
--- Frühere eigene Admin-Tabelle wird nicht mehr gebraucht
-drop table if exists public.mtv_admins;
-
 -- ---------- Für Übungsleiter (mit Code) ----------
 create or replace function public.mtv_get(p_code text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$

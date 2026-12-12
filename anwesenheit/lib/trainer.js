@@ -33,7 +33,7 @@ async function knopf(b, fn) { if (b) b.disabled = true; try { return await fn();
 // ============================================================
 function loginMaske(meldung) {
   $('#app').innerHTML = `<div class="card" style="max-width:400px;margin:24px auto;border-top:4px solid var(--red)">
-    <h2>Trainer-Anmeldung</h2><p class="muted">Mit deinem lehrkram-Konto (Bereich Handball). Noch kein Konto oder keine Freigabe? <a href="/konto/">Hier registrieren bzw. beantragen</a>.</p>
+    <h2>Trainer-Anmeldung</h2><p class="muted">Mit deinem lehrkram-Konto. Noch kein Konto oder keine Freigabe? <a href="/konto/">Hier registrieren bzw. beantragen</a>.</p>
     <form id="f-login"><input type="email" name="e" placeholder="E-Mail" autocomplete="username" required style="width:100%;margin-bottom:8px">
     <input type="password" name="p" placeholder="Passwort" autocomplete="current-password" required style="width:100%;margin-bottom:10px">
     <button class="btn pri" style="width:100%">Anmelden</button><p class="hinweis warn" id="login-err">${esc(meldung || '')}</p></form></div>`;
@@ -646,7 +646,7 @@ function vGruppe() {
       <div style="margin:12px 0 4px" class="muted">Regelmäßige Trainingszeiten</div>
       <table class="zeiten">${[1, 2, 3, 4, 5, 6, 7].map(zeile).join('')}</table>
       <div class="row" style="margin-top:12px"><button class="btn pri">Speichern</button></div></form></div>
-    <div class="card"><h2>Co-Trainer</h2><p class="muted">Co-Trainer können alles in dieser Gruppe bearbeiten. Sie brauchen ein lehrkram-Konto mit Handball-Freigabe.</p>
+    <div class="card"><h2>Co-Trainer</h2><p class="muted">Co-Trainer können alles in dieser Gruppe bearbeiten. Sie brauchen ein freigeschaltetes lehrkram-Konto.</p>
       ${g.cotrainer.map(m => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(m)}</span>${g.eigene || ich.admin ? `<button class="btn sm del" data-co="${esc(m)}">entfernen</button>` : ''}</div>`).join('') || '<p class="muted">Keine.</p>'}
       ${g.eigene || ich.admin ? '<form class="row" id="f-co" style="margin-top:8px"><input type="email" name="m" class="grow" placeholder="E-Mail des Co-Trainers" required><button class="btn">Hinzufügen</button></form>' : ''}</div>
     <div class="card"><h2>Für die Eltern</h2><p class="muted">Elternseite: <b>${esc(ELTERN_URL)}</b> – jedes Kind bekommt einen eigenen Code/QR (Reiter „Spieler“). Eltern sehen Vornamen und Zu-/Absagen der Gruppe, Gründe und Nachrichten nur du.</p>

@@ -7,7 +7,7 @@
 --
 --  Rollen
 --    Eltern/Spieler : persönlicher Code je Spieler (nur Prüfsumme gespeichert), kein Konto
---    Trainer        : lehrkram-Konto mit Freigabe für den Bereich "handball"
+--    Trainer        : freigeschaltetes lehrkram-Konto
 --    Sparte         : vom Admin ernannt, sieht alle Gruppen (nur lesen) + Statistik
 --    Admin          : Admin der Plattform (kern.ist_admin())
 --  Kein direkter Tabellenzugriff – alles über die Funktionen unten.
@@ -244,7 +244,7 @@ begin
 end $$;
 
 -- ============================================================
---  Trainer (lehrkram-Konto, Bereich handball) und Sparte
+--  Trainer (freigeschaltetes lehrkram-Konto) und Sparte
 -- ============================================================
 create or replace function public.anw_t_start() returns jsonb
 language plpgsql security definer set search_path = public as $$
@@ -492,7 +492,7 @@ begin
             'admin',  exists (select 1 from kern.admin a where a.nutzer = u.id)) order by u.email)
     from auth.users u
     where exists (select 1 from kern.admin a where a.nutzer = u.id)
-       or exists (select 1 from kern.freigabe f where f.nutzer = u.id and f.bereich = 'handball' and f.status = 'aktiv')
+       or exists (select 1 from kern.freigabe f where f.nutzer = u.id and f.status = 'aktiv')
        or exists (select 1 from anw_sparte s where s.nutzer = u.id)), '[]');
 end $$;
 

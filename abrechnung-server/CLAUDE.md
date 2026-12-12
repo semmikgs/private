@@ -14,14 +14,10 @@ Alles steht fertig im Repo, auf dem Server wird **nichts** ausgefüllt oder kopi
 - `admin.html` nutzt `/lib/lehrkram.js`: Wer unter `/konto/` angemeldet ist, wird übernommen, sonst Anmeldung mit dem lehrkram-Konto.
 - Die Übungsleiter brauchen kein Konto, nur ihren Code bzw. Link.
 
-### Aufgaben auf dem Server
-1. Nach Änderungen an `mtv/setup.sql` die Datei einspielen (mehrfach ausführbar, ohne Vorarbeit):
-   ```bash
-   docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < mtv/setup.sql
-   ```
-   Die letzte Ausgabe zeigt die Admins der Plattform. Danach ggf. `NOTIFY pgrst, 'reload schema';`.
-2. Prüfen: `mtv_get` mit einem falschen Code muss „Code ungültig“ melden (nicht 404/401), `mtv_admin_list` als anon muss abgewiesen werden.
-3. Im Browser `…/handball/abrechnung/admin.html` öffnen, Test-Zugang anlegen, Link öffnen, Test-Zugang wieder löschen.
+### Datenbank
+- `mtv/server/setup.sql` ist mehrfach ausführbar, ohne Vorarbeit und ohne `begin`/`commit`. Steckbrief: `mtv/server/lehrkram.json`.
+- Eingespielt wird nach Oles Freigabe per Telegram (Ablauf siehe `TOOL-VORGABEN.md`). Bei jeder SQL-Änderung `hinweis` in `lehrkram.json` aktualisieren.
+- Prüfen: `mtv_get` mit falschem Code meldet „Code ungültig“, `mtv_admin_list` ohne Anmeldung wird abgewiesen.
 
 **Nichts an der Plattform ändern:** Registrierung bleibt an, keine Änderungen an `auth`, `kern` oder der Supabase-`.env`.
 

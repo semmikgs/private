@@ -10,7 +10,7 @@ Die Spartenleitung sieht alle Gruppen.
 | Seite | Für wen | Anmeldung |
 |---|---|---|
 | `index.html` | Eltern | Code bzw. QR-Link `?code=ANW-XXXX-XXXX`, mehrere Kinder pro Gerät |
-| `trainer.html` | Trainer, Co-Trainer, Spartenleitung, Admin | lehrkram-Konto (Bereich Handball, über `/lib/lehrkram.js`) |
+| `trainer.html` | Trainer, Co-Trainer, Spartenleitung, Admin | lehrkram-Konto (über `/lib/lehrkram.js`) |
 
 ## Funktionen
 - **Eltern:** kommende Termine (Liste + Kalender), „Dabei“/„Absage“ mit optionalem Grund und Nachricht an den Trainer,
