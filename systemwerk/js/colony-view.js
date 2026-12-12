@@ -210,6 +210,21 @@
       body.add(at(cyl(0.005, 0.005, 0.2, M.metal, 4), -0.16, 0.36, -0.1));   // Antenne
       parts.light = at(new T.Mesh(new T.SphereGeometry(0.025, 6, 4), M.green.clone()), -0.12, 0.28, 0.12); body.add(parts.light);
     }
+    if (kind === 'comms') {
+      // Kommunikationszentrale: Gebäude mit großer Parabolantenne
+      g.add(at(box(0.62, 0.32, 0.5, M.white), -0.08, 0.16, 0));
+      g.add(at(box(0.64, 0.04, 0.52, M.orange), -0.08, 0.34, 0));
+      for (const z of [-0.12, 0.12]) g.add(at(box(0.02, 0.1, 0.12, M.glass), 0.24, 0.2, z));
+      const mount = new T.Group(); mount.position.set(0.12, 0.36, 0); g.add(mount); parts.dishYaw = mount;
+      mount.add(at(cyl(0.05, 0.07, 0.22, M.metal, 8), 0, 0.11, 0));
+      const tilt = new T.Group(); tilt.position.y = 0.24; tilt.rotation.z = 0.7; mount.add(tilt); parts.dishTilt = tilt;
+      const dish = new T.Mesh(new T.SphereGeometry(0.34, 20, 8, 0, Math.PI * 2, 0, 0.75), mat(0xe5e7eb, { roughness: 0.4, metalness: 0.3, side: T.DoubleSide }));
+      dish.rotation.x = Math.PI; dish.position.y = 0.26; dish.castShadow = true; tilt.add(dish);
+      tilt.add(at(cyl(0.008, 0.008, 0.24, M.metal, 4), 0, 0.12, 0));
+      parts.feed = at(new T.Mesh(new T.SphereGeometry(0.03, 8, 6), mat(0x38bdf8, { emissive: 0x38bdf8, emissiveIntensity: 0.3 })), 0, 0.24, 0); tilt.add(parts.feed);
+      g.add(at(cyl(0.012, 0.012, 0.7, M.metal, 4), -0.3, 0.65, 0.18));
+      parts.blink = at(new T.Mesh(new T.SphereGeometry(0.03, 8, 6), mat(0xef4444, { emissive: 0xef4444, emissiveIntensity: 1 })), -0.3, 1.0, 0.18); g.add(parts.blink);
+    }
     if (kind === 'tower') {
       // Startturm mit Fangarmen; Landeplatz der Rakete liegt bei +x
       const lat = mat(0x3f4650, { metalness: 0.6, roughness: 0.5 });
@@ -376,7 +391,7 @@
     parts.smoke = new T.Group(); parts.smoke.visible = false; g.add(parts.smoke);
     for (let k = 0; k < 3; k++) parts.smoke.add(new T.Mesh(new T.SphereGeometry(0.08, 6, 4), new T.MeshBasicMaterial({ color: 0x3f3f46, transparent: true, opacity: 0.6, depthWrite: false })));
     // unsichtbarer Trefferkörper für die Auswahl (so groß wie das Feld)
-    const HB = { drone: [0.8, 0.6, 0.8], rover: [0.55, 0.6, 0.55], tower: [0.8, 4.8, 0.8], belt: [0.75, 0.6, 0.75], radio: [0.7, 1.6, 0.7], drill: [0.85, 1.2, 0.85] };
+    const HB = { drone: [0.8, 0.6, 0.8], rover: [0.55, 0.6, 0.55], tower: [0.8, 4.8, 0.8], comms: [0.8, 1.0, 0.7], belt: [0.75, 0.6, 0.75], radio: [0.7, 1.6, 0.7], drill: [0.85, 1.2, 0.85] };
     const hb = HB[kind] || [0.95, 0.9, 0.95];
     parts.hit = new T.Mesh(new T.BoxGeometry(hb[0], hb[1], hb[2]), new T.MeshBasicMaterial({ visible: false }));
     parts.hit.position.y = hb[1] / 2;
@@ -825,6 +840,12 @@
           if (!u.track) u.track = { x: gw.x, z: gw.z };
           const mv = Math.hypot(gw.x - u.track.x, gw.z - u.track.z);
           if (mv > 0.12) { this.addTrack(u.track.x, u.track.z, gw.x, gw.z, (mob ? u.gh : gh)); u.track = { x: gw.x, z: gw.z }; }
+        }
+        if (e.kind === 'comms') {
+          const R = col.rocket, wait = R && R.phase === 'wait';
+          P.dishYaw.rotation.y += wait ? 0.02 : 0.003;                 // sucht den Himmel ab, schneller bei Empfang
+          P.feed.material.emissiveIntensity = wait ? 0.8 + 0.8 * Math.sin(t * 8) : 0.3;
+          P.blink.material.emissiveIntensity = Math.sin(t * 3) > 0.6 ? 1.6 : 0.15;
         }
         if (e.kind === 'tower') {
           const R = col.rocket || { phase: 'none' }, closed = e.arms === 'closed';

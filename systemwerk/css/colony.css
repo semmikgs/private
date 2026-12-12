@@ -185,3 +185,11 @@ body.bb-hidden #buildbar { display: none; }
 #radioHud .alt b { position: absolute; left: 0; width: 6.7%; top: 0; bottom: 0; background: rgba(74,222,128,.5); }
 #europaOpt.locked { opacity: .45; cursor: not-allowed; }
 body.europa .logo span { color: #7dd3fc; }
+/* kleine Raketen-/Funkmeldung in der Ressourcenleiste */
+.rchip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 10px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; font: 600 13px 'Exo 2', sans-serif; cursor: pointer; white-space: nowrap; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
+.rchip[hidden] { display: none !important; }
+.rchip code { font: 700 13px 'JetBrains Mono', monospace; letter-spacing: 1px; }
+.rchip.bad { border-color: #ef4444; background: rgba(127,29,29,.55); }
+.rchip.bad code:last-of-type { color: #fca5a5; }
+.rchip.ok { border-color: #22c55e; background: rgba(20,83,45,.6); }
+.rchip.ok code:last-of-type { color: #86efac; }

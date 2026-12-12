@@ -313,7 +313,7 @@
     if (k.programmable && autoPause() && speed > 0) { resumeSpeed = speed; setSpeed(0); toast('⏸ Pause, solange du programmierst'); }
   }
   // Programm oben links anzeigen (Start-Block oben statt mittig)
-  function flyoutPx() { const f = ws.getToolbox() && ws.getToolbox().getFlyout(); return Math.max(300, f && f.isVisible() ? f.getWidth() : 0); }
+  function flyoutPx() { const f = ws.getToolbox() && ws.getToolbox().getFlyout(); return f && f.isVisible() ? f.getWidth() : 0; }
   // Klappt eine Rubrik auf, rückt das Programm nach rechts, damit es nicht verdeckt wird
   function clearOfFlyout() {
     const f = ws.getToolbox() && ws.getToolbox().getFlyout(); if (!f || !f.isVisible()) return;
@@ -380,7 +380,7 @@
       btn(e.dirty ? '▶ Übernehmen & starten' : (e.running ? '↻ Neu starten' : '▶ Starten'), apply, e.dirty ? 'dirty' : 'primary', 'Programm übernehmen und von vorn starten');
       if (e.running) btn('■ Stopp', () => { col.stopProgram(e); renderTools(); });
       // gemeinsames Programm für alle Objekte dieser Art
-      const lab = document.createElement('label'); if (e.kind === 'base' || e.kind === 'tower') lab.style.display = 'none'; lab.className = 'share';
+      const lab = document.createElement('label'); if (e.kind === 'base' || e.kind === 'tower' || e.kind === 'comms') lab.style.display = 'none'; lab.className = 'share';
       const shareOn = !(col.shareOff || {})[e.kind];
       lab.innerHTML = '<input type="checkbox"' + (shareOn ? ' checked' : '') + '> 🔗 gleiches Programm für alle ' + pluralOf(e.kind);
       lab.title = 'An: Übernehmen gilt für alle ' + pluralOf(e.kind) + ' ohne eigenes Programm – auch für neu gebaute. Aus: nur für dieses Objekt.';
@@ -410,7 +410,7 @@
     if (e.kind === 'base' && C.BASE_UP[(e.level || 1) + 1]) { const lv = (e.level || 1) + 1; btn('🏗 Ausbauen auf Stufe ' + lv + ' (' + fmtCost(C.BASE_UP[lv]) + ')', () => { const r = col.upgradeBase(); toast(r.ok ? '🏗 Basis Stufe ' + lv + ': Lager ' + C.BASE_CAPS[lv] + ' je Sorte' : r.msg); renderPanel(); }, 'primary', 'Mehr Lagerplatz: Stufe 2 = 60, Stufe 3 = 80 je Sorte'); }
     if (e.pin != null) btn('↻ Eingang drehen', () => { col.rotatePort(e, 'in'); renderPanel(); }, 'ghost', 'Der Eingang (blauer Anschluss) wandert eine Seite weiter');
     if (e.pout != null) btn('↻ Ausgang drehen', () => { col.rotatePort(e, 'out'); renderPanel(); }, 'ghost', 'Der Ausgang (oranger Anschluss) wandert eine Seite weiter');
-    if (e.kind !== 'base' && e.kind !== 'tower') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
+    if (e.kind !== 'base' && e.kind !== 'tower' && e.kind !== 'comms') btn('♻ Abbauen', () => { if (confirmDemolish(e)) { col.demolish(e.id); closePanel(); } }, 'ghost', 'Gibt die Hälfte des Materials zurück');
   }
   function confirmDemolish(e) { return global.confirm(e.label + ' wirklich abbauen?'); }
 
@@ -463,10 +463,17 @@
     if (e.kind === 'tower') {
       const R = col.rocket || { phase: 'none' }, PH = { none: 'keine – nächste in ' + Math.max(0, Math.ceil((col.nextSupply - col.tick) / C.SOL * 24)) + ' h', wait: '📡 wartet auf Landefreigabe', descent: '⬇ Sinkflug', abort: '↗ Abbruch, setzt neu an', landed: '🛬 am Turm', launch: '🚀 startet', leave: '↗ fliegt zurück' };
       h += kv('Rakete', PH[R.phase] + (R.phase !== 'none' && R.phase !== 'landed' ? ' · ' + Math.round(R.alt) + ' m' : '')) + kv('Fangarme', e.arms === 'closed' ? 'geschlossen' : 'offen');
-      if (R.phase === 'wait' && R.msg) h += '<div class="kv wide"><span>Landeanfrage</span><code>' + R.msg.enc + '</code> · Stufe ' + R.msg.lvl + (R.msg.lvl < 3 ? ' (Schlüssel bekannt)' : ' (Schlüssel geheim – probieren!)') + '</div>';
-      if (col.cipher) h += '<div class="kv wide"><span>Ausgabe</span><code>' + (col.cipher.output || '–') + '</code></div>';
       if (R.phase === 'landed') h += kv('Fracht', Object.keys(R.cargo).filter(r => R.cargo[r] > 0).map(r => R.cargo[r] + ' ' + C.RES[r].name).join(', ') || 'leer');
-      if (col.autoTower()) h += '<div class="kv wide"><span>Hinweis</span>In Kapitel 1 arbeitet der Turm noch automatisch. Ab Kapitel 2 musst du ihn programmieren.</div>';
+      if (col.autoTower()) h += '<div class="kv wide"><span>Hinweis</span>In den ersten beiden Kapiteln arbeitet der Turm noch automatisch. Ab „Erdshuttle“ musst du ihn programmieren.</div>';
+    }
+    if (e.kind === 'comms') {
+      const R = col.rocket || { phase: 'none' };
+      if (R.phase === 'wait' && R.msg) {
+        h += '<div class="kv wide"><span>Empfangen</span><code>' + R.msg.enc + '</code> · Stufe ' + R.msg.lvl + (R.msg.lvl < 3 ? ' (Schlüssel ' + R.msg.key + ')' : ' (Schlüssel geheim – probieren, Klartext beginnt mit „LANDE“)') + '</div>';
+        h += '<div class="kv wide"><span>Ausgabe</span><code>' + ((col.cipher && col.cipher.output) || '–') + '</code></div>';
+        if (R.lastSent != null) h += kv('Gesendet', R.lastSent + (R.lastOk ? ' ✅' : ' ❌ falsch'));
+      } else h += kv('Funk', R.phase === 'none' ? 'keine Landeanfrage' : 'Landung freigegeben');
+      if (col.autoTower()) h += '<div class="kv wide"><span>Hinweis</span>In den ersten beiden Kapiteln gibt die Zentrale die Landung noch selbst frei.</div>';
     }
     if (e.kind === 'base') {
       const lv = e.level || 1, up = C.BASE_UP[lv + 1];
@@ -521,41 +528,29 @@
   // Funk-Konsole: was die Rakete sendet, was der Turm antwortet, was zu tun ist
   let radioKey = '';
   function renderRadio() {
-    const R = col.rocket, hud = $('radioHud');
-    if (!R || R.phase === 'none') { if (!hud.hidden) hud.hidden = true; radioKey = ''; return; }
-    const tw = col.tower(), auto = col.autoTower(), out = col.cipher ? col.cipher.output : '';
-    const H = n => Math.max(0, Math.ceil(n / C.SOL * 24));
-    let h = '';
+    const R = col.rocket, chip = $('rocketChip'), hud = $('radioHud');
+    if (hud && !hud.hidden) hud.hidden = true;
+    if (!R || R.phase === 'none') { if (!chip.hidden) chip.hidden = true; radioKey = ''; return; }
+    const tw = col.tower(), cm = col.comms(), out = (col.cipher && col.cipher.output || '').trim();
+    let h = '', cls = '', target = tw, tip = '';
     if (R.phase === 'wait') {
-      h += '<div class="rh-t"><span>📡 Rakete im Anflug – Landeanfrage</span><span>Stufe ' + R.msg.lvl + '</span></div>';
-      h += '<div class="row"><span>Empfangen</span><code>' + R.msg.enc + '</code></div>';
-      h += '<div class="row"><span>Schlüssel</span>' + (R.msg.lvl < 3 ? R.msg.key + ' (Sensor 🔑)' : 'geheim – alle Verschiebungen probieren, Klartext beginnt mit „LANDE“') + '</div>';
-      h += '<div class="row"><span>Turm-Ausgabe</span><code>' + (out || '–') + '</code></div>';
-      if (R.lastSent != null) h += '<div class="row"><span>Gesendet</span><code>' + (R.lastSent || '(leer)') + '</code> ' + (R.lastOk ? '<b class="ok">✓ richtig</b>' : '<b class="bad">✗ falsch – die Rakete landet so nicht</b>') + '</div>';
-      const prog = tw && tw.running;
-      h += '<div class="row hint">' + (auto ? 'Kapitel 1: Der Turm gibt die Landung noch selbst frei.'
-        : !tw ? 'Kein Startturm – die Rakete kann nicht landen!'
-        : !prog ? '⚠ Der Startturm hat kein laufendes Programm. Tippe hier, entschlüssele die Nachricht und sende sie mit „📡 sende Ausgabe als Landefreigabe“.'
-        : R.lastSent == null ? 'Der Turm arbeitet … noch keine Freigabe gesendet.' : 'Prüfe die Turm-Ausgabe: Sie muss genau der Klartext sein.')
-        + ' Die Rakete wartet noch ' + H(2 * C.SOL - (col.tick - R.t)) + ' h.</div>';
-      const nearOpen = col.entities.filter(x => x.kind === 'solar' && x.open && tw && C.HEX.dist(x.x, x.y, tw.x, tw.y) <= C.BLAST_R).length;
-      if (nearOpen) h += '<div class="row hint">🌪 ' + nearOpen + ' offene Solarfelder im Staubbereich (oranger Ring) – vor der Landung einfahren, sonst verstauben sie.</div>';
+      const ok = out.toUpperCase() === R.msg.plain || R.lastOk;
+      cls = ok ? 'ok' : 'bad'; target = cm;
+      h = '📡 <code>' + R.msg.enc + '</code> → <code>' + (out || (cm && cm.running ? '…' : '?')) + '</code>';
+      tip = 'Landeanfrage (Stufe ' + R.msg.lvl + '). ' + (col.autoTower() ? 'Wird noch automatisch freigegeben.' : !cm ? 'Keine Kommunikationszentrale!' : !cm.running ? 'Kommunikationszentrale hat kein laufendes Programm – antippen und programmieren.' : ok ? 'Richtig entschlüsselt.' : 'Noch nicht richtig entschlüsselt.') + ' Wartet noch ' + Math.max(0, Math.ceil((2 * C.SOL - (col.tick - R.t)) / C.SOL * 24)) + ' h.';
     } else if (R.phase === 'descent' || R.phase === 'abort') {
-      const k = Math.min(100, R.alt / 120 * 100);
-      h += '<div class="rh-t"><span>' + (R.phase === 'abort' ? '↗ Abbruch – die Rakete setzt neu an' : '⬇ Sinkflug – Fangarme rechtzeitig schließen!') + '</span><span>' + Math.round(R.alt) + ' m</span></div>';
-      h += '<div class="row"><span>Höhe</span><div class="alt"><b></b><i style="width:' + k + '%"></i></div></div>';
-      h += '<div class="row"><span>Fangarme</span>' + (tw && tw.arms === 'closed' ? 'geschlossen' : 'offen') + '</div>';
-      h += '<div class="row hint">Grüner Bereich = höchstens 8 m: Erst dann „🦾 Fangarme schließen“. Zu früh → Abbruch, zu spät → harte Landung.</div>';
-      if (col.blast) h += '<div class="row bad">🌪 Gegenschub wirbelt Staub auf!</div>';
+      cls = col.blast ? 'bad' : ''; h = (R.phase === 'abort' ? '↗' : '⬇') + ' 🚀 ' + Math.round(R.alt) + ' m' + (tw && tw.arms === 'closed' ? ' · Arme zu' : '') + (col.blast ? ' · 🌪' : '');
+      tip = 'Sinkflug: Fangarme bei höchstens 8 m schließen. Zu früh → Abbruch, zu spät → harte Landung.';
     } else if (R.phase === 'landed') {
-      const left = Object.keys(R.cargo).filter(r => R.cargo[r] > 0).map(r => R.cargo[r] + ' ' + C.RES[r].name).join(', ');
-      h += '<div class="rh-t"><span>🛬 Rakete am Turm</span><span>' + (R.samples ? R.samples + ' Probenkisten an Bord' : '') + '</span></div>';
-      h += '<div class="row"><span>Fracht</span>' + (left || 'leer') + '</div>';
-      h += '<div class="row hint">' + (left ? '„📦 entlade Rakete nach …“ – achte auf Platz im Lager.' : 'Leer: „🚀 Rakete starten“, damit die nächste kommen kann.') + '</div>';
-    } else h += '<div class="rh-t"><span>' + (R.phase === 'launch' ? '🚀 Rakete startet' : '↗ Rakete fliegt ohne Landung zurück') + '</span><span>' + Math.round(R.alt) + ' m</span></div>';
-    if (h === radioKey) return; radioKey = h;
-    hud.innerHTML = h; hud.hidden = false;
-    hud.onclick = () => { const t = col.tower(); if (t) { select(t.id); view.focus(t.x, t.y); } };
+      const left = Object.values(R.cargo).reduce((a, b) => a + b, 0);
+      h = '🛬 Rakete am Turm · ' + (left ? 'Fracht ' + left : 'leer – starten'); tip = left ? 'Fracht mit dem Startturm entladen.' : 'Rakete starten, damit die nächste kommen kann.';
+    } else h = '🚀 ' + (R.phase === 'launch' ? 'Start' : 'fliegt zurück') + ' · ' + Math.round(R.alt) + ' m';
+    const nearOpen = R.phase !== 'landed' ? col.entities.filter(x => x.kind === 'solar' && x.open && tw && C.HEX.dist(x.x, x.y, tw.x, tw.y) <= C.BLAST_R).length : 0;
+    if (nearOpen) { h += ' · 🌪 ' + nearOpen + ' ☀'; tip += ' ' + nearOpen + ' offene Solarfelder im Staubbereich – einfahren!'; }
+    const key = h + cls + tip;
+    if (key === radioKey) return; radioKey = key;
+    chip.innerHTML = h; chip.className = 'rchip ' + cls; chip.title = tip; chip.hidden = false;
+    chip.onclick = () => { const t = target || tw; if (t) { select(t.id); view.focus(t.x, t.y); } };
   }
   function supplyWarnings() {
     const out = [], n = col.crew.length;
@@ -793,7 +788,7 @@
           if (ev.type === 'artifact') toast('🌍 Das Artefakt fliegt zur Erde!');
           if (ev.type === 'found' && ev.res === 'artefakt') toast('🛸 Artefakt gefunden!');
           else if (ev.type === 'found') toast('🧪 Neues ' + C.RES[ev.res].name + '-Vorkommen entdeckt!');
-          if (ev.type === 'rocket' && ev.phase === 'wait') toast('📡 Rakete im Anflug – der Startturm muss die Landeanfrage entschlüsseln!');
+          if (ev.type === 'rocket' && ev.phase === 'wait') toast('📡 Rakete im Anflug – die Kommunikationszentrale muss die Landeanfrage entschlüsseln!');
           if (ev.type === 'supply') { view.supply(ev.x, ev.y); toast('🚀 Nachschub gelandet' + (ev.crew ? ' – ' + ev.crew + ' neue Kolonisten!' : '')); }
           if (ev.type === 'lost' && !col.diff.rewind) { lost(); break; }
           if (ev.type === 'crisis') { crisis(ev); break; }

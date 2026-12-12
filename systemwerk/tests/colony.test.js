@@ -12,8 +12,12 @@ const num = v => ({ type: 'num', v }), sens = (s, arg) => ({ type: 'sensor', s, 
 const fly = t => c('c_fly', { target: t });
 const loop = body => [c('forever', { body })];
 // Turm-Programm: Landeanfrage entschlüsseln (Schlüssel vom Sensor), Rakete fangen, entladen, starten
+// Kommunikationszentrale: Landeanfrage entschlüsseln (Schlüssel vom Sensor) und Freigabe senden
+const commsProg = () => loop([
+  c('if', { cond: sens('c_rocket_wait'), then: [c('clear'), c('foreach', { body: [c('if', { cond: { type: 'isletter', a: { type: 'curletter' } }, then: [c('write', { value: { type: 'shift', a: { type: 'curletter' }, b: { type: 'arith', op: 'MINUS', a: num(0), b: sens('c_key') } } })], else: [c('write', { value: { type: 'curletter' } })] })] }), c('c_clearance')] })
+]);
 const towerProg = () => loop([
-  c('if', { cond: sens('c_rocket_wait'), then: [c('clear'), c('foreach', { body: [c('if', { cond: { type: 'isletter', a: { type: 'curletter' } }, then: [c('write', { value: { type: 'shift', a: { type: 'curletter' }, b: { type: 'arith', op: 'MINUS', a: num(0), b: sens('c_key') } } })], else: [c('write', { value: { type: 'curletter' } })] })] }), c('c_clearance')] }),
+
   c('if', { cond: { type: 'and', a: cmp(sens('c_rocket_alt'), 'LE', num(6)), b: cmp(sens('c_rocket_alt'), 'GE', num(1)) }, then: [c('c_catch')] }),
   c('if', { cond: sens('c_rocket_landed'), then: [c('if', { cond: cmp(sens('c_rocket_cargo'), 'GT', num(0)), then: [c('c_unload_rocket', { dest: 'base' })], else: [c('c_launch')] })] })
 ]);
@@ -121,7 +125,7 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   col.setProgram(h.id, loop([c('if', { cond: cmp(sens('c_temp_in'), 'LT', num(20)), then: [c('c_heat', { value: 100 })], else: [c('c_heat', { value: 0 })] })]));
   col.build('battery', b.x - 3, b.y + 2); col.build('solar', b.x + 3, b.y + 3); col.build('solar', b.x + 4, b.y + 3);
   col.nextSupply = col.tick + 40;
-  col.setProgram(col.tower().id, towerProg());
+  col.setProgram(col.tower().id, towerProg()); col.setProgram(col.comms().id, commsProg());
   run(col, 160);
   check('Nachschub bringt 2 Kolonisten', col.crew.length === 2, col.crew);
   col.stock.o2 = 0; let crisis = false, lost = false;
@@ -249,17 +253,20 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   const tryAll = c('for', { name: 'k', from: num(1), to: num(25), body: [c('if', { cond: sens('c_rocket_wait'), then: [
     c('clear'), c('foreach', { body: [c('if', { cond: { type: 'isletter', a: { type: 'curletter' } }, then: [c('write', { value: { type: 'shift', a: { type: 'curletter' }, b: { type: 'var', name: 'k' } } })], else: [c('write', { value: { type: 'curletter' } })] })] }),
     c('if', { cond: { type: 'outcontains', a: { type: 'text', v: 'LANDE' } }, then: [c('c_clearance')] }) ] })] });
-  col.setProgram(tw.id, loop([c('if', { cond: sens('c_rocket_wait'), then: [tryAll] }),
-    c('if', { cond: { type: 'and', a: cmp(sens('c_rocket_alt'), 'LE', num(6)), b: cmp(sens('c_rocket_alt'), 'GE', num(1)) }, then: [c('c_catch')] })]));
+  const cm = col.comms(); check('Kommunikationszentrale steht von Anfang an', !!cm);
+  col.setProgram(cm.id, loop([c('if', { cond: sens('c_rocket_wait'), then: [tryAll] })]));
+  col.setProgram(tw.id, loop([c('if', { cond: { type: 'and', a: cmp(sens('c_rocket_alt'), 'LE', num(6)), b: cmp(sens('c_rocket_alt'), 'GE', num(1)) }, then: [c('c_catch')] })]));
   col.nextSupply = col.tick + 2; run(col, 3);
-  check('Stufe 3: Schlüssel-Sensor verrät nichts', col.rocket.msg.lvl === 3 && col.sensor(tw, 'c_key') === 0);
+  check('Stufe 3: Schlüssel-Sensor verrät nichts', col.rocket.msg.lvl === 3 && col.sensor(cm, 'c_key') === 0);
   run(col, 600);
   check('Rakete nach Probieren gelandet und gefangen', col.rocket.phase === 'landed' && (col.stats.decoded || 0) === 1 && tw.hp === 100, { phase: col.rocket.phase, hp: tw.hp });
   // zu früh schließen → Abbruch
   const col2 = new C.Colony({ seed: 3 }); const t2 = col2.tower();
   col2.nextSupply = col2.tick + 2; run(col2, 3);
-  col2.cipher.output = col2.rocket.msg.plain; col2.setProgram(t2.id, [c('c_clearance'), c('c_catch')]); run(col2, 8);
-  check('Fangarme zu früh → Rakete bricht ab', col2.rocket.phase === 'abort' && (col2.stats.catchFails || 0) === 1, col2.rocket.phase); }
+  col2.cipher.output = col2.rocket.msg.plain; col2.setProgram(col2.comms().id, [c('c_clearance')]); col2.setProgram(t2.id, [c('wait', { ticks: 6 }), c('c_catch')]); run(col2, 12);
+  col2.setProgram(t2.id, [c('c_clearance')]); run(col2, 2);
+  check('Startturm darf keine Landefreigabe senden', t2.error && /Kommunikationszentrale/.test(t2.error.msg), t2.error);
+  check('Fangarme zu früh → Rakete bricht ab', (col2.stats.catchFails || 0) === 1, col2.rocket.phase); }
 // 17) Logistik: Anschlüsse, Blockade + Abbruch, Basislager, Habitat-Verbund, Greifarm
 { const col = new C.Colony({ seed: 7 }); col.stock.stahl += 60; col.stock.zelle += 20;
   const b = col.base();
@@ -318,7 +325,7 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   s1.open = true;
   col.setProgram(s2.id, loop([c('if', { cond: sens('c_rocket_near'), then: [c('c_panels', { state: 'in' })], else: [c('c_panels', { state: 'out' })] })]));
   col.nextSupply = col.tick + 2; run(col, 4);
-  col.cipher.output = col.rocket.msg.plain; col.setProgram(tw.id, [c('c_clearance')]); run(col, 60);
+  col.cipher.output = col.rocket.msg.plain; col.setProgram(col.comms().id, [c('c_clearance')]); run(col, 60);
   check('offenes Solarfeld verstaubt (' + Math.round(s1.dust || 0) + ' %)', (s1.dust || 0) > 10 && s1.hp < 100);
   check('eingefahrenes Solarfeld bleibt sauber', !(s2.dust > 0) && s2.hp === 100, { dust: s2.dust, hp: s2.hp });
   check('Sensor „Staub“', col.sensor(s1, 'c_dust') > 10); }
@@ -374,8 +381,8 @@ const run = (col, n) => { for (let i = 0; i < n; i++) col.step(); };
   check('Artefakt gefunden, getragen und an der Rampe', A.state === 'tower', { state: A.state, err: rv.error });
   const tw = col.tower(); col.nextSupply = col.tick + 2; run(col, 3);
   check('Landeanfrage im Artefakt-Kapitel ist Stufe 3', col.rocket.msg.lvl === 3);
-  col.cipher.output = col.rocket.msg.plain;
-  col.setProgram(tw.id, loop([c('if', { cond: sens('c_rocket_wait'), then: [c('c_clearance')] }),
+  col.cipher.output = col.rocket.msg.plain; col.setProgram(col.comms().id, [c('c_clearance')]);
+  col.setProgram(tw.id, loop([
     c('if', { cond: { type: 'and', a: cmp(sens('c_rocket_alt'), 'LE', num(6)), b: cmp(sens('c_rocket_alt'), 'GE', num(1)) }, then: [c('c_catch')] }),
     c('if', { cond: sens('c_rocket_landed'), then: [c('if', { cond: sens('c_artifact_ready'), then: [c('c_load_artifact')] }), c('if', { cond: cmp(sens('c_rocket_cargo'), 'GT', num(0)), then: [c('c_unload_rocket', { dest: 'base' })], else: [c('c_launch')] })] })]));
   run(col, 200);

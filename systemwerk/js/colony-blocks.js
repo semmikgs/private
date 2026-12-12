@@ -92,7 +92,8 @@
   const ACTIONS = {
     drone: ['c_fly', 'c_mine', 'c_pickup', 'c_take', 'c_unload', 'c_charge', 'c_repair', 'c_abort_after'],
     rover: ['c_drive', 'c_drive_dir', 'c_probe', 'c_charge'],
-    tower: ['c_clearance', 'c_catch', 'c_arms_open', 'c_unload_rocket', 'c_load_rocket', 'c_launch'],
+    tower: ['c_catch', 'c_arms_open', 'c_unload_rocket', 'c_load_rocket', 'c_launch'],
+    comms: ['c_clearance'],
     base: ['c_store_out'], silo: ['c_store_out'], depot: ['c_store_out'],
     drill: ['c_drill', 'c_output'], solar: ['c_panels'], habitat: ['c_heat'], refinery: ['c_process', 'c_output', 'c_abort_after'],
     sorter: ['c_sort'], electrolysis: ['c_split'], greenhouse: ['c_grow', 'c_lamp'], lab: ['c_research']
@@ -100,7 +101,8 @@
   const SENSORS = {
     drone: ['c_battery', 'c_cargo', 'c_cargo_full', 'c_at', 'c_damaged', 'c_meteor_warn', 'c_flare', 'c_blocked'],
     rover: ['c_scan', 'c_found', 'c_battery', 'c_at', 'c_flare'],
-    tower: ['c_rocket_wait', 'c_key', 'c_rocket_alt', 'c_rocket_landed', 'c_rocket_cargo', 'c_blocked'],
+    tower: ['c_rocket_alt', 'c_rocket_landed', 'c_rocket_cargo', 'c_blocked'],
+    comms: ['c_rocket_wait', 'c_key', 'c_rocket_alt'],
     drill: ['c_buffer', 'c_out_full', 'c_deposit', 'c_hp'],
     base: ['c_silo'], silo: ['c_silo', 'c_out_full'], depot: ['c_silo', 'c_out_full'], solar: ['c_open', 'c_hp', 'c_daylight', 'c_rocket_near', 'c_dust', 'c_flare'], habitat: ['c_temp_in', 'c_temp_out', 'c_cold', 'c_crew', 'c_food'], refinery: ['c_can_make', 'c_blocked', 'c_input', 'c_buffer', 'c_out_full', 'c_hp'],
     sorter: ['c_item', 'c_item_is'], electrolysis: ['c_hp'], greenhouse: ['c_lamp_on', 'c_daylight', 'c_plants', 'c_food', 'c_hp'], lab: ['c_points', 'c_crew', 'c_hp']
@@ -134,7 +136,7 @@
     const groups = [
       [C.KINDS[kind].name, (ACTIONS[kind] || []).concat(ART ? artA : [])],
       ['Funk', col && col.has('radio') ? RADIO : []],
-      ['Text & Schlüssel', kind === 'tower' ? ['sw_foreach', 'sw_letter', 'sw_isletter', 'sw_shift', 'sw_pos', 'sw_write', 'sw_clear', 'sw_outcontains', 'sw_text'] : []],
+      ['Text & Schlüssel', kind === 'comms' ? ['sw_foreach', 'sw_letter', 'sw_isletter', 'sw_shift', 'sw_pos', 'sw_write', 'sw_clear', 'sw_outcontains', 'sw_text'] : []],
       ['Steuerung', CTRL],
       ['Sensoren', (SENSORS[kind] || []).concat(ART ? artS : [], COMMON_SENS)],
       ['Bedingungen', LOGIC],

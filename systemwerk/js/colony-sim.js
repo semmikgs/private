@@ -34,7 +34,8 @@
     silo: { name: 'Lagersilo', icon: '🛢️', cost: { stahl: 6 }, programmable: true, info: 'Zwischenlager für 60 Einheiten, z. B. neben einer Fabrik. Bänder liefern hinein, „gib aufs Band“ gibt aus, Drohnen laden ab oder holen.' },
     drone: { name: 'Drohne', icon: '🚁', cost: { stahl: 4, zelle: 1 }, programmable: true, mobile: true, info: 'Fliegt, baut ab und transportiert bis zu 5 Einheiten. Braucht Akku.' },
     rover: { name: 'Rover', icon: '🚙', cost: { stahl: 8, zelle: 2 }, programmable: true, mobile: true, info: 'Erkundungsfahrzeug mit Sensoren: misst Signale von verborgenen Vorkommen und nimmt Bohrproben. Nur so findest du neue Eis-, Erz- und Silizium-Vorkommen. Fährt langsam, braucht wenig Akku.' },
-    tower: { name: 'Startturm', icon: '🗼', cost: null, programmable: true, info: 'Start- und Landeturm für die Nachschub-Rakete. Er empfängt die verschlüsselte Landeanfrage, gibt die Landung frei, fängt die Rakete mit seinen Armen, entlädt sie und startet sie wieder.' },
+    tower: { name: 'Startturm', icon: '🗼', cost: null, programmable: true, info: 'Start- und Landeturm für die Nachschub-Rakete: fängt die Rakete mit seinen Armen, entlädt und belädt sie und startet sie wieder. Die Landefreigabe kommt von der Kommunikationszentrale.' },
+    comms: { name: 'Kommunikationszentrale', icon: '📡', cost: null, programmable: true, info: 'Empfängt die verschlüsselte Landeanfrage der Rakete. Ihr Programm entschlüsselt die Nachricht und sendet die Landefreigabe.' },
     depot: { name: 'Kistenlager', icon: '📦', cost: { stahl: 4 }, programmable: true, info: 'Stellplatz für bis zu 80 Teile in Kisten. Drohnen laden hier ab. Liegt ein Band daneben, nimmt ein kleiner Greifarm Kisten vom Band und legt auf Befehl Kisten aufs Band.' },
     drill: { name: 'Bohrer', icon: '⛏️', cost: { stahl: 5 }, programmable: true, onDeposit: true, info: 'Steht auf einem Vorkommen und bohrt Rohstoffe in seinen Puffer (max. 10).' },
     solar: { name: 'Solarfeld', icon: '☀️', cost: { stahl: 3, zelle: 2 }, programmable: true, info: 'Erzeugt tagsüber Strom. Im Sturm einklappen, sonst wird es beschädigt.' },
@@ -243,6 +244,7 @@
       this.add('drone', c + 1, c);
       this.add('solar', c - 2, c + 1);
       { const tt = this.tileAt(c + 3, c - 2); if (tt) { tt.dep = null; tt.hidden = false; tt.type = 'sand'; } this.add('tower', c + 3, c - 2); }
+      { const tt = this.tileAt(c, c - 2); if (tt) { tt.dep = null; tt.hidden = false; tt.type = 'sand'; } this.add('comms', c, c - 2); }
       this.reveal(c, c, 10);
     }
 
@@ -794,7 +796,8 @@
         case 'write': if (this.cipher) this.cipher.output += n.text; e.busy = 1; return;
         case 'clear': if (this.cipher) this.cipher.output = ''; e.busy = 1; return;
         case 'c_clearance': case 'c_catch': case 'c_arms_open': case 'c_unload_rocket': case 'c_load_rocket': case 'c_launch': case 'c_load_artifact': {
-          if (e.kind !== 'tower') return err('Das kann nur der Startturm.');
+          if (n.type === 'c_clearance' && e.kind !== 'comms') return err('Die Landefreigabe sendet die Kommunikationszentrale.');
+          if (n.type !== 'c_clearance' && e.kind !== 'tower') return err('Das kann nur der Startturm.');
           const R = this.rocket || { phase: 'none' };
           if (n.type === 'c_clearance') {
             if (R.phase !== 'wait') { e.busy = 2; e.retry = true; e.status = 'wartet: keine Landeanfrage'; return; }
@@ -1254,6 +1257,7 @@
        Ablauf: Anflug mit verschlüsselter Landeanfrage → Turm sendet Freigabe (entschlüsselter Text)
        → Sinkflug → Turm schließt die Fangarme rechtzeitig → Rakete entladen → Rakete starten. */
     tower() { return this.entities.find(e => e.kind === 'tower' && !e.building); }
+    comms() { return this.entities.find(e => e.kind === 'comms' && !e.building); }
     rocketLevel() { const n = this.stats.landings || 0; return n < 2 ? 1 : n < 4 ? 2 : 3; }
     autoTower() { return this.mode === 'campaign' && this.chapter < 2; }   // Einstieg: Turm arbeitet allein (bis zum Kapitel „Erdshuttle“)
     newRocketMessage() {
@@ -1272,13 +1276,13 @@
         const m = this.newRocketMessage();
         Object.assign(R, { phase: 'wait', alt: 120, msg: m, t: this.tick, fails: 0, cargo: Object.assign({}, this.diff.supply), samples: 0 });
         this.cipher = { input: m.enc.split(''), output: '' };
-        this.note('📡 Rakete im Anflug! Landeanfrage (Stufe ' + m.lvl + '): „' + m.enc + '“ – der Startturm muss sie entschlüsseln und die Landung freigeben.', 'warn');
+        this.note('📡 Rakete im Anflug! Landeanfrage (Stufe ' + m.lvl + '): „' + m.enc + '“ – die Kommunikationszentrale muss sie entschlüsseln und die Landung freigeben.', 'warn');
         this.emit('rocket', { phase: 'wait' });
         return;
       }
       if (R.phase === 'wait') {
         if (this.autoTower() && this.tick - R.t > 6) { R.phase = 'descent'; R.alt = 120; }
-        else if (this.tick - R.t > 2 * SOL) { R.phase = 'leave'; this.note('🚀 Keine Landefreigabe – die Rakete fliegt zurück. Nächster Versuch in einem Sol.', 'bad'); }
+        else if (this.tick - R.t > 2 * SOL) { R.phase = 'leave'; this.note('🚀 Keine Landefreigabe von der Kommunikationszentrale – die Rakete fliegt zurück. Nächster Versuch in einem Sol.', 'bad'); }
         return;
       }
       if (R.phase === 'descent') {
@@ -1464,7 +1468,7 @@
       }
     }
     doDefect() {
-      const list = this.entities.filter(e => !['drone', 'rover', 'base', 'belt', 'tower'].includes(e.kind) && !e.building && e.hp > 45);
+      const list = this.entities.filter(e => !['drone', 'rover', 'base', 'belt', 'tower', 'comms'].includes(e.kind) && !e.building && e.hp > 45);
       if (!list.length) return;
       const e = list[Math.floor(this.rng() * list.length)];
       e.hp = 45;
@@ -1553,6 +1557,11 @@
       c.nextId = data.nextId;
       if (!c.tower())   // ältere Spielstände bekommen den Startturm nachträglich
         { const m = c.map.center, tt = c.tileAt(m + 3, m - 2); if (tt) { tt.dep = null; tt.type = 'sand'; } if (!c.entityAt(m + 3, m - 2)) c.add('tower', m + 3, m - 2); }
+      if (!c.comms()) {   // … und die Kommunikationszentrale
+        const m = c.map.center; let p = null;
+        for (const q of [[m, m - 2], [m - 2, m], [m - 1, m - 1], [m + 2, m + 1], [m - 3, m + 2]]) if (!c.entityAt(q[0], q[1]) && c.tileAt(q[0], q[1])) { p = q; break; }
+        if (p) { const tt = c.tileAt(p[0], p[1]); tt.dep = null; tt.type = 'sand'; c.add('comms', p[0], p[1]); }
+      }
       c.recalcCap();
       c.grid.stored = Math.min(data.grid.stored, c.grid.cap);
       return c;
