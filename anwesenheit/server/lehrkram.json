@@ -1,6 +1,11 @@
 {
   "name": "Anwesenheit",
   "adresse": "/handball/anwesenheit/",
-  "sql": ["server/setup.sql"],
+  "welten": [
+    "handball"
+  ],
+  "sql": [
+    "server/setup.sql"
+  ],
   "hinweis": "anw_a_konten: listet alle freigeschalteten Konten (status aktiv), unabhängig vom Bereich."
 }
