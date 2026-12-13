@@ -13,6 +13,12 @@ const ls={get(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return
 const listeners=new Set();
 function emit(s){listeners.forEach(f=>{try{f(s);}catch(e){}});}
 let code=ls.get(LS_CODE),name='';
+/* Mit lehrkram-Konto (gleiche Anmeldung wie trainerwerk): einmal Code eingeben, danach ohne Code */
+const L=()=>window.Lehrkram||null;
+const angemeldet=()=>!!(L()&&L().angemeldet());
+let konto=false;   // true = Zugang über das angemeldete Konto
+const krpc=(fn,args)=>L().lehrkraft.rpc(P+'_'+fn,args||{},'public');
+const offlineFehler=e=>!e.invalid&&!/verknüpft|ungültig|angemeldet/i.test(e.message||'');
 const norm=c=>{const s=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return s.length===11?s.slice(0,3)+'-'+s.slice(3,7)+'-'+s.slice(7):null;};
 
 async function rpc(fn,args){
@@ -25,7 +31,8 @@ async function rpc(fn,args){
 async function load(){
   const local=ls.get(LS_DOC);
   try{
-    const s=await rpc(P+'_get',{p_code:code});
+    const s=konto?await krpc('konto_get'):await rpc(P+'_get',{p_code:code});
+    if(konto&&!s){const e=new Error('Kein Zugang mit diesem Konto verknüpft');e.invalid=true;throw e;}
     name=s.name||'';
     const srvTs=s.updated_at?Date.parse(s.updated_at):0;
     if(local&&local.dirty&&local.ts>srvTs){await push(local.data);return local.data;}
@@ -37,7 +44,7 @@ async function load(){
   }
 }
 async function push(data){
-  const t=await rpc(P+'_save',{p_code:code,p_data:data});
+  const t=konto?await krpc('konto_save',{p_data:data}):await rpc(P+'_save',{p_code:code,p_data:data});
   ls.set(LS_DOC,{data,ts:Date.parse(t),dirty:false});emit('saved');
 }
 let timer=null;
@@ -45,8 +52,15 @@ function save(data){
   ls.set(LS_DOC,{data,ts:Date.now(),dirty:true});emit('saving');
   clearTimeout(timer);timer=setTimeout(()=>{push(data).catch(()=>emit('offline'));},700);
 }
-window.addEventListener('online',()=>{const d=ls.get(LS_DOC);if(code&&d&&d.dirty)push(d.data).catch(()=>emit('offline'));});
-function logout(){code=null;ls.del(LS_CODE);ls.del(LS_DOC);}
+window.addEventListener('online',()=>{const d=ls.get(LS_DOC);if((code||konto)&&d&&d.dirty)push(d.data).catch(()=>emit('offline'));});
+function logout(){code=null;konto=false;ls.del(LS_CODE);ls.del(LS_DOC);}
+/* Code mit dem angemeldeten Konto verknüpfen */
+async function verknuepfen(c){
+  const s=await krpc('konto_verknuepfen',{p_code:c});
+  konto=true;code=c;ls.set(LS_CODE,c);name=s.name||'';
+  return s;
+}
+async function trennen(){await krpc('konto_trennen');konto=false;}
 
 /* Zugang: Code aus Link übernehmen, sonst Eingabemaske. onReady(name) */
 async function requireCode(onReady,opts){
@@ -54,13 +68,25 @@ async function requireCode(onReady,opts){
   const q=new URLSearchParams(location.search),fromUrl=norm(q.get('c'));
   if(q.has('c'))history.replaceState(null,'',location.pathname);
   if(fromUrl&&fromUrl!==code){logout();code=fromUrl;ls.set(LS_CODE,code);}
+  if(angemeldet()){
+    try{
+      const s=await krpc('konto_get');
+      if(s){konto=true;const d=await load();onReady(name,d);return;}
+      // noch nicht verknüpft: vorhandenen Code dieses Geräts verknüpfen
+      if(code){await verknuepfen(code);const d=await load();onReady(name,d);return;}
+      return ask(onReady,opts,'',true);
+    }catch(e){
+      if(offlineFehler(e)&&ls.get(LS_DOC)){konto=true;emit('offline');onReady(name,ls.get(LS_DOC).data);return;}
+      if(!code)return ask(onReady,opts,/verknüpft/i.test(e.message)?e.message+'.':'',true);
+    }
+  }
   if(code){
     try{const d=await load();onReady(name,d);return;}
     catch(e){logout();return ask(onReady,opts,'Dieser Zugangscode gilt nicht mehr. Bitte neuen Code bei '+(A.kontakt||'der Vereinsverwaltung')+' anfragen.');}
   }
   ask(onReady,opts,'');
 }
-function ask(onReady,opts,msg){
+function ask(onReady,opts,msg,mitKonto){
   const ov=document.createElement('div');
   ov.innerHTML=`<style>
     .cd-ov{position:fixed;inset:0;z-index:9999;background:rgba(10,10,12,.72);display:flex;align-items:center;justify-content:center;padding:16px;font:15px/1.4 -apple-system,system-ui,sans-serif}
@@ -70,7 +96,7 @@ function ask(onReady,opts,msg){
     .cd-ov button{width:100%;padding:12px;border:0;border-radius:10px;background:${A.verein.farbe};color:#fff;font-weight:700;font-size:16px;cursor:pointer}
     .cd-ov .err{color:${A.verein.farbe};font-size:13px;min-height:18px;margin-top:8px}</style>
     <div class="cd-ov"><form>${opts.logo?`<img src="${opts.logo}" alt="" style="display:block;height:64px;margin:0 auto 10px">`:''}
-    <h2>${opts.title||'Zugang'}</h2><p>Gib deinen Zugangscode ein. Du findest ihn in der Nachricht mit dem Link.</p>
+    <h2>${opts.title||'Zugang'}</h2><p>${mitKonto?'Gib einmal deinen Zugangscode ein. Danach ist er mit deinem lehrkram-Konto verknüpft und du brauchst ihn nicht mehr.':'Gib deinen Zugangscode ein. Du findest ihn in der Nachricht mit dem Link.'}</p>
     <input name="c" placeholder="${P.toUpperCase().slice(0,3)}-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
     <button type="submit">Weiter</button><div class="err">${msg}</div></form></div>`;
   document.body.appendChild(ov);
@@ -79,10 +105,13 @@ function ask(onReady,opts,msg){
     e.preventDefault();
     const c=norm(fm.c.value);if(!c){err.textContent='Der Code hat das Format '+P.toUpperCase().slice(0,3)+'-XXXX-XXXX.';return;}
     err.textContent='…';code=c;
-    try{const d=await load();ls.set(LS_CODE,code);ov.remove();onReady(name,d);}
-    catch(x){code=null;err.textContent=x.invalid?'Code unbekannt. Bitte genau abtippen oder bei '+(A.kontakt||'der Vereinsverwaltung')+' nachfragen.':'Keine Verbindung – bitte später erneut versuchen.';}
+    try{
+      if(mitKonto)await verknuepfen(c);
+      const d=await load();ls.set(LS_CODE,code);ov.remove();onReady(name,d);}
+    catch(x){code=null;konto=false;err.textContent=/verknüpft/i.test(x.message||'')?x.message+'.':(x.invalid||/ungültig/i.test(x.message||''))?'Code unbekannt. Bitte genau abtippen oder bei '+(A.kontakt||'der Vereinsverwaltung')+' nachfragen.':'Keine Verbindung – bitte später erneut versuchen.';}
   });
 }
 
-window.Store={load,save,logout,requireCode,on:f=>listeners.add(f),name:()=>name,code:()=>code};
+window.Store={load,save,logout,requireCode,trennen,on:f=>listeners.add(f),name:()=>name,code:()=>code,
+  konto:()=>konto?((L()&&L().lehrkraft.get()||{}).email||'Konto'):''};
 })();

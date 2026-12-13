@@ -15,6 +15,10 @@ create table if not exists public.mtv_users (
   created_at timestamptz not null default now()
 );
 
+-- Verknüpfung mit einem lehrkram-Konto (einmal Code eingeben, danach ohne Code nutzbar)
+alter table public.mtv_users add column if not exists nutzer uuid references auth.users on delete set null;
+create unique index if not exists mtv_users_nutzer on public.mtv_users (nutzer) where nutzer is not null;
+
 -- Kein direkter Zugriff – alles läuft über die Funktionen unten
 alter table public.mtv_users  enable row level security;
 revoke all on public.mtv_users from anon, authenticated;
@@ -59,13 +63,60 @@ begin
   return t;
 end $$;
 
+-- ---------- Für Übungsleiter mit lehrkram-Konto (angemeldet, ohne Code) ----------
+-- Eigener Zugang des angemeldeten Kontos; null, wenn noch kein Code verknüpft ist
+create or replace function public.mtv_konto_get() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r mtv_users;
+begin
+  if auth.uid() is null then raise exception 'Nicht angemeldet'; end if;
+  update mtv_users set last_seen = now() where nutzer = auth.uid() returning * into r;
+  if r.id is null then return null; end if;
+  return jsonb_build_object('name', r.name, 'data', r.data, 'updated_at', r.updated_at);
+end $$;
+
+create or replace function public.mtv_konto_save(p_data jsonb) returns timestamptz
+language plpgsql security definer set search_path = public as $$
+declare t timestamptz := now(); n int;
+begin
+  if auth.uid() is null then raise exception 'Nicht angemeldet'; end if;
+  update mtv_users set data = p_data, updated_at = t, last_seen = t where nutzer = auth.uid();
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'Kein Zugang mit diesem Konto verknüpft'; end if;
+  return t;
+end $$;
+
+-- Code einmal eingeben: verknüpft den Zugang mit dem angemeldeten Konto (eine Verknüpfung je Konto)
+create or replace function public.mtv_konto_verknuepfen(p_code text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r mtv_users;
+begin
+  if auth.uid() is null then raise exception 'Nicht angemeldet'; end if;
+  select * into r from mtv_users where code_hash = mtv_hash(p_code);
+  if r.id is null then raise exception 'Code ungültig'; end if;
+  if r.nutzer is not null and r.nutzer <> auth.uid() then
+    raise exception 'Dieser Code ist schon mit einem anderen Konto verknüpft';
+  end if;
+  update mtv_users set nutzer = null where nutzer = auth.uid() and id <> r.id;
+  update mtv_users set nutzer = auth.uid(), last_seen = now() where id = r.id returning * into r;
+  return jsonb_build_object('name', r.name, 'data', r.data, 'updated_at', r.updated_at);
+end $$;
+
+create or replace function public.mtv_konto_trennen() returns void
+language sql security definer set search_path = public as $$
+  update public.mtv_users set nutzer = null where nutzer = auth.uid();
+$$;
+
 -- ---------- Für dich (Admin, mit normalem Login) ----------
-create or replace function public.mtv_admin_list()
-returns table(id uuid, name text, created_at timestamptz, updated_at timestamptz, last_seen timestamptz)
+-- Rückgabe um "konto" erweitert: vorher löschen, sonst lässt sich der Rückgabetyp nicht ändern
+drop function if exists public.mtv_admin_list();
+create function public.mtv_admin_list()
+returns table(id uuid, name text, created_at timestamptz, updated_at timestamptz, last_seen timestamptz, konto text)
 language plpgsql security definer set search_path = public as $$
 begin
   if not mtv_is_admin() then raise exception 'kein Admin'; end if;
-  return query select u.id, u.name, u.created_at, u.updated_at, u.last_seen from mtv_users u order by u.name;
+  return query select u.id, u.name, u.created_at, u.updated_at, u.last_seen, a.email::text
+    from mtv_users u left join auth.users a on a.id = u.nutzer order by u.name;
 end $$;
 
 create or replace function public.mtv_admin_create(p_name text) returns text
@@ -105,6 +156,10 @@ revoke all on function public.mtv_get(text), public.mtv_save(text, jsonb),
   public.mtv_admin_list(), public.mtv_admin_create(text), public.mtv_admin_newcode(uuid),
   public.mtv_admin_rename(uuid, text), public.mtv_admin_delete(uuid) from public, anon, authenticated;
 grant execute on function public.mtv_get(text), public.mtv_save(text, jsonb) to anon, authenticated;
+revoke all on function public.mtv_konto_get(), public.mtv_konto_save(jsonb), public.mtv_konto_verknuepfen(text),
+  public.mtv_konto_trennen() from public, anon;
+grant execute on function public.mtv_konto_get(), public.mtv_konto_save(jsonb), public.mtv_konto_verknuepfen(text),
+  public.mtv_konto_trennen() to authenticated;
 grant execute on function public.mtv_admin_list(), public.mtv_admin_create(text), public.mtv_admin_newcode(uuid),
   public.mtv_admin_rename(uuid, text), public.mtv_admin_delete(uuid) to authenticated;
 

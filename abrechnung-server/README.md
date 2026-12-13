@@ -17,6 +17,8 @@ Funktionen: Zugang per Code/Link ohne E-Mail, Admin-Seite `admin.html` (lehrkram
 
 **Admin:** Anmeldung über das lehrkram-Konto (Sitzung im localStorage, wie bei allen lehrkram-Tools).
 
+**Verknüpfung mit dem lehrkram-Konto (freiwillig):** Wer auf lehrkram.de angemeldet ist (z. B. über trainerwerk), gibt einmal seinen Code ein; in `mtv_users.nutzer` steht dann die Konto-ID. Danach öffnet sich die Abrechnung ohne Code. Lösen unter Einstellungen.
+
 **Nicht gespeichert:** IBAN (nur beim Drucken abgefragt und ins PDF geschrieben). Keine Cookies, kein Tracking, keine externen Dienste.
 
 Löschen: Der Admin löscht einen Übungsleiter samt allen Daten in `admin.html`.

@@ -59,7 +59,7 @@ async function load(){
   try{users=await Cloud.rpc('admin_list');}
   catch(e){$('#list').innerHTML=`<p style="color:var(--red)">${esc(/kein Admin/.test(e.message)?'Dieses Konto ist kein Admin von lehrkram.de.':e.message)}</p>`;return;}
   $('#list').innerHTML=users.length?users.map((u,i)=>`<div class="u"><b>${esc(u.name)}</b>
-    <div class="muted">angelegt ${de(u.created_at)} · zuletzt aktiv ${de(u.last_seen)} · Daten gespeichert ${de(u.updated_at)}</div>
+    <div class="muted">angelegt ${de(u.created_at)} · zuletzt aktiv ${de(u.last_seen)} · Daten gespeichert ${de(u.updated_at)}${u.konto?' · 🔗 '+esc(u.konto):''}</div>
     <div class="row" style="margin-top:6px"><button class="btn sm" data-a="code" data-i="${i}">Neuer Code</button><button class="btn sm" data-a="ren" data-i="${i}">Umbenennen</button><button class="btn sm del" data-a="del" data-i="${i}">Löschen</button></div></div>`).join('')
     :'<span class="muted">Noch keine Übungsleiter angelegt.</span>';
 }

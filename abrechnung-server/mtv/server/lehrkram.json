@@ -7,5 +7,5 @@
   "sql": [
     "server/setup.sql"
   ],
-  "hinweis": "setup.sql nur nach server/ verschoben und die Zeile zum Löschen der alten Tabelle mtv_admins entfernt; inhaltlich keine Änderung."
+  "hinweis": "Neu: Spalte nutzer in mtv_users und Funktionen mtv_konto_get/save/verknuepfen/trennen (Code einmal mit dem lehrkram-Konto verknüpfen); mtv_admin_list wird gelöscht und mit zusätzlicher Spalte konto neu angelegt."
 }
