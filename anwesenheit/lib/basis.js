@@ -38,14 +38,14 @@ function layout(tool, farben) {
 vereinSetzen(null);
 // Einheitliche Kopfzeile mit Kontomenü (Lehrkram.kopf); ersetzt Logo und Titel der Seite (data-kopf-ersetzt)
 let kopfPlatz = null;
-function kopf(tool, titel, untertitel) {
+function kopf(tool, titel, untertitel, opt) {
   const L = window.Lehrkram;
   if (!L || !L.kopf) return;
   if (!kopfPlatz) {
     document.querySelectorAll('[data-kopf-ersetzt]').forEach((e) => e.remove());
     kopfPlatz = document.createElement('div'); document.body.insertBefore(kopfPlatz, document.body.firstChild);
   }
-  L.kopf(kopfPlatz, { tool, titel, untertitel, welt: 'handball' });
+  L.kopf(kopfPlatz, Object.assign({ tool, titel, untertitel, welt: 'handball' }, opt || {}));
   const kl = kopfPlatz.querySelector('.lk-marke img'); if (kl && A.verein.kopfLogo) kl.src = A.verein.kopfLogo;
   if (L.angemeldet()) document.querySelectorAll('[data-lk-schalter]').forEach((e) => { e.hidden = true; });
 }
