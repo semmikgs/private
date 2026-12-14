@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-14T14:39:01+00:00",
+  "generated": "2026-12-14T14:45:24+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -48,6 +48,21 @@
       "hasIndex": true,
       "files": [],
       "updated": "2026-12-14T15:38:52+01:00"
+    },
+    {
+      "folder": "deutsch-grammatik-kl6",
+      "title": "Deutsch Kl. 6 – Rechtschreibung & Grammatik",
+      "description": "s/ss/ß, das/dass, Satzglieder (Subjekt, Prädikat, Objekte, adverbiale Bestimmungen), Haupt- und Nebensatz, Satzreihe und Satzgefüge, Konjunktionen. Mit Wissen, Trainern, Quiz und immer neuer Probearbeit.",
+      "icon": "✏️",
+      "tags": [
+        "Deutsch",
+        "Klasse 6",
+        "Gymnasium",
+        "Übungs-App"
+      ],
+      "hasIndex": true,
+      "files": [],
+      "updated": "2026-12-14T15:45:14+01:00"
     },
     {
       "folder": "hanse-handel",
