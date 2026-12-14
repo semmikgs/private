@@ -99,6 +99,26 @@
     if (auto) { try { loadGame(JSON.parse(auto)); toast('Willkommen zurück auf dem Mars!'); } catch (err) { console.warn(err); newGame('entdecker', 1); openMenu(); if (/Alter Spielstand/.test(err.message)) toast('Neues Sechseck-Raster: alte Kolonie passt nicht mehr – bitte neu starten.'); } }
     else { newGame('entdecker', 1); openMenu(); }
     requestAnimationFrame(frame);
+    freigabePruefen();
+  }
+
+  // Mit Code: Mars-Kolonie nur, wenn die Lehrkraft sie für die Lerngruppe freigegeben hat.
+  // Ohne Code bleibt sie offen. Eine angemeldete Lehrkraft darf immer (und Europa per ?europa).
+  let lehrkraftOk = false;
+  function freigabePruefen() {
+    if (!Cloud) return;
+    Cloud.istLehrkraft().then(ok => { lehrkraftOk = ok; worldUi(); });
+    if (!Cloud.angemeldet()) return;
+    Cloud.kolonieFrei().then(frei => {
+      if (frei) return;
+      setSpeed(0);
+      const d = document.createElement('div');
+      d.id = 'sperre'; d.className = 'modal show sperre';
+      d.innerHTML = '<div class="modal-card"><h2>🔒 Mars-Mission noch gesperrt</h2>' +
+        '<p>Deine Lehrkraft hat die Mars-Kolonie für deine Lerngruppe noch nicht freigegeben.</p>' +
+        '<p><a class="btn primary" href="index.html">◀ Zurück zu Systemwerk</a></p></div>';
+      document.body.appendChild(d);
+    });
   }
 
   // Welt-Name oben links, Europa im Menü erst nach der Kampagne wählbar
@@ -106,7 +126,7 @@
     const eu = col && col.world === 'europa';
     $('topLogo').innerHTML = eu ? 'EUROPA<span>-KOLONIE</span>' : 'MARS<span>-KOLONIE</span>';
     document.body.classList.toggle('europa', !!eu);
-    let open = false; try { open = localStorage.getItem('systemwerk-europa') === '1' || /europa/.test(location.search); } catch (e) { /* */ }
+    let open = false; try { open = localStorage.getItem('systemwerk-europa') === '1' || (lehrkraftOk && /europa/.test(location.search)); } catch (e) { /* */ }
     const opt = $('europaOpt'); if (opt) { opt.classList.toggle('locked', !open); opt.querySelector('input').disabled = !open; $('europaTxt').textContent = open ? 'Jupitermond: kaum Sonne, eisig, viel Eis' : '🔒 nach der Kampagne'; }
   }
   function attachView() {

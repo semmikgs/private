@@ -87,10 +87,37 @@
     },
     wartend: () => queue.length,
 
+    // --- Mars-Kolonie: Freigabe der Lehrkraft je Lerngruppe ---
+    // Ohne Code (offline) ist die Kolonie offen. Mit Code entscheidet die Lehrkraft.
+    // Letzte Antwort wird je Zugang gemerkt, damit es ohne Netz weitergeht.
+    async kolonieFrei() {
+      const s = Z.get();
+      if (!s) return true;
+      if (await Cloud.istLehrkraft()) return true;
+      const k = 'systemwerk.koloniefrei.' + s.id;
+      try {
+        const frei = await Z.rpc('kolonie_frei', {}, SCHEMA) === true;
+        schreib(k, frei);
+        return frei;
+      } catch (e) { return lies(k, false) === true; }
+    },
+
+    // Ist im Browser eine freigeschaltete Lehrkraft (lehrkram-Konto) angemeldet?
+    // Wird beim Server nachgefragt – ein Eintrag im Browser allein reicht nicht.
+    istLehrkraft() {
+      if (!LK.get()) return Promise.resolve(false);
+      if (!Cloud._lk) {
+        Cloud._lk = L.status()
+          .then(st => !!st && st.art === 'lehrkraft' && st.konto === 'aktiv')
+          .catch(() => false);
+      }
+      return Cloud._lk;
+    },
+
     // --- Lehrerbereich (gemeinsame Lehrkraft-Anmeldung aus /konto/) ---
-    async alsLehrkraft(email, pw) { return await L.anmelden(email, pw); },
+    async alsLehrkraft(email, pw) { Cloud._lk = null; return await L.anmelden(email, pw); },
     lehrerSitzung: () => LK.get(),
-    lehrerAbmelden() { L.abmelden(); },
+    lehrerAbmelden() { Cloud._lk = null; L.abmelden(); },
     // Ergebnisse (Schema systemwerk)
     rest: (pfad, opt) => LK.rest(pfad, opt, SCHEMA),
     // Zugänge der eigenen Lerngruppen für Systemwerk, im früheren "profil"-Format
@@ -104,6 +131,15 @@
         position: r.mitglied ? r.mitglied.position : 0
       })).sort((a, b) => a.klasse.localeCompare(b.klasse, 'de', { numeric: true }) || a.position - b.position);
     },
+    // Einstellungen je Lerngruppe: { <lerngruppe>: { kolonie } }
+    async gruppen() {
+      const rows = await LK.rest('gruppe?select=lerngruppe,kolonie', null, SCHEMA);
+      const m = {}; for (const r of rows || []) m[r.lerngruppe] = r; return m;
+    },
+    kolonieFreigeben: (gruppe, frei) => LK.rest('gruppe?on_conflict=lerngruppe', {
+      method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ lerngruppe: gruppe, kolonie: !!frei, geaendert: new Date().toISOString() })
+    }, SCHEMA),
     sperren: (id, aktiv) => LK.rest('zugang?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ aktiv }) }, 'kern'),
     codeNeu: (id) => LK.funktion({ aktion: 'code_neu', zugang: id }),
     entfernen: (id) => LK.funktion({ aktion: 'entfernen', zugang: id })

@@ -35,8 +35,9 @@ fi
 echo "3) Tabellen und Regeln (falls psql im Container erreichbar)"
 if command -v docker >/dev/null && docker ps --format '{{.Names}}' | grep -q '^supabase-db$'; then
   q() { docker exec -i supabase-db psql -U postgres -tAc "$1" 2>/dev/null; }
-  [ "$(q "select count(*) from information_schema.tables where table_schema='systemwerk' and table_name in ('loesung','versuch','kolonie')")" = 3 ] && gut "Tabellen loesung, versuch, kolonie" || schlecht "Tabellen fehlen – server/lehrkram.sql einspielen"
-  [ "$(q "select count(*) from pg_policies where schemaname='systemwerk'")" -ge 12 ] && gut "Zugriffsregeln vorhanden" || schlecht "Zugriffsregeln fehlen"
+  [ "$(q "select count(*) from information_schema.tables where table_schema='systemwerk' and table_name in ('loesung','versuch','kolonie','gruppe')")" = 4 ] && gut "Tabellen loesung, versuch, kolonie, gruppe" || schlecht "Tabellen fehlen – server/lehrkram.sql einspielen"
+  [ "$(q "select count(*) from pg_policies where schemaname='systemwerk'")" -ge 16 ] && gut "Zugriffsregeln vorhanden" || schlecht "Zugriffsregeln fehlen"
+  [ "$(q "select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='systemwerk' and p.proname='kolonie_frei'")" = 1 ] && gut "Funktion kolonie_frei (Mars-Freigabe)" || schlecht "Funktion kolonie_frei fehlt – server/lehrkram.sql erneut einspielen"
   [ "$(q "select pfad from kern.tool where id='systemwerk'")" = "/systemwerk/" ] && gut "kern.tool: systemwerk → /systemwerk/" || schlecht "kern.tool-Eintrag fehlt (lehrkram-plattform sql/001 + 002)"
 else echo "  –     übersprungen (kein Container supabase-db)"; fi
 

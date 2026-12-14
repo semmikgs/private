@@ -196,3 +196,5 @@ b, strong { font-weight: 600; }
 .login-box .msg.err { color: var(--red); }
 .login-box .who { font-size: 15px; } .login-box .who b { font-family: 'JetBrains Mono', monospace; letter-spacing: .1em; color: var(--cyan); }
 .login-box .who small { color: var(--muted); }
+.colony-link.gesperrt { opacity: .6; filter: grayscale(.7); cursor: not-allowed; }
+.colony-link.gesperrt:hover { box-shadow: none; transform: none; }

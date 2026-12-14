@@ -238,3 +238,4 @@ body:not(.bb-hidden) #bbToggle::after { content: ' ✕'; font-size: 10px; color:
 .ri { width: 15px; height: 15px; vertical-align: -3px; flex: none; }
 .bb .cs { display: flex; gap: 8px; align-items: center; }
 .bb .cs .ci { display: inline-flex; align-items: center; gap: 3px; }
+.modal.sperre { z-index: 100; background: rgba(5,3,2,0.94); }

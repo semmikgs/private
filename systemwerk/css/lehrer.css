@@ -63,3 +63,6 @@ table.liste { border-collapse: collapse; font-size: 14px; width: 100%; }
   .streifen > div { break-inside: avoid; }
 }
 @media (max-width: 800px) { .l-grid { grid-template-columns: 1fr; } .streifen { grid-template-columns: 1fr; } }
+.l-freigabe { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 0 14px; padding: 12px 14px; border-radius: 10px; background: rgba(251,146,60,0.08); border: 1px solid rgba(251,146,60,0.35); }
+.l-freigabe .schalter { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.l-freigabe input { width: 20px; height: 20px; }

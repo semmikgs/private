@@ -7,7 +7,9 @@ dort steht in CLAUDE.md das allgemeine Muster). Wichtig für Änderungen hier:
   Die Schnittstelle von `SW.Cloud` stabil halten – Spiel, Kolonie und Lehrerbereich hängen daran.
 - `/lib/lehrkram.js` muss in jeder Seite **vor** `js/cloud.js` eingebunden bleiben.
 - Lerngruppen, Namen und Codes werden unter `/konto/` verwaltet, nicht in systemwerk.
-- Datenbank: `server/lehrkram.sql` (Schema `systemwerk`: loesung, versuch, kolonie).
+- Datenbank: `server/lehrkram.sql` (Schema `systemwerk`: loesung, versuch, kolonie, gruppe + Funktion kolonie_frei).
+- Lehrkraft-Modus (alle Level, `?lehrer`, `?europa`) nur mit geprüftem lehrkram-Konto (`Cloud.istLehrkraft()`, Konto „aktiv“).
+- Mars-Kolonie: ohne Code offen; mit Code nur, wenn die Lehrkraft sie für die Lerngruppe freigibt (Lehrerbereich → Mars-Kolonie).
   Neue Spalten/Tabellen → SQL ergänzen und in der Commit-Nachricht erwähnen; sie werden auf dem Server eingespielt.
 - Server-Einrichtung: alles in `server/` (ANLEITUNG.md für Claude auf dem Server, deploy.sh, pruefen.sh, Caddy-Beispiel).
   `deploy.sh` liefert `server/`, `tests/`, `*.md` und `meta.json` nicht aus.

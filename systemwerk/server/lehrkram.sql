@@ -97,3 +97,43 @@ create policy kolonie_loeschen on systemwerk.kolonie for delete using (kern.ist_
 revoke all on all tables in schema systemwerk from anon;
 grant select, insert, update, delete on all tables    in schema systemwerk to authenticated, service_role;
 grant usage, select                  on all sequences in schema systemwerk to authenticated, service_role;
+
+-- ------------------------------------------------------------
+-- Einstellungen je Lerngruppe (seit 2026-12-14)
+--   kolonie: Mars-Kolonie für die Schüler dieser Gruppe freigegeben?
+--   Keine Zeile = gesperrt. Ohne Code (offline) bleibt die Kolonie offen.
+-- ------------------------------------------------------------
+create table if not exists systemwerk.gruppe (
+  lerngruppe  uuid primary key references kern.lerngruppe on delete cascade,
+  kolonie     boolean not null default false,
+  geaendert   timestamptz not null default now()
+);
+alter table systemwerk.gruppe enable row level security;
+
+-- Nur die Lehrkraft der eigenen Lerngruppe liest und ändert
+drop policy if exists gruppe_lesen on systemwerk.gruppe;
+create policy gruppe_lesen on systemwerk.gruppe for select using (kern.meine_gruppe(lerngruppe));
+drop policy if exists gruppe_neu on systemwerk.gruppe;
+create policy gruppe_neu on systemwerk.gruppe for insert with check (kern.meine_gruppe(lerngruppe));
+drop policy if exists gruppe_aendern on systemwerk.gruppe;
+create policy gruppe_aendern on systemwerk.gruppe for update
+  using (kern.meine_gruppe(lerngruppe)) with check (kern.meine_gruppe(lerngruppe));
+drop policy if exists gruppe_loeschen on systemwerk.gruppe;
+create policy gruppe_loeschen on systemwerk.gruppe for delete using (kern.meine_gruppe(lerngruppe));
+
+revoke all on systemwerk.gruppe from anon;
+grant select, insert, update, delete on systemwerk.gruppe to authenticated, service_role;
+
+-- Für Schüler (Code-Konto): Ist die Mars-Kolonie für meine Lerngruppe freigegeben?
+create or replace function systemwerk.kolonie_frei() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((
+    select g.kolonie
+      from kern.zugang z
+      join kern.mitglied m on m.id = z.mitglied
+      left join systemwerk.gruppe g on g.lerngruppe = m.gruppe
+     where z.id = auth.uid() and z.tool = 'systemwerk' and z.aktiv
+     limit 1), false);
+$$;
+revoke all on function systemwerk.kolonie_frei() from public, anon;
+grant execute on function systemwerk.kolonie_frei() to authenticated, service_role;

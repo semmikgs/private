@@ -71,6 +71,12 @@ PGRST_DB_SCHEMAS=public,graphql_public,kern,systemwerk     # vorhandene Einträg
 cd ~/docker/supabase && docker compose up -d rest
 ```
 `deploy.sh` meldet künftig im Log, wenn sich `lehrkram.sql` geändert hat – dann erneut einspielen (nie automatisch).
+Die Datei ist mehrfach ausführbar (kein `begin`/`commit`) – erneutes Einspielen ist gefahrlos.
+
+**Änderungen an `lehrkram.sql` (neueste oben):**
+- 2026-12-14: neue Tabelle `systemwerk.gruppe` (Mars-Kolonie freigeben je Lerngruppe, nur die Lehrkraft der Gruppe liest/schreibt)
+  und Funktion `systemwerk.kolonie_frei()` für Schüler. Keine Änderung an bestehenden Tabellen.
+  Nach dem Einspielen `docker compose restart rest` (damit PostgREST die neue Funktion kennt), dann `pruefen.sh`.
 
 ### 4. Caddy
 Den Block aus `caddy-beispiel.txt` in den bestehenden `lehrkram.de`-Block übernehmen (an das vorhandene Muster anpassen),
@@ -103,7 +109,7 @@ Danach von Hand im Browser:
 | Datei | Zweck |
 |---|---|
 | `ANLEITUNG.md` | diese Anleitung |
-| `lehrkram.sql` | Schema `systemwerk` (Tabellen, Zugriffsregeln) |
+| `lehrkram.sql` | Schema `systemwerk` (Tabellen, Zugriffsregeln, Mars-Freigabe je Lerngruppe) |
 | `deploy.sh` | holt `systemwerk` aus GitHub und kopiert die öffentlichen Dateien ins Web-Verzeichnis |
 | `pruefen.sh` | Prüfung nach dem Aufsetzen (HTTP, Schema, Regeln, Tests) |
 | `caddy-beispiel.txt` | Caddy-Block für `/systemwerk/` |

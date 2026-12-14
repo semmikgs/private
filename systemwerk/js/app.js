@@ -9,7 +9,8 @@
   let save = { stars: {}, programs: {}, builds: {}, unlockAll: false, sound: true };
   try { Object.assign(save, JSON.parse(localStorage.getItem(STORE_KEY) || '{}')); } catch (e) { /* ohne Speicher weiter */ }
   function persist() { try { localStorage.setItem(STORE_KEY, JSON.stringify(save)); } catch (e) { /* ignorieren */ } }
-  if (/[?&]lehrer/.test(location.search)) save.unlockAll = true;
+  // Lehrkraft-Modus nur mit geprüftem lehrkram-Konto (siehe lehrkraftPruefen)
+  let lehrkraft = false;
 
   /* ---------- Ton (kurze Synth-Signale, kein Download nötig) ---------- */
   let actx = null;
@@ -37,7 +38,7 @@
   /* ---------- Startseite ---------- */
   function levelsOf(worldId) { return SW.LEVELS.filter(l => l.world === worldId); }
   function isUnlocked(level) {
-    if (save.unlockAll) return true;
+    if (save.unlockAll && lehrkraft) return true;
     const list = levelsOf(level.world);
     const i = list.indexOf(level);
     return i === 0 || (save.stars[list[i - 1].id] || 0) > 0;
@@ -80,7 +81,8 @@
   function renderLogin() {
     const box = $('loginBox'); if (!box || !Cloud) return;
     const st = Cloud.sitzung(), on = Cloud.angemeldet();
-    $('unlockAll').parentNode.style.display = on && !/[?&]lehrer/.test(location.search) ? 'none' : '';
+    $('unlockAll').parentNode.style.display = lehrkraft ? '' : 'none';
+    kolonieLink();
     $('resetProgress').style.display = on ? 'none' : '';
     if (on) {
       box.innerHTML = '<span class="who">👤 <b></b><small></small></span><button class="btn ghost" id="btnLogout">Abmelden</button>';
@@ -118,7 +120,35 @@
     } catch (e) { /* offline: lokaler Stand */ }
     persist();
   }
-  $('unlockAll').onchange = e => { save.unlockAll = e.target.checked; persist(); renderHome(); };
+  $('unlockAll').onchange = e => { if (!lehrkraft) return; save.unlockAll = e.target.checked; persist(); renderHome(); };
+
+  /* ---------- Lehrkraft-Modus und Mars-Freigabe ---------- */
+  // Lehrkraft-Modus: nur, wenn im Browser eine freigeschaltete Lehrkraft (lehrkram-Konto) angemeldet ist
+  function lehrkraftPruefen() {
+    if (!Cloud) return;
+    Cloud.istLehrkraft().then(ok => {
+      lehrkraft = ok;
+      if (ok && /[?&]lehrer/.test(location.search)) { save.unlockAll = true; persist(); }
+      renderHome();
+    });
+  }
+  // Mars-Kolonie: mit Code nur, wenn die Lehrkraft sie für die Lerngruppe freigegeben hat
+  let kolonieStand = null;
+  function kolonieLink() {
+    const a = document.querySelector('.colony-link'); if (!a || !Cloud) return;
+    const st = Cloud.sitzung(), key = st ? st.id : '';
+    const setze = frei => {
+      a.classList.toggle('gesperrt', !frei);
+      a.setAttribute('href', frei ? 'colony.html' : '#');
+      a.querySelector('small').textContent = frei ? 'Freies Spiel: Baue und programmiere eine ganze Kolonie' : '🔒 Noch nicht freigegeben – deine Lehrkraft schaltet die Mission frei.';
+    };
+    if (kolonieStand && kolonieStand.key === key) { setze(kolonieStand.frei); return; }
+    setze(!st);
+    Cloud.kolonieFrei().then(frei => { kolonieStand = { key, frei }; setze(frei); });
+  }
+  document.querySelector('.colony-link') && document.querySelector('.colony-link').addEventListener('click', e => {
+    if (e.currentTarget.classList.contains('gesperrt')) e.preventDefault();
+  });
   $('resetProgress').onclick = () => {
     if (!confirm('Gesamten Fortschritt und alle Programme auf diesem Gerät löschen?')) return;
     save.stars = {}; save.programs = {}; persist(); renderHome();
@@ -691,6 +721,7 @@
   });
 
   renderHome();
+  lehrkraftPruefen();
   requestAnimationFrame(frame);
   // QR-Code mit ?code=… meldet direkt an
   (function () {

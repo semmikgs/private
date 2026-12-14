@@ -10,7 +10,7 @@
   const nameVon = p => p.name || namen[p.code] || p.code;
   const LEVELS = SW.LEVELS.slice().sort((a, b) => SW.WORLDS.findIndex(w => w.id === a.world) - SW.WORLDS.findIndex(w => w.id === b.world) || a.nr - b.nr);
   const levelById = id => LEVELS.find(l => l.id === id);
-  const z = { profile: [], klasse: '', loesungen: [], versuche: [], kolonien: [], letzteCodes: [] };
+  const z = { gruppen: {}, profile: [], klasse: '', loesungen: [], versuche: [], kolonien: [], letzteCodes: [] };
 
   function status(t, err) { const s = $('status'); s.textContent = t || ''; s.className = 'l-status' + (err ? ' err' : ''); }
   const datum = d => d ? new Date(d).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
@@ -26,6 +26,14 @@
   $('btnAbmelden').onclick = () => { Cloud.lehrerAbmelden(); location.reload(); };
 
   async function start() {
+    // Nur ein freigeschaltetes lehrkram-Konto (Bereich Schule) kommt in den Lehrerbereich
+    if (!await Cloud.istLehrkraft()) {
+      Cloud.lehrerAbmelden();
+      $('haupt').hidden = true; $('anmeldung').hidden = false;
+      $('anmFehler').textContent = 'Dieses Konto ist (noch) nicht als Lehrkraft freigeschaltet. Freischaltung unter /konto/ beantragen.';
+      $('anmFehler').hidden = false;
+      return;
+    }
     $('anmeldung').hidden = true; $('haupt').hidden = false;
     await profileLaden();
   }
@@ -35,6 +43,7 @@
     status('Lade …');
     try {
       z.profile = await Cloud.profile();
+      try { z.gruppen = await Cloud.gruppen(); } catch (e) { z.gruppen = {}; }
     } catch (e) {
       if (/^401|JWT|anmelden/i.test(e.message)) { Cloud.lehrerAbmelden(); $('haupt').hidden = true; $('anmeldung').hidden = false; return; }
       status('Fehler beim Laden: ' + e.message, true); return;
@@ -141,9 +150,30 @@
     let h = '<thead><tr><th>Schüler</th><th>Modus</th><th>Schwierigkeit</th><th>Kapitel</th><th>Sol</th><th>Crew</th><th>Ziele</th><th>Forschung</th><th>Objekte</th><th>zuletzt</th></tr></thead><tbody>';
     for (const p of ps) {
       const k = by[p.id];
-      h += '<tr><td>' + esc(nameVon(p)) + '</td>' + (k ? ('<td>' + (k.modus === 'campaign' ? 'Kampagne' : 'Frei') + '</td><td>' + esc(k.schwierigkeit) + '</td><td>' + (k.kapitel ? k.kapitel + ' / 5' : '–') + '</td><td>' + k.sol + '</td><td>' + k.crew + '</td><td>' + k.ziele + ' / ' + k.ziele_gesamt + '</td><td>' + k.forschung + '</td><td>' + k.objekte + '</td><td class="klein">' + datum(k.aktualisiert) + '</td>') : '<td colspan="9" class="muted">noch nicht gespielt</td>') + '</tr>';
+      h += '<tr><td>' + esc(nameVon(p)) + '</td>' + (k ? ('<td>' + (k.modus === 'campaign' ? 'Kampagne' : 'Frei') + '</td><td>' + esc(k.schwierigkeit) + '</td><td>' + (k.kapitel ? k.kapitel + ' / 12' : '–') + '</td><td>' + k.sol + '</td><td>' + k.crew + '</td><td>' + k.ziele + ' / ' + k.ziele_gesamt + '</td><td>' + k.forschung + '</td><td>' + k.objekte + '</td><td class="klein">' + datum(k.aktualisiert) + '</td>') : '<td colspan="9" class="muted">noch nicht gespielt</td>') + '</tr>';
     }
     $('kolonieTab').innerHTML = h + '</tbody>';
+    freigabeZeichnen();
+  }
+
+  /* ---------- Mars-Kolonie freigeben (je Lerngruppe) ---------- */
+  function freigabeZeichnen() {
+    const box = $('kolonieFreigabe'), ps = klassenProfile();
+    const gruppe = ps.length ? ps[0].gruppe : '';
+    if (!gruppe) { box.innerHTML = ''; return; }
+    const frei = !!(z.gruppen[gruppe] && z.gruppen[gruppe].kolonie);
+    box.innerHTML = '<label class="schalter"><input type="checkbox" id="kolonieFrei"' + (frei ? ' checked' : '') + '> ' +
+      '<b>Mars-Kolonie für ' + esc(z.klasse) + ' freigegeben</b></label> ' +
+      '<span class="muted klein">' + (frei ? 'Die Schüler dieser Lerngruppe können die Mars-Mission starten.' : 'Gesperrt: Schüler mit Code sehen die Mars-Mission nur als gesperrt.') + '</span>';
+    $('kolonieFrei').onchange = async e => {
+      const an = e.target.checked; e.target.disabled = true;
+      try {
+        await Cloud.kolonieFreigeben(gruppe, an);
+        z.gruppen[gruppe] = { lerngruppe: gruppe, kolonie: an };
+        status('Mars-Kolonie für ' + z.klasse + (an ? ' freigegeben.' : ' gesperrt.'));
+      } catch (err) { status('Fehler beim Speichern: ' + err.message, true); }
+      freigabeZeichnen();
+    };
   }
 
   /* ---------- Fehlerhäufigkeit ---------- */
