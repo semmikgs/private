@@ -5,6 +5,7 @@ const { $, esc, toast, ART, ARTPILL, GRUENDE, MON, titel, zeit, kurz, datumBox, 
 const K = window.Kal, L = window.Lehrkram, A = window.APP_CONFIG;
 const ELTERN_URL = new URL('./', location.href).href;
 window.ANW.layout('anwesenheit');
+window.ANW.kopf('anwesenheit', 'Anwesenheit', 'Trainerbereich');
 const MODI = { abwesend: 'Alle abwesend – Eltern sagen aktiv zu', anwesend: 'Alle anwesend – Eltern sagen aktiv ab' };
 const WT = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
@@ -32,16 +33,12 @@ async function knopf(b, fn) { if (b) b.disabled = true; try { return await fn();
 // ============================================================
 //  Anmeldung
 // ============================================================
+// Anmelden nur noch an einer Stelle: Kopfzeile bzw. /konto/ (mit Rücksprung hierher)
 function loginMaske(meldung) {
-  $('#app').innerHTML = `<div class="card" style="max-width:400px;margin:24px auto;border-top:4px solid var(--red)">
-    <h2>Trainer-Anmeldung</h2><p class="muted">Mit deinem lehrkram-Konto. Noch kein Konto oder keine Freigabe? <a href="/konto/">Hier registrieren bzw. beantragen</a>.</p>
-    <form id="f-login"><input type="email" name="e" placeholder="E-Mail" autocomplete="username" required style="width:100%;margin-bottom:8px">
-    <input type="password" name="p" placeholder="Passwort" autocomplete="current-password" required style="width:100%;margin-bottom:10px">
-    <button class="btn pri" style="width:100%">Anmelden</button><p class="hinweis warn" id="login-err">${esc(meldung || '')}</p></form></div>`;
-  $('#f-login').addEventListener('submit', async e => {
-    e.preventDefault(); $('#login-err').textContent = '…';
-    try { await L.anmelden(e.target.e.value.trim(), e.target.p.value); start(); } catch (x) { $('#login-err').textContent = x.message; }
-  });
+  const zu = '/konto/?zurueck=' + encodeURIComponent(location.pathname + location.search);
+  $('#app').innerHTML = `<div class="card" style="max-width:420px;margin:24px auto;border-top:4px solid var(--red)">
+    <h2>Trainerbereich</h2><p class="muted">Bitte mit deinem lehrkram-Konto anmelden. Noch kein Konto oder keine Freigabe? Unter <a href="/konto/">Konto</a> registrieren bzw. beantragen.</p>
+    <a class="btn pri" style="display:block;text-align:center" href="${esc(zu)}">Anmelden</a>${meldung ? `<p class="hinweis warn">${esc(meldung)}</p>` : ''}</div>`;
 }
 
 async function start() {
@@ -51,7 +48,8 @@ async function start() {
   // MTV-Mitglied → MTV-Version, sonst neutral mit dem eigenen Verein (Farben, Logos)
   try { window.ANW.vereinSetzen(await L.verein()); } catch (e) { window.ANW.vereinSetzen(L.layout ? L.layout.verein() : null); }
   window.ANW.layout('anwesenheit');
-  $('#unter').textContent = ich.email;
+  window.ANW.kopf('anwesenheit', 'Anwesenheit', 'Trainerbereich');
+  $('#unter').textContent = 'Trainerbereich';
   const gespeichert = localStorage.getItem('anw_t_gruppe');
   if (!gid || !ich.gruppen.some(g => g.id === gid)) gid = (ich.gruppen.find(g => g.id === gespeichert) || ich.gruppen.find(g => g.eigene) || ich.gruppen[0] || {}).id || null;
   if (!gid && tab !== 'admin' && tab !== 'sparte') tab = ich.trainer ? 'neu' : (ich.sparte ? 'sparte' : 'neu');
@@ -111,13 +109,11 @@ $('#b-menu').addEventListener('click', () => {
       ${ich.admin ? p('admin', '🛡️', 'Admin', 'Spartenleitung festlegen') : ''}
       <a href="./"><span class="ic">👪</span><span>Elternansicht</span></a>
       <a href="/konto/"><span class="ic">👤</span><span>lehrkram-Konto</span></a>
-      ${p('aus', '↩︎', 'Abmelden', '', 'style="color:var(--red)"')}
     </div><div class="row" style="margin-top:12px"><button class="btn" data-m="zu">Schließen</button></div>`);
   $('#sheet-in').querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
     const m = b.dataset.m; d.close();
     if (m === 'pdf') monatsDialog();
     else if (m === 'teilen') teilen(`Zu- und Absagen für ${g.name} (${A.verein.kurz}): ${ELTERN_URL}\nDen persönlichen Code/QR für euer Kind bekommt ihr von mir.`);
-    else if (m === 'aus') { L.abmelden(); location.reload(); }
     else if (m !== 'zu') gehe(m);
   });
 });

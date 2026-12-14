@@ -24,6 +24,7 @@ function vereinSetzen(v) {
   }
   document.querySelectorAll('img[data-anw-logo]').forEach((el) => { el.src = A.verein.kopfLogo; el.alt = A.verein.kurz || 'Logo'; });
   document.querySelectorAll('link[data-anw-logo]').forEach((el) => { el.href = A.verein.kopfLogo; });
+  const kl = document.querySelector('.lk-kopf .lk-marke img'); if (kl) kl.src = A.verein.kopfLogo;   // Logo des Vereins auch in der Kopfzeile
   return A.verein;
 }
 // Farben (hell/dunkel) über Lehrkram.layout; tool = 'anwesenheit' bzw. 'anwesenheit-eltern'
@@ -35,6 +36,19 @@ function layout(tool, farben) {
   document.querySelectorAll('[data-lk-schalter]:empty').forEach((el) => L.layout.modusSchalter(el, tool));
 }
 vereinSetzen(null);
+// Einheitliche Kopfzeile mit Kontomenü (Lehrkram.kopf); ersetzt Logo und Titel der Seite (data-kopf-ersetzt)
+let kopfPlatz = null;
+function kopf(tool, titel, untertitel) {
+  const L = window.Lehrkram;
+  if (!L || !L.kopf) return;
+  if (!kopfPlatz) {
+    document.querySelectorAll('[data-kopf-ersetzt]').forEach((e) => e.remove());
+    kopfPlatz = document.createElement('div'); document.body.insertBefore(kopfPlatz, document.body.firstChild);
+  }
+  L.kopf(kopfPlatz, { tool, titel, untertitel, welt: 'handball' });
+  const kl = kopfPlatz.querySelector('.lk-marke img'); if (kl && A.verein.kopfLogo) kl.src = A.verein.kopfLogo;
+  if (L.angemeldet()) document.querySelectorAll('[data-lk-schalter]').forEach((e) => { e.hidden = true; });
+}
 
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -105,6 +119,6 @@ function monat(y, m, tage, opt) {
   return h + '</div></div>';
 }
 
-window.ANW = { vereinSetzen, layout, $, esc, toast, rpcAnon, ART, ARTPILL, GRUENDE, MON, titel, zeit, wdLang, kurz, zeitpunkt, datumBox,
+window.ANW = { vereinSetzen, layout, kopf, $, esc, toast, rpcAnon, ART, ARTPILL, GRUENDE, MON, titel, zeit, wdLang, kurz, zeitpunkt, datumBox,
   wochenStart, plusTage, saisonStart, monat };
 })();

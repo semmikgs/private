@@ -295,3 +295,4 @@ else if (aktiv) { const c = lies(LS_CACHE + aktiv, null); daten = c && c.d; if (
 else zeichnen();
 })();
 window.ANW.layout('anwesenheit-eltern', null);
+window.ANW.kopf('anwesenheit-eltern', 'Anwesenheit', 'Zu- und Absagen');
