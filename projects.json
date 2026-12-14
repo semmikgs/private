@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-14T13:43:16+00:00",
+  "generated": "2026-12-14T14:39:01+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -33,6 +33,21 @@
       "hasIndex": true,
       "files": [],
       "updated": "2026-12-10T06:36:07+01:00"
+    },
+    {
+      "folder": "chemie-atome-kl8",
+      "title": "Chemie Kl. 8 – Atome & chemische Verbindungen",
+      "description": "Lernprogramm zu Atomverhältnis, Verhältnisformel, Symbolgleichung (Ausgleichen über Vorzahlen), Atomdarstellung, Dalton und chemischer Reaktion vs. physikalischem Vorgang. Mit Wissen, Trainern, Quiz und immer neuer Probearbeit.",
+      "icon": "⚗️",
+      "tags": [
+        "Chemie",
+        "Klasse 8",
+        "Gymnasium",
+        "Übungs-App"
+      ],
+      "hasIndex": true,
+      "files": [],
+      "updated": "2026-12-14T15:38:52+01:00"
     },
     {
       "folder": "hanse-handel",
