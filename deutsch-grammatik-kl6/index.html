@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deutsch Kl. 6 – Rechtschreibung & Grammatik</title>
+<style>
+:root{--bg:#f7f5fb;--card:#fff;--ink:#1f1d2b;--mut:#5d5a70;--acc:#6a3fb5;--ok:#1a8f4c;--bad:#c62828;--warn:#b26a00;--line:#e2ddee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.5}
+header{background:#3b1f6e;color:#fff;padding:14px 16px 0;position:sticky;top:0;z-index:10}
+header h1{margin:0 0 10px;font-size:20px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:1;min-width:110px;border:0;background:#55309a;color:#eadfff;padding:12px 8px;font-size:16px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button.on{background:var(--bg);color:#3b1f6e;font-weight:700}
+main{max-width:980px;margin:0 auto;padding:16px}
+section.tab{display:none}section.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 16px}
+.card h2{margin:0 0 8px;font-size:20px;color:#3b1f6e}.card h3{margin:14px 0 6px;font-size:17px}
+details.card summary{font-weight:700;font-size:18px;color:#3b1f6e;cursor:pointer;list-style:none}
+details.card summary::before{content:"▸ "}details.card[open] summary::before{content:"▾ "}
+.tip{background:#f1ebff;border-left:4px solid var(--acc);padding:10px 12px;border-radius:8px;margin:10px 0}
+.warn{background:#fff4e5;border-left:4px solid var(--warn);padding:10px 12px;border-radius:8px;margin:10px 0}
+.good{background:#e8f6ee;border-left:4px solid var(--ok);padding:10px 12px;border-radius:8px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}th{background:#f3f0f9}
+button.b{border:0;background:var(--acc);color:#fff;padding:11px 16px;border-radius:10px;font-size:16px;cursor:pointer;margin:4px 4px 4px 0}
+button.b.sec{background:#e9e4f3;color:var(--ink)}button.b.ok{background:var(--ok)}
+.fb{margin:8px 0;font-weight:600}.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}.fb.mid{color:var(--warn)}
+.sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.sub button{border:2px solid var(--acc);background:#fff;color:var(--acc);padding:9px 12px;border-radius:20px;font-size:15px;cursor:pointer}
+.sub button.on{background:var(--acc);color:#fff}
+.big{font-size:23px;font-weight:600;margin:10px 0}
+.ch{display:inline-block;border:2px solid var(--line);background:#fff;border-radius:10px;padding:8px 12px;margin:4px;font-size:17px;cursor:pointer;color:var(--ink)}
+.ch.sel{border-color:var(--acc);background:#f1ebff}.ch.right{border-color:var(--ok);background:#effaf3}.ch.wrong{border-color:var(--bad);background:#fdeeee}
+.gap{display:inline-block;min-width:44px;border-bottom:3px solid var(--acc);text-align:center;font-weight:700;color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.sg{border:2px solid var(--line);border-radius:10px;padding:6px 10px;background:#fff;cursor:pointer;font-size:18px;text-align:center}
+.sg small{display:block;font-size:12px;color:var(--mut);min-height:16px}
+.sg.act{border-color:var(--acc);box-shadow:0 0 0 3px #d9ccf3}.sg.right{border-color:var(--ok);background:#effaf3}.sg.wrong{border-color:var(--bad);background:#fdeeee}
+.pal{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pal button{border:0;border-radius:8px;padding:9px 11px;font-size:14px;cursor:pointer;color:#fff}
+.qopt{display:block;width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;margin:6px 0;font-size:16px;cursor:pointer;color:var(--ink)}
+.qopt.right{border-color:var(--ok);background:#effaf3}.qopt.wrong{border-color:var(--bad);background:#fdeeee}
+.task{border-top:1px dashed var(--line);padding-top:12px;margin-top:12px}.task h3{margin:0 0 6px}.pts{float:right;color:var(--mut);font-weight:400;font-size:14px}
+.sol{display:none;background:#f3f8f0;border:1px solid #cfe5c6;border-radius:8px;padding:8px 10px;margin-top:8px}.showsol .sol{display:block}
+select{font-size:16px;padding:5px;border:2px solid var(--line);border-radius:8px;background:#fff}
+select.right{border-color:var(--ok);background:#effaf3}select.wrong{border-color:var(--bad);background:#fdeeee}
+.line{margin:8px 0;line-height:2.2}.mini{font-size:14px;color:var(--mut)}.score{font-size:22px;font-weight:700}
+u.m{text-decoration:none;border-bottom:3px solid var(--acc)}
+.clause{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0}
+.clause.right{border-color:var(--ok);background:#effaf3}.clause.wrong{border-color:var(--bad);background:#fdeeee}
+@media(max-width:600px){body{font-size:16px}nav button{min-width:90px;font-size:14px}.big{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>✏️ Deutsch Klasse 6 – Rechtschreibung & Grammatik</h1>
+  <nav id="nav">
+    <button data-t="wissen" class="on">📘 Wissen</button>
+    <button data-t="lernen">🧩 Lernprogramm</button>
+    <button data-t="quiz">❓ Quiz</button>
+    <button data-t="probe">📝 Probearbeit</button>
+  </nav>
+</header>
+<main>
+
+<!-- ===================== WISSEN ===================== -->
+<section class="tab on" id="wissen">
+  <div class="card">
+    <h2>Themen der Klassenarbeit</h2>
+    <p>s / ss / ß · das / dass · Satzglieder (Subjekt, Prädikat, Akkusativ-, Dativ-, Genitiv- und Präpositionalobjekt, adverbiale Bestimmungen der Zeit, des Ortes, des Grundes, der Art und Weise) · Hauptsatz und Nebensatz · Satzreihe und Satzgefüge · Konjunktionen</p>
+    <p class="mini">Lies zuerst die Karten, übe dann im Lernprogramm, teste dich im Quiz und schreib zum Schluss eine Probearbeit. Jede Probearbeit ist neu gemischt.</p>
+  </div>
+
+  <details class="card" open>
+    <summary>1 · s, ss oder ß?</summary>
+    <table>
+      <tr><th>Regel</th><th>Beispiele</th></tr>
+      <tr><td><b>ss</b> nach einem <b>kurzen</b> Vokal (Selbstlaut)</td><td>Fluss, Tasse, Wasser, essen, muss, Kuss</td></tr>
+      <tr><td><b>ß</b> nach einem <b>langen</b> Vokal oder nach <b>ei, au, eu</b>, wenn das s <b>scharf</b> (stimmlos) klingt</td><td>Fuß, Straße, groß, heiß, draußen, gießen</td></tr>
+      <tr><td><b>s</b>, wenn das s <b>weich</b> (summend) klingt</td><td>Rose, Wiese, lesen, Käse</td></tr>
+    </table>
+    <div class="tip"><b>Verlängerungsprobe:</b> Am Wortende hört man den Unterschied nicht. Verlängere das Wort: Gra<b>s</b> → Grä<b>s</b>er (weich → s), Fu<b>ß</b> → Fü<b>ß</b>e (lang + scharf → ß), Flu<b>ss</b> → Flü<b>ss</b>e (kurz → ss).</div>
+    <div class="tip"><b>Wortfamilie:</b> Wechselt der Vokal, wechselt auch die Schreibung: ess<b>en</b> → er a<b>ß</b> (jetzt lang), wi<b>ss</b>en → er wei<b>ß</b>.</div>
+  </details>
+
+  <details class="card">
+    <summary>2 · das oder dass?</summary>
+    <table>
+      <tr><th>das</th><th>dass</th></tr>
+      <tr><td><b>Artikel:</b> <i>Das</i> Fahrrad ist neu.<br><b>Relativpronomen:</b> Das Buch, <i>das</i> ich lese …<br><b>Demonstrativpronomen:</b> <i>Das</i> stimmt nicht.</td>
+          <td><b>Konjunktion</b> (Bindewort). Sie leitet einen <b>Nebensatz</b> ein: Ich hoffe, <i>dass</i> du kommst.</td></tr>
+    </table>
+    <div class="good"><b>Ersatzprobe:</b> Kannst du <b>dieses</b>, <b>jenes</b> oder <b>welches</b> einsetzen, schreibst du <b>das</b>. Klappt das nicht, schreibst du <b>dass</b>.</div>
+    <div class="warn">Vor <i>dass</i> steht fast immer ein <b>Komma</b>. Aber Vorsicht: Auch vor dem Relativpronomen <i>das</i> steht ein Komma. Nur die Ersatzprobe hilft sicher!</div>
+  </details>
+
+  <details class="card">
+    <summary>3 · Satzglieder finden: die Umstellprobe</summary>
+    <p>Ein <b>Satzglied</b> ist ein Wort oder eine Wortgruppe, die man <b>nur zusammen umstellen</b> kann.</p>
+    <p>Der Hund | bringt | dem Jungen | den Ball.<br>Den Ball | bringt | der Hund | dem Jungen.<br>Dem Jungen | bringt | der Hund | den Ball.</p>
+    <div class="tip">Das <b>Prädikat</b> (gebeugtes Verb) bleibt im Aussagesatz immer an <b>Position 2</b>.</div>
+  </details>
+
+  <details class="card">
+    <summary>4 · Subjekt, Prädikat und Objekte</summary>
+    <table>
+      <tr><th>Satzglied</th><th>Frage</th><th>Beispiel</th></tr>
+      <tr><td><b>Prädikat</b></td><td>Was tut / geschieht?</td><td>Der Hund <b>bellt</b>.</td></tr>
+      <tr><td><b>Subjekt</b></td><td>Wer oder was?</td><td><b>Der Hund</b> bellt.</td></tr>
+      <tr><td><b>Akkusativobjekt</b></td><td>Wen oder was?</td><td>Ich sehe <b>den Baum</b>.</td></tr>
+      <tr><td><b>Dativobjekt</b></td><td>Wem?</td><td>Ich helfe <b>meiner Oma</b>.</td></tr>
+      <tr><td><b>Genitivobjekt</b></td><td>Wessen?</td><td>Wir gedenken <b>der Toten</b>.</td></tr>
+      <tr><td><b>Präpositionalobjekt</b></td><td>Präposition + Frage: an wen? worauf? wofür? …</td><td>Ich warte <b>auf den Bus</b>. (Worauf warte ich?)</td></tr>
+    </table>
+    <div class="warn"><b>Prädikat in zwei Teilen:</b> Paul <b>hat</b> das Fahrrad <b>geliehen</b>. Beide Teile zusammen sind das Prädikat (Satzklammer).</div>
+    <div class="warn"><b>Präpositionalobjekt oder Adverbiale?</b> Beim Präpositionalobjekt ist die Präposition fest mit dem Verb verbunden (warten <b>auf</b>, denken <b>an</b>). Man fragt mit der Präposition: „<b>Auf wen</b> wartest du?“ Bei der Adverbiale fragt man mit wo, wann, warum oder wie: „<b>Wo</b> wartest du?“ – an der Haltestelle.</div>
+  </details>
+
+  <details class="card">
+    <summary>5 · Adverbiale Bestimmungen</summary>
+    <table>
+      <tr><th>Art</th><th>Frage</th><th>Beispiel</th></tr>
+      <tr><td>der <b>Zeit</b> (temporal)</td><td>Wann? Wie lange? Wie oft? Seit wann?</td><td><b>Am Morgen</b> frühstücke ich.</td></tr>
+      <tr><td>des <b>Ortes</b> (lokal)</td><td>Wo? Wohin? Woher?</td><td>Ich gehe <b>in die Schule</b>.</td></tr>
+      <tr><td>des <b>Grundes</b> (kausal)</td><td>Warum? Weshalb? Weswegen?</td><td><b>Wegen des Regens</b> bleiben wir drinnen.</td></tr>
+      <tr><td>der <b>Art und Weise</b> (modal)</td><td>Wie? Auf welche Weise? Womit?</td><td>Sie singt <b>laut</b>.</td></tr>
+    </table>
+  </details>
+
+  <details class="card">
+    <summary>6 · Hauptsatz und Nebensatz</summary>
+    <table>
+      <tr><th>Hauptsatz</th><th>Nebensatz</th></tr>
+      <tr><td>Kann <b>allein</b> stehen.<br>Das gebeugte Verb steht an <b>2. Stelle</b>.<br><i>Ich bleibe zu Hause.</i></td>
+          <td>Kann <b>nicht allein</b> stehen.<br>Beginnt meist mit einer <b>unterordnenden Konjunktion</b> (weil, dass, wenn …).<br>Das gebeugte Verb steht <b>am Ende</b>.<br><i>…, weil ich krank <b>bin</b>.</i></td></tr>
+    </table>
+    <div class="tip">Haupt- und Nebensatz werden immer durch ein <b>Komma</b> getrennt.</div>
+  </details>
+
+  <details class="card">
+    <summary>7 · Satzreihe und Satzgefüge</summary>
+    <table>
+      <tr><th>Satzreihe</th><th>Satzgefüge</th></tr>
+      <tr><td><b>Hauptsatz + Hauptsatz</b><br>verbunden durch eine <b>nebenordnende</b> Konjunktion oder ein Komma<br><i>Ich gehe ins Kino, <b>denn</b> der Film ist neu.</i></td>
+          <td><b>Hauptsatz + Nebensatz</b><br>verbunden durch eine <b>unterordnende</b> Konjunktion<br><i>Ich gehe ins Kino, <b>weil</b> der Film neu ist.</i></td></tr>
+    </table>
+    <div class="tip">Vergleiche: „denn der Film <b>ist</b> neu“ (Verb an 2. Stelle → Hauptsatz) und „weil der Film neu <b>ist</b>“ (Verb am Ende → Nebensatz).</div>
+  </details>
+
+  <details class="card">
+    <summary>8 · Konjunktionen</summary>
+    <table>
+      <tr><th>nebenordnend (verbinden gleichrangige Sätze)</th><th>unterordnend (leiten einen Nebensatz ein)</th></tr>
+      <tr><td><b>und, oder, aber, denn, sondern, doch</b><br><span class="mini">Merkwort: „<b>U</b>nd <b>O</b>der <b>A</b>ber <b>D</b>enn <b>S</b>ondern <b>D</b>och“</span></td>
+          <td><b>weil, da, dass, wenn, als, ob, obwohl, damit, nachdem, bevor, während, bis, seit, sodass</b></td></tr>
+    </table>
+    <div class="warn">Vor <i>und</i> und <i>oder</i> steht bei zwei Hauptsätzen meist kein Komma. Vor <i>aber, denn, sondern, doch</i> steht immer ein Komma.</div>
+  </details>
+</section>
+
+<!-- ===================== LERNPROGRAMM ===================== -->
+<section class="tab" id="lernen">
+  <div class="sub" id="lsub">
+    <button data-l="l1" class="on">1 s/ss/ß</button>
+    <button data-l="l2">2 das/dass</button>
+    <button data-l="l3">3 Satzglieder</button>
+    <button data-l="l4">4 Haupt-/Nebensatz</button>
+    <button data-l="l5">5 Konjunktionen</button>
+  </div>
+
+  <div class="card ltab" id="l1">
+    <h2>s, ss oder ß?</h2>
+    <div class="big" id="l1q"></div>
+    <div id="l1o"></div>
+    <div class="fb" id="l1fb"></div>
+    <button class="b sec" id="l1n">Nächstes Wort</button>
+    <div class="mini" id="l1s"></div>
+  </div>
+
+  <div class="card ltab" id="l2" hidden>
+    <h2>das oder dass?</h2>
+    <p class="mini">Tipp: Ersatzprobe mit „dieses“ oder „welches“.</p>
+    <div class="big" id="l2q"></div>
+    <div id="l2o"></div>
+    <div class="fb" id="l2fb"></div>
+    <button class="b sec" id="l2n">Nächster Satz</button>
+    <div class="mini" id="l2s"></div>
+  </div>
+
+  <div class="card ltab" id="l3" hidden>
+    <h2>Satzglieder bestimmen</h2>
+    <p class="mini">Tippe ein Satzglied an und wähle unten, was es ist. Die Satzglieder sind schon abgetrennt.</p>
+    <div class="chips" id="l3c"></div>
+    <div class="pal" id="l3p"></div>
+    <div class="mini" id="l3help"></div>
+    <button class="b" id="l3chk">Prüfen</button><button class="b sec" id="l3n">Nächster Satz</button>
+    <div class="fb" id="l3fb"></div>
+    <div class="mini" id="l3s"></div>
+  </div>
+
+  <div class="card ltab" id="l4" hidden>
+    <h2>Hauptsatz, Nebensatz, Satzreihe oder Satzgefüge?</h2>
+    <div class="big" id="l4q"></div>
+    <div id="l4cl"></div>
+    <p><b>Der ganze Satz ist eine …</b></p>
+    <div id="l4t"><button class="ch" data-v="R">Satzreihe</button><button class="ch" data-v="G">Satzgefüge</button></div>
+    <button class="b" id="l4chk">Prüfen</button><button class="b sec" id="l4n">Nächster Satz</button>
+    <div class="fb" id="l4fb"></div>
+    <div class="mini" id="l4s"></div>
+  </div>
+
+  <div class="card ltab" id="l5" hidden>
+    <h2>Nebenordnend oder unterordnend?</h2>
+    <div class="big" id="l5q"></div>
+    <div id="l5o"><button class="ch" data-v="n">nebenordnend</button><button class="ch" data-v="u">unterordnend</button></div>
+    <div class="fb" id="l5fb"></div>
+    <button class="b sec" id="l5n">Nächste</button>
+    <div class="mini" id="l5s"></div>
+  </div>
+</section>
+
+<!-- ===================== QUIZ ===================== -->
+<section class="tab" id="quiz">
+  <div class="card">
+    <h2>Quiz</h2>
+    <div class="mini" id="qprog"></div>
+    <div class="big" id="qtext" style="font-size:20px"></div>
+    <div id="qopts"></div>
+    <div class="fb" id="qfb"></div>
+    <button class="b" id="qnext" hidden>Weiter</button>
+    <button class="b sec" id="qrestart">Neu starten</button>
+  </div>
+</section>
+
+<!-- ===================== PROBEARBEIT ===================== -->
+<section class="tab" id="probe">
+  <div class="card" id="pcard">
+    <h2>Probearbeit – Rechtschreibung und Grammatik</h2>
+    <p class="mini">Bearbeite alle Aufgaben ohne Hilfe. Danach tippst du auf „Auswerten“. Bei der letzten Aufgabe vergleichst du selbst mit der Musterlösung.</p>
+    <div id="pbody"></div>
+    <div style="margin-top:14px"><button class="b ok" id="peval">Auswerten</button><button class="b sec" id="pnew">Neue Probearbeit</button></div>
+    <div class="score" id="pscore"></div>
+  </div>
+</section>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+
+/* ============ Daten ============ */
+/* s/ss/ß: [Wort mit _, Lösung, Begründung] */
+const SW=[
+ ["Fu_","ß","langes u, scharfes s: Fuß – Füße"],["Flu_","ss","kurzes u: Fluss – Flüsse"],["Hau_","s","weiches s: Haus – Häuser"],
+ ["Stra_e","ß","langes a, scharfes s"],["Ta_e","ss","kurzes a"],["Ro_e","s","weiches, summendes s"],["Gru_","ß","langes u: Gruß – Grüße"],
+ ["Ku_","ss","kurzes u: Kuss – Küsse"],["Gra_","s","weiches s: Gras – Gräser"],["gie_en","ß","langes ie, scharfes s"],["Schlo_","ss","kurzes o: Schloss – Schlösser"],
+ ["Wie_e","s","weiches s"],["grö_er","ß","langes ö, scharfes s"],["Wa_er","ss","kurzes a"],["Lo_","s","weiches s: Los – Lose"],
+ ["drau_en","ß","nach au, scharfes s"],["Kä_e","s","weiches s"],["Nu_","ss","kurzes u: Nuss – Nüsse"],["hei_","ß","nach ei, scharfes s: heiß – heißer"],
+ ["Mau_","s","weiches s: Maus – Mäuse"],["bei_en","ß","nach ei, scharfes s"],["le_en","s","weiches s"],["e_en","ss","kurzes e"],
+ ["er a_","ß","langes a: aß"],["er mu_","ss","kurzes u: muss"],["Prei_","s","weiches s: Preis – Preise"],["flei_ig","ß","nach ei, scharfes s"],
+ ["Gla_","s","weiches s: Glas – Gläser"],["Me_er","ss","kurzes e"],["Spa_","ß","langes a: Spaß – Späße"],["Fa_","ss","kurzes a: Fass – Fässer"],
+ ["rei_en","ß","nach ei, scharfes s"],["Klö_e","ß","langes ö, scharfes s"],["Kla_e","ss","kurzes a"],["Rie_e","s","weiches s"],["bla_","ss","kurzes a: blass – blasser"],
+ ["er lie_","ß","langes ie: ließ"],["So_e","ß","langes o, scharfes s: Soße"],["Gefä_","ß","langes ä: Gefäß – Gefäße"]
+];
+/* das/dass: [Satz mit ___, Lösung, Begründung] */
+const DS=[
+ ["Das Buch, ___ ich lese, ist spannend.","das","Relativpronomen: Das Buch, welches ich lese …"],
+ ["Ich weiß, ___ du recht hast.","dass","Konjunktion: „welches“ passt nicht."],
+ ["___ Haus dort drüben ist alt.","das","Artikel: Dieses Haus …"],
+ ["Er sagt, ___ er krank ist.","dass","Konjunktion, leitet den Nebensatz ein."],
+ ["___ ist mein Lieblingslied.","das","Demonstrativpronomen: Dieses ist …"],
+ ["Wir freuen uns, ___ die Ferien beginnen.","dass","Konjunktion."],
+ ["Kennst du das Mädchen, ___ dort steht?","das","Relativpronomen: welches dort steht"],
+ ["Es ist wichtig, ___ ihr pünktlich seid.","dass","Konjunktion."],
+ ["Ich habe ___ Spiel gewonnen.","das","Artikel: dieses Spiel"],
+ ["Mama hofft, ___ es morgen nicht regnet.","dass","Konjunktion."],
+ ["Das Pferd, ___ im Stall steht, heißt Luna.","das","Relativpronomen: welches im Stall steht"],
+ ["Er war so müde, ___ er sofort einschlief.","dass","Konjunktion (so …, dass)."],
+ ["___ du kommst, freut mich.","dass","Konjunktion: Nebensatz am Satzanfang."],
+ ["Hast du ___ gehört?","das","Demonstrativpronomen: Hast du dieses gehört?"],
+ ["Ich wünsche mir, ___ wir einen Hund bekommen.","dass","Konjunktion."],
+ ["Das Auto, ___ uns überholt hat, war rot.","das","Relativpronomen: welches uns überholt hat"],
+ ["Sie merkte nicht, ___ ihr Schlüssel fehlte.","dass","Konjunktion."],
+ ["Das Fenster, ___ offen steht, klappert.","das","Relativpronomen: welches offen steht"],
+ ["Glaubst du, ___ wir gewinnen?","dass","Konjunktion."],
+ ["Ich finde ___ Spiel langweilig.","das","Artikel: dieses Spiel"]
+];
+/* Satzglieder */
+const T={S:{n:"Subjekt",f:"Wer oder was?",c:"#1565c0"},P:{n:"Prädikat",f:"Was tut / geschieht?",c:"#c62828"},Akk:{n:"Akkusativobjekt",f:"Wen oder was?",c:"#2e7d32"},
+ Dat:{n:"Dativobjekt",f:"Wem?",c:"#00838f"},Gen:{n:"Genitivobjekt",f:"Wessen?",c:"#6d4c41"},PrO:{n:"Präpositionalobjekt",f:"an wen? worauf? wofür?",c:"#ad1457"},
+ Zeit:{n:"Adverbiale der Zeit",f:"Wann? Wie lange? Wie oft?",c:"#ef6c00"},Ort:{n:"Adverbiale des Ortes",f:"Wo? Wohin? Woher?",c:"#5e35b1"},
+ Grund:{n:"Adverbiale des Grundes",f:"Warum?",c:"#455a64"},Art:{n:"Adverbiale der Art und Weise",f:"Wie? Auf welche Weise?",c:"#827717"}};
+const SG=[
+ [["Der Hund","S"],["bringt","P"],["dem Jungen","Dat"],["den Ball","Akk"]],
+ [["Am Morgen","Zeit"],["fährt","P"],["Lena","S"],["mit dem Bus","Art"],["zur Schule","Ort"]],
+ [["Die Kinder","S"],["spielen","P"],["wegen des Regens","Grund"],["in der Halle","Ort"]],
+ [["Mein Bruder","S"],["schenkt","P"],["seiner Freundin","Dat"],["eine Kette","Akk"]],
+ [["Der Richter","S"],["beschuldigt","P"],["den Mann","Akk"],["des Diebstahls","Gen"]],
+ [["Wir","S"],["warten","P"],["seit einer Stunde","Zeit"],["auf den Zug","PrO"]],
+ [["Tim","S"],["denkt","P"],["oft","Zeit"],["an seine Oma","PrO"]],
+ [["Die Katze","S"],["schläft","P"],["ruhig","Art"],["auf dem Sofa","Ort"]],
+ [["Aus Angst","Grund"],["rannte","P"],["der Junge","S"],["schnell","Art"],["nach Hause","Ort"]],
+ [["Gestern","Zeit"],["hat","P"],["Paul","S"],["seinem Freund","Dat"],["das Fahrrad","Akk"],["geliehen","P"]],
+ [["Die Lehrerin","S"],["erinnert","P"],["die Klasse","Akk"],["an die Hausaufgaben","PrO"]],
+ [["Der Wanderer","S"],["bedurfte","P"],["dringend","Art"],["der Hilfe","Gen"]],
+ [["Wegen der Hitze","Grund"],["bleiben","P"],["wir","S"],["heute","Zeit"],["im Haus","Ort"]],
+ [["Oma","S"],["backt","P"],["uns","Dat"],["einen Kuchen","Akk"]],
+ [["Mit großer Freude","Art"],["öffnete","P"],["Mia","S"],["ihr Geschenk","Akk"]],
+ [["Die Mannschaft","S"],["kämpft","P"],["um den Sieg","PrO"]],
+ [["Im Sommer","Zeit"],["schwimmen","P"],["die Kinder","S"],["im See","Ort"]],
+ [["Der Polizist","S"],["fragt","P"],["die Frau","Akk"],["nach dem Weg","PrO"]],
+ [["Die Gemeinde","S"],["gedachte","P"],["am Sonntag","Zeit"],["der Verstorbenen","Gen"]],
+ [["Der Vater","S"],["erklärt","P"],["seiner Tochter","Dat"],["geduldig","Art"],["die Aufgabe","Akk"]],
+ [["Wegen des Staus","Grund"],["kam","P"],["der Lehrer","S"],["erst um neun Uhr","Zeit"]],
+ [["Jonas","S"],["hat","P"],["auf dem Spielplatz","Ort"],["einen Schlüssel","Akk"],["gefunden","P"]]
+];
+/* Satzreihe/Satzgefüge: Teilsätze [Text, H/N], Konjunktion */
+const SR=[
+ [[["Ich gehe ins Kino","H"],["denn der Film ist neu","H"]],"denn"],
+ [[["Ich bleibe zu Hause","H"],["weil ich krank bin","N"]],"weil"],
+ [[["Es regnet","H"],["und der Wind weht","H"]],"und"],
+ [[["Wenn die Sonne scheint","N"],["gehen wir baden","H"]],"wenn"],
+ [[["Lisa liest ein Buch","H"],["aber Max spielt Fußball","H"]],"aber"],
+ [[["Wir warten","H"],["bis der Bus kommt","N"]],"bis"],
+ [[["Ich wollte kommen","H"],["doch ich hatte keine Zeit","H"]],"doch"],
+ [[["Obwohl es kalt ist","N"],["trägt er keine Jacke","H"]],"obwohl"],
+ [[["Du kannst Tee trinken","H"],["oder du nimmst Saft","H"]],"oder"],
+ [[["Er freut sich","H"],["dass die Ferien beginnen","N"]],"dass"],
+ [[["Nachdem wir gegessen hatten","N"],["spielten wir Karten","H"]],"nachdem"],
+ [[["Sie lacht","H"],["denn der Witz ist lustig","H"]],"denn"],
+ [[["Als ich nach Hause kam","N"],["war niemand da","H"]],"als"],
+ [[["Er fährt nicht mit dem Rad","H"],["sondern er geht zu Fuß","H"]],"sondern"],
+ [[["Mia übt jeden Tag","H"],["damit sie die Prüfung schafft","N"]],"damit"],
+ [[["Ich weiß nicht","H"],["ob er heute kommt","N"]],"ob"]
+];
+const KJ={n:["und","oder","aber","denn","sondern","doch"],u:["weil","da","dass","wenn","als","ob","obwohl","damit","nachdem","bevor","während","bis","seit","sodass"]};
+const KJL=[...KJ.n.map(w=>[w,"n"]),...KJ.u.map(w=>[w,"u"])];
+const sentence=s=>cap(s[0].map(c=>c[0]).join(", "))+".";
+
+/* ============ Navigation ============ */
+document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("on",s.id===b.dataset.t));window.scrollTo(0,0);});
+document.querySelectorAll("#lsub button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#lsub button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".ltab").forEach(s=>s.hidden=s.id!==b.dataset.l);});
+const stat={};function tally(k,ok){stat[k]=stat[k]||{r:0,n:0};stat[k].n++;if(ok)stat[k].r++;$(k+"s").textContent=`Richtig: ${stat[k].r} von ${stat[k].n}`;}
+function choice(box,opts,correct,onDone){
+  box.innerHTML=opts.map(o=>`<button class="ch" data-v="${o}">${o}</button>`).join("");let done=false;
+  box.querySelectorAll(".ch").forEach(b=>b.onclick=()=>{if(done)return;done=true;const ok=b.dataset.v===correct;
+    box.querySelectorAll(".ch").forEach(x=>{if(x.dataset.v===correct)x.classList.add("right");});if(!ok)b.classList.add("wrong");onDone(ok);});
+}
+
+/* ============ L1 s/ss/ß ============ */
+let l1bag=[];
+function l1new(){if(!l1bag.length)l1bag=shuffle(SW);const w=l1bag.pop();
+  $("l1q").innerHTML=w[0].replace("_",'<span class="gap" id="l1g">?</span>');$("l1fb").textContent="";
+  choice($("l1o"),["s","ss","ß"],w[1],ok=>{$("l1g").textContent=w[1];$("l1fb").className="fb "+(ok?"ok":"bad");
+    $("l1fb").textContent=(ok?"✔ Richtig: ":"✘ Richtig ist ")+w[0].replace("_",w[1])+" – "+w[2];tally("l1",ok);});}
+$("l1n").onclick=l1new;l1new();
+
+/* ============ L2 das/dass ============ */
+let l2bag=[];
+function l2new(){if(!l2bag.length)l2bag=shuffle(DS);const d=l2bag.pop();const start=d[0].startsWith("___");
+  $("l2q").innerHTML=d[0].replace("___",'<span class="gap" id="l2g">?</span>');$("l2fb").textContent="";
+  const o=start?["Das","Dass"]:["das","dass"];const corr=start?cap(d[1]):d[1];
+  choice($("l2o"),o,corr,ok=>{$("l2g").textContent=corr;$("l2fb").className="fb "+(ok?"ok":"bad");$("l2fb").textContent=(ok?"✔ ":"✘ Richtig ist „"+corr+"“. ")+d[2];tally("l2",ok);});}
+$("l2n").onclick=l2new;l2new();
+
+/* ============ L3 Satzglieder ============ */
+let l3s,l3a,l3act=0,l3bag=[];
+function l3new(){if(!l3bag.length)l3bag=shuffle(SG);l3s=l3bag.pop();l3a=l3s.map(()=>null);l3act=0;$("l3fb").textContent="";l3draw();}
+function l3draw(done){
+  $("l3c").innerHTML=l3s.map((c,i)=>{const lab=l3a[i]?T[l3a[i]].n:"";const cls=done?(l3a[i]===c[1]?"right":"wrong"):(i===l3act?"act":"");
+    return `<div class="sg ${cls}" data-i="${i}">${i===0?cap(c[0]):c[0]}${i===l3s.length-1?".":""}<small>${done&&l3a[i]!==c[1]?"✔ "+T[c[1]].n:lab}</small></div>`;}).join("");
+  $("l3c").querySelectorAll(".sg").forEach(d=>d.onclick=()=>{if(done)return;l3act=+d.dataset.i;l3draw();});
+}
+$("l3p").innerHTML=Object.keys(T).map(k=>`<button style="background:${T[k].c}" data-k="${k}">${T[k].n}</button>`).join("");
+$("l3p").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(!l3s)return;l3a[l3act]=b.dataset.k;const nx=l3a.findIndex(x=>!x);l3act=nx<0?l3act:nx;l3draw();});
+$("l3help").innerHTML="<b>Fragen:</b> "+Object.values(T).map(t=>`${t.n}: <i>${t.f}</i>`).join(" · ");
+$("l3chk").onclick=()=>{const r=l3s.filter((c,i)=>l3a[i]===c[1]).length;const ok=r===l3s.length;l3draw(true);
+  $("l3fb").className="fb "+(ok?"ok":"mid");$("l3fb").textContent=ok?"✔ Alles richtig!":`${r} von ${l3s.length} richtig. Die Lösung steht unter den roten Satzgliedern.`;tally("l3",ok);};
+$("l3n").onclick=l3new;l3new();
+
+/* ============ L4 Haupt-/Nebensatz ============ */
+let l4s,l4bag=[],l4ans={},l4type=null;
+function l4new(){if(!l4bag.length)l4bag=shuffle(SR);l4s=l4bag.pop();l4ans={};l4type=null;
+  $("l4q").textContent=sentence(l4s);$("l4fb").textContent="";
+  $("l4cl").innerHTML=l4s[0].map((c,i)=>`<div class="clause" id="c${i}"><span>${cap(c[0])}</span><span><button class="ch" data-i="${i}" data-v="H">Hauptsatz</button><button class="ch" data-i="${i}" data-v="N">Nebensatz</button></span></div>`).join("");
+  $("l4cl").querySelectorAll(".ch").forEach(b=>b.onclick=()=>{l4ans[b.dataset.i]=b.dataset.v;b.parentNode.querySelectorAll(".ch").forEach(x=>x.classList.toggle("sel",x===b));});
+  $("l4t").querySelectorAll(".ch").forEach(b=>{b.className="ch";b.onclick=()=>{l4type=b.dataset.v;$("l4t").querySelectorAll(".ch").forEach(x=>x.classList.toggle("sel",x===b));};});}
+$("l4chk").onclick=()=>{let ok=true;l4s[0].forEach((c,i)=>{const r=l4ans[i]===c[1];$("c"+i).className="clause "+(r?"right":"wrong");if(!r)ok=false;});
+  const typ=l4s[0].some(c=>c[1]==="N")?"G":"R";$("l4t").querySelectorAll(".ch").forEach(x=>{x.classList.remove("right","wrong");if(x.dataset.v===typ)x.classList.add("right");else if(x.dataset.v===l4type)x.classList.add("wrong");});
+  if(l4type!==typ)ok=false;const kj=l4s[1];const un=KJ.u.includes(kj);
+  $("l4fb").className="fb "+(ok?"ok":"bad");
+  $("l4fb").innerHTML=(ok?"✔ Richtig! ":"✘ Schau noch mal. ")+`„${kj}“ ist ${un?"unterordnend → Nebensatz mit Verb am Ende → <b>Satzgefüge</b>":"nebenordnend → zwei Hauptsätze → <b>Satzreihe</b>"}.`;tally("l4",ok);};
+$("l4n").onclick=l4new;l4new();
+
+/* ============ L5 Konjunktionen ============ */
+let l5bag=[];
+function l5new(){if(!l5bag.length)l5bag=shuffle(KJL);const k=l5bag.pop();$("l5q").textContent=k[0];$("l5fb").textContent="";
+  const box=$("l5o");box.querySelectorAll(".ch").forEach(b=>b.className="ch");let done=false;
+  box.querySelectorAll(".ch").forEach(b=>b.onclick=()=>{if(done)return;done=true;const ok=b.dataset.v===k[1];
+    box.querySelectorAll(".ch").forEach(x=>{if(x.dataset.v===k[1])x.classList.add("right");});if(!ok)b.classList.add("wrong");
+    $("l5fb").className="fb "+(ok?"ok":"bad");$("l5fb").textContent=(ok?"✔ ":"✘ ")+`„${k[0]}“ ist ${k[1]==="n"?"nebenordnend: verbindet zwei Hauptsätze.":"unterordnend: leitet einen Nebensatz ein, das Verb steht am Ende."}`;tally("l5",ok);});}
+$("l5n").onclick=l5new;l5new();
+
+/* ============ QUIZ ============ */
+const QZ=[
+ ["Wann schreibt man ss?",["Nach einem kurzen Vokal","Nach einem langen Vokal","Nach ei, au, eu","Wenn das s weich klingt"],"Fluss, Tasse, Wasser: Der Vokal davor ist kurz."],
+ ["Welches Wort ist richtig geschrieben?",["Straße","Strasse","Strase","Straaße"],"Langes a und scharfes s → ß."],
+ ["Welches Wort ist richtig geschrieben?",["Fluss","Fluß","Flus","Fluhs"],"Kurzes u → ss."],
+ ["Wie findest du heraus, ob „Gra_“ mit s oder ß geschrieben wird?",["Verlängern: Gräser – das s klingt weich, also s.","Laut rufen","Im Wörterbuch nur das ß nachschlagen","Es ist immer ß am Wortende."],"Die Verlängerungsprobe zeigt, wie das s klingt."],
+ ["Er wei_ es. Was gehört in die Lücke?",["ß","ss","s","sz"],"Nach ei und scharfem s schreibt man ß: weiß."],
+ ["Welche Probe hilft bei das/dass?",["Ersatzprobe mit „dieses“ oder „welches“","Umstellprobe","Verlängerungsprobe","Weglassprobe"],"Passt dieses/welches, schreibt man das."],
+ ["„Ich hoffe, ___ du kommst.“",["dass","das"],"„welches du kommst“ ergibt keinen Sinn → Konjunktion dass."],
+ ["„Das Bild, ___ an der Wand hängt, ist schön.“",["das","dass"],"Relativpronomen: welches an der Wand hängt."],
+ ["Welche Wortart ist „dass“?",["Konjunktion","Artikel","Pronomen","Präposition"],"dass verbindet einen Nebensatz mit dem Hauptsatz."],
+ ["Wie heißt die Probe, mit der du Satzglieder findest?",["Umstellprobe","Ersatzprobe","Verlängerungsprobe","Klangprobe"],"Was man nur zusammen umstellen kann, ist ein Satzglied."],
+ ["Mit welcher Frage findest du das Dativobjekt?",["Wem?","Wen oder was?","Wessen?","Wer oder was?"],"Ich helfe meiner Oma. Wem helfe ich?"],
+ ["„Ich warte auf den Bus.“ – Was ist „auf den Bus“?",["Präpositionalobjekt","Adverbiale des Ortes","Akkusativobjekt","Subjekt"],"Man fragt: Worauf warte ich? Die Präposition gehört fest zum Verb „warten auf“."],
+ ["„Wir gedenken der Opfer.“ – Was ist „der Opfer“?",["Genitivobjekt","Dativobjekt","Subjekt","Adverbiale"],"Wessen gedenken wir? → Genitivobjekt."],
+ ["„Wegen des Regens bleiben wir drinnen.“ – Welche Adverbiale ist „wegen des Regens“?",["des Grundes","der Zeit","des Ortes","der Art und Weise"],"Warum bleiben wir drinnen?"],
+ ["Wo steht das gebeugte Verb im Nebensatz?",["Am Ende","An 2. Stelle","Am Anfang","Es fehlt"],"…, weil ich krank bin."],
+ ["Was ist ein Satzgefüge?",["Hauptsatz + Nebensatz","Hauptsatz + Hauptsatz","Zwei Nebensätze ohne Hauptsatz","Ein sehr langer Hauptsatz"],"Ein Satzgefüge enthält immer einen Nebensatz."],
+ ["„Ich komme nicht, denn ich bin krank.“ – Was ist das?",["Satzreihe","Satzgefüge"],"denn ist nebenordnend, das Verb „bin“ steht an 2. Stelle."],
+ ["Welche Konjunktion ist unterordnend?",["obwohl","aber","oder","denn"],"obwohl leitet einen Nebensatz ein."],
+ ["Welche Konjunktion ist nebenordnend?",["sondern","weil","dass","nachdem"],"und, oder, aber, denn, sondern, doch sind nebenordnend."],
+ ["„Gestern hat Paul ein Buch gelesen.“ – Was ist das Prädikat?",["hat … gelesen","gelesen","hat","Paul"],"Das Prädikat besteht hier aus zwei Teilen (Satzklammer)."]
+];
+let qs,qi,qr;
+function qstart(){qs=shuffle(QZ);qi=0;qr=0;qshow();}
+function qshow(){$("qnext").hidden=true;$("qfb").textContent="";
+  if(qi>=qs.length){$("qprog").textContent="";$("qtext").textContent=`Fertig! ${qr} von ${qs.length} richtig.`;$("qopts").innerHTML="";
+    try{const b=+localStorage.getItem("de6best")||0;if(qr>b)localStorage.setItem("de6best",qr);$("qfb").textContent="Bestes Ergebnis bisher: "+Math.max(b,qr)+" von "+qs.length;}catch(e){}return;}
+  const q=qs[qi];$("qprog").textContent=`Frage ${qi+1} von ${qs.length} · richtig: ${qr}`;$("qtext").textContent=q[0];
+  const opts=(q[1].length>2?shuffle:x=>x)(q[1].map((t,i)=>({t,ok:i===0})));
+  $("qopts").innerHTML=opts.map((o,i)=>`<button class="qopt" data-i="${i}">${o.t}</button>`).join("");let done=false;
+  $("qopts").querySelectorAll(".qopt").forEach(b=>b.onclick=()=>{if(done)return;done=true;const o=opts[+b.dataset.i];if(o.ok)qr++;
+    $("qopts").querySelectorAll(".qopt").forEach((x,i)=>{if(opts[i].ok)x.classList.add("right");});if(!o.ok)b.classList.add("wrong");
+    $("qfb").className="fb "+(o.ok?"ok":"bad");$("qfb").textContent=(o.ok?"✔ Richtig. ":"✘ Leider falsch. ")+q[2];$("qnext").hidden=false;});}
+$("qnext").onclick=()=>{qi++;qshow();};$("qrestart").onclick=qstart;qstart();
+
+/* ============ PROBEARBEIT ============ */
+let P;
+const sel=(id,opts)=>`<select id="${id}"><option value="">…</option>${opts.map(o=>`<option value="${o[0]}">${o[1]}</option>`).join("")}</select>`;
+const ADV=["Zeit","Ort","Grund","Art"];
+function pnew(){
+  $("pcard").classList.remove("showsol");$("pscore").textContent="";
+  const sw=shuffle(SW).slice(0,8),ds=shuffle(DS).slice(0,6),sg=shuffle(SG).slice(0,2);
+  const advPool=[];SG.filter(s=>!sg.includes(s)).forEach(s=>s.forEach((c,i)=>{if(ADV.includes(c[1]))advPool.push({s,i});}));
+  const adv=[];const usedT=new Set();shuffle(advPool).forEach(a=>{if(adv.length<4&&!usedT.has(a.s[a.i][1])){adv.push(a);usedT.add(a.s[a.i][1]);}});
+  const sr=[...shuffle(SR.filter(s=>s[0].some(c=>c[1]==="N"))).slice(0,2),...shuffle(SR.filter(s=>s[0].every(c=>c[1]==="H"))).slice(0,1)];
+  const kj=[...shuffle(KJL.filter(k=>k[1]==="n")).slice(0,3),...shuffle(KJL.filter(k=>k[1]==="u")).slice(0,3)];
+  P={sw,ds,sg,adv,sr:shuffle(sr),kj:shuffle(kj),self:null};
+  const sgCount=sg.reduce((a,s)=>a+s.length,0);
+  let h="";
+  h+=`<div class="task"><h3>Aufgabe 1: s, ss oder ß? <span class="pts">8 P.</span></h3><p>Setze richtig ein.</p><div class="line">`+
+    sw.map((w,k)=>w[0].replace("_",sel("p1_"+k,[["s","s"],["ss","ss"],["ß","ß"]]))).join(" &nbsp;·&nbsp; ")+`</div><div class="sol">${sw.map(w=>w[0].replace("_","<b>"+w[1]+"</b>")).join(", ")}</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 2: das oder dass? <span class="pts">6 P.</span></h3>`+
+    ds.map((d,k)=>{const st=d[0].startsWith("___");return `<div class="line">${String.fromCharCode(97+k)}) `+d[0].replace("___",sel("p2_"+k,st?[["das","Das"],["dass","Dass"]]:[["das","das"],["dass","dass"]]))+`</div>`;}).join("")+
+    `<div class="sol">${ds.map((d,k)=>String.fromCharCode(97+k)+") "+d[1]+" – "+d[2]).join("<br>")}</div></div>`;
+  const allT=Object.keys(T).map(k=>[k,T[k].n]);
+  h+=`<div class="task"><h3>Aufgabe 3: Satzglieder bestimmen <span class="pts">${sgCount} P.</span></h3><p>Bestimme jedes Satzglied.</p>`+
+    sg.map((s,k)=>`<p class="big" style="font-size:19px">${String.fromCharCode(97+k)}) ${sentence([s.map(c=>[c[0]])]).replace(/, /g," ")}</p><table>`+s.map((c,i)=>`<tr><td>${c[0]}</td><td>${sel(`p3_${k}_${i}`,allT)}</td></tr>`).join("")+`</table>`).join("")+
+    `<div class="sol">${sg.map(s=>s.map(c=>c[0]+" = "+T[c[1]].n).join(" | ")).join("<br>")}</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 4: Adverbiale Bestimmungen <span class="pts">${adv.length} P.</span></h3><p>Welche adverbiale Bestimmung ist unterstrichen?</p>`+
+    adv.map((a,k)=>`<div class="line">${String.fromCharCode(97+k)}) ${cap(a.s.map((c,i)=>i===a.i?`<u class="m">${c[0]}</u>`:c[0]).join(" "))}. → ${sel("p4_"+k,ADV.map(x=>[x,T[x].n]))}</div>`).join("")+
+    `<div class="sol">${adv.map(a=>a.s[a.i][0]+": "+T[a.s[a.i][1]].n+" ("+T[a.s[a.i][1]].f+")").join("<br>")}</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 5: Satzreihe oder Satzgefüge? <span class="pts">6 P.</span></h3><p>Bestimme die Satzart und ob die Konjunktion neben- oder unterordnend ist.</p>`+
+    P.sr.map((s,k)=>`<div class="line">${String.fromCharCode(97+k)}) ${sentence(s)}<br>${sel("p5a_"+k,[["R","Satzreihe"],["G","Satzgefüge"]])} &nbsp; „${s[1]}“ ist ${sel("p5b_"+k,[["n","nebenordnend"],["u","unterordnend"]])}</div>`).join("")+
+    `<div class="sol">${P.sr.map(s=>{const g=s[0].some(c=>c[1]==="N");return sentence(s)+" → "+(g?"Satzgefüge, „"+s[1]+"“ unterordnend, Nebensatz: „"+s[0].find(c=>c[1]==="N")[0]+"“":"Satzreihe, „"+s[1]+"“ nebenordnend");}).join("<br>")}</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 6: Konjunktionen ordnen <span class="pts">6 P.</span></h3><table>`+
+    P.kj.map((k,i)=>`<tr><td><b>${k[0]}</b></td><td>${sel("p6_"+i,[["n","nebenordnend"],["u","unterordnend"]])}</td></tr>`).join("")+`</table>
+    <div class="sol">nebenordnend: und, oder, aber, denn, sondern, doch – alle anderen hier sind unterordnend.</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 7: Regel erklären <span class="pts">2 P.</span></h3><p>Erkläre, wie du entscheidest, ob du „das“ oder „dass“ schreibst.</p>
+    <textarea rows="3" style="width:100%;font-size:16px;border:2px solid var(--line);border-radius:8px;padding:8px"></textarea>
+    <div class="sol"><b>Musterlösung:</b> Ich mache die Ersatzprobe: Wenn ich „dieses“ oder „welches“ einsetzen kann, schreibe ich „das“ (Artikel oder Pronomen) (1 P.). Sonst schreibe ich „dass“, weil es eine Konjunktion ist, die einen Nebensatz einleitet (1 P.).
+    <div>Deine Punkte: ${[0,1,2].map(v=>`<button class="b sec selfp" data-v="${v}">${v}</button>`).join("")}</div></div></div>`;
+  $("pbody").innerHTML=h;
+  P.total=8+6+sgCount+adv.length+6+6+2;
+  document.querySelectorAll(".selfp").forEach(b=>b.onclick=()=>{P.self=+b.dataset.v;document.querySelectorAll(".selfp").forEach(x=>x.className="b "+(x===b?"":"sec")+" selfp");pscore();});
+}
+function chk(id,val){const e=$(id);const ok=e.value===val;e.classList.remove("right","wrong");e.classList.add(ok?"right":"wrong");return ok?1:0;}
+function peval(){
+  let p=0;
+  P.sw.forEach((w,k)=>p+=chk("p1_"+k,w[1]));
+  P.ds.forEach((d,k)=>p+=chk("p2_"+k,d[1]));
+  P.sg.forEach((s,k)=>s.forEach((c,i)=>p+=chk(`p3_${k}_${i}`,c[1])));
+  P.adv.forEach((a,k)=>p+=chk("p4_"+k,a.s[a.i][1]));
+  P.sr.forEach((s,k)=>{p+=chk("p5a_"+k,s[0].some(c=>c[1]==="N")?"G":"R");p+=chk("p5b_"+k,KJ.u.includes(s[1])?"u":"n");});
+  P.kj.forEach((k,i)=>p+=chk("p6_"+i,k[1]));
+  P.auto=p;$("pcard").classList.add("showsol");pscore();
+}
+function pscore(){if(P.auto===undefined)return;const s=P.auto+(P.self||0);const pc=Math.round(s/P.total*100);
+  $("pscore").innerHTML=`Ergebnis: ${s} von ${P.total} Punkten (${pc} %)`+(P.self===null?`<div class="mini">Vergib bei Aufgabe 7 noch deine Punkte.</div>`:"")+
+  `<div class="mini">${pc>=85?"Sehr stark – du bist gut vorbereitet!":pc>=65?"Gut! Schau dir die roten Stellen noch einmal an.":"Übe die Bereiche mit Fehlern im Lernprogramm und versuch eine neue Probearbeit."}</div>`;}
+$("peval").onclick=peval;$("pnew").onclick=()=>{pnew();window.scrollTo(0,0);};
+pnew();
+</script>
+</body>
+</html>
