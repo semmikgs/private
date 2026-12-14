@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chemie Kl. 8 – Atome & chemische Verbindungen</title>
+<style>
+:root{--bg:#f5f7fb;--card:#fff;--ink:#1d2433;--mut:#5b6478;--acc:#1f6feb;--ok:#1a8f4c;--bad:#c62828;--warn:#b26a00;--line:#dde3ee}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);font-size:17px;line-height:1.5}
+header{background:#13315c;color:#fff;padding:14px 16px 0;position:sticky;top:0;z-index:10}
+header h1{margin:0 0 10px;font-size:20px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{flex:1;min-width:110px;border:0;background:#25497f;color:#dbe6ff;padding:12px 8px;font-size:16px;border-radius:10px 10px 0 0;cursor:pointer}
+nav button.on{background:var(--bg);color:#13315c;font-weight:700}
+main{max-width:980px;margin:0 auto;padding:16px}
+section.tab{display:none}section.tab.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:0 0 16px}
+.card h2{margin:0 0 8px;font-size:20px;color:#13315c}
+.card h3{margin:14px 0 6px;font-size:17px}
+details.card summary{font-weight:700;font-size:18px;color:#13315c;cursor:pointer;list-style:none}
+details.card summary::before{content:"▸ ";}details.card[open] summary::before{content:"▾ "}
+.tip{background:#eef5ff;border-left:4px solid var(--acc);padding:10px 12px;border-radius:8px;margin:10px 0}
+.warn{background:#fff4e5;border-left:4px solid var(--warn);padding:10px 12px;border-radius:8px;margin:10px 0}
+.good{background:#e8f6ee;border-left:4px solid var(--ok);padding:10px 12px;border-radius:8px;margin:10px 0}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}th{background:#f0f3f9}
+button.b{border:0;background:var(--acc);color:#fff;padding:11px 16px;border-radius:10px;font-size:16px;cursor:pointer;margin:4px 4px 4px 0}
+button.b.sec{background:#e4e9f2;color:var(--ink)}button.b.ok{background:var(--ok)}
+button.b:disabled{opacity:.45}
+input.t{font-size:18px;padding:8px 10px;border:2px solid var(--line);border-radius:8px;width:160px}
+input.n{font-size:18px;padding:6px;border:2px solid var(--line);border-radius:8px;width:62px;text-align:center}
+input.right{border-color:var(--ok);background:#effaf3}input.wrong{border-color:var(--bad);background:#fdeeee}
+.fb{margin:8px 0;font-weight:600}.fb.ok{color:var(--ok)}.fb.bad{color:var(--bad)}.fb.mid{color:var(--warn)}
+.sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.sub button{border:2px solid var(--acc);background:#fff;color:var(--acc);padding:9px 12px;border-radius:20px;font-size:15px;cursor:pointer}
+.sub button.on{background:var(--acc);color:#fff}
+.big{font-size:24px;font-weight:700;margin:8px 0}
+.eq{font-size:22px;display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:10px 0}
+.coef{display:inline-flex;flex-direction:column;align-items:center;background:#f0f3f9;border-radius:10px;padding:2px}
+.coef button{border:0;background:#d6deec;width:40px;height:30px;border-radius:8px;font-size:18px;cursor:pointer}
+.coef span{font-weight:700;font-size:22px;padding:0 6px}
+.pic{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:10px;min-height:56px}
+.mol{display:inline-flex;align-items:center;margin-right:4px}
+.atom{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;border:2px solid #333;margin-left:-6px;box-shadow:inset -4px -4px 6px rgba(0,0,0,.18)}
+.mol .atom:first-child{margin-left:0}
+.op{font-size:24px;font-weight:700;color:#444;padding:0 4px}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:14px;color:var(--mut);margin-top:4px}
+.legend .atom{width:22px;height:22px;font-size:8px;margin:0 4px 0 0}
+.opt{border:2px solid var(--line);border-radius:12px;padding:6px 10px;margin:8px 0;cursor:pointer;background:#fff}
+.opt.sel{border-color:var(--acc);background:#eef5ff}.opt.right{border-color:var(--ok);background:#effaf3}.opt.wrong{border-color:var(--bad);background:#fdeeee}
+.qopt{display:block;width:100%;text-align:left;border:2px solid var(--line);background:#fff;border-radius:10px;padding:11px 12px;margin:6px 0;font-size:16px;cursor:pointer;color:var(--ink)}
+.qopt.right{border-color:var(--ok);background:#effaf3}.qopt.wrong{border-color:var(--bad);background:#fdeeee}
+.counts td{text-align:center}.counts .y{color:var(--ok);font-weight:700}.counts .x{color:var(--bad);font-weight:700}
+.sortitem{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0;flex-wrap:wrap}
+.sortitem .btns button{border:2px solid var(--line);background:#fff;border-radius:8px;padding:7px 10px;font-size:14px;margin-left:4px;cursor:pointer}
+.sortitem.right{border-color:var(--ok);background:#effaf3}.sortitem.wrong{border-color:var(--bad);background:#fdeeee}
+.sortitem .btns button.sel{border-color:var(--acc);background:#eef5ff}
+.task{border-top:1px dashed var(--line);padding-top:12px;margin-top:12px}
+.task h3{margin:0 0 6px}.pts{float:right;color:var(--mut);font-weight:400;font-size:14px}
+.sol{display:none;background:#f3f8f0;border:1px solid #cfe5c6;border-radius:8px;padding:8px 10px;margin-top:8px}
+.showsol .sol{display:block}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0}
+.mini{font-size:14px;color:var(--mut)}
+.score{font-size:22px;font-weight:700}
+kbd{background:#eee;border:1px solid #ccc;border-radius:4px;padding:0 5px}
+@media(max-width:600px){body{font-size:16px}nav button{min-width:90px;font-size:14px}.eq{font-size:19px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚗️ Chemie Klasse 8 – Atome & chemische Verbindungen</h1>
+  <nav id="nav">
+    <button data-t="wissen" class="on">📘 Wissen</button>
+    <button data-t="lernen">🧪 Lernprogramm</button>
+    <button data-t="quiz">❓ Quiz</button>
+    <button data-t="probe">📝 Probearbeit</button>
+  </nav>
+</header>
+<main>
+
+<!-- ===================== WISSEN ===================== -->
+<section class="tab on" id="wissen">
+  <div class="card">
+    <h2>So arbeitest du hier</h2>
+    <p>Lies zuerst die Wissens-Karten. Übe danach im <b>Lernprogramm</b>, teste dich im <b>Quiz</b> und schreib am Ende eine <b>Probearbeit</b>. Jede Probearbeit ist neu zusammengestellt.</p>
+    <div class="warn"><b>Die zwei wichtigsten Regeln für die Arbeit:</b><br>
+    1. <b>Lies genau, was gefordert ist.</b> Wird nur die Formel verlangt, schreibst du nur die Formel und keine Gleichung.<br>
+    2. <b>Ausgeglichen wird nur mit Vorzahlen.</b> Die kleinen Zahlen (Indizes) in einer Formel änderst du nie.</div>
+  </div>
+
+  <details class="card" open>
+    <summary>1 · Daltons Atommodell</summary>
+    <p>John Dalton (um 1808) stellte sich Atome als <b>winzige, massive Kugeln</b> vor. Seine Kernaussagen:</p>
+    <ol>
+      <li>Jeder Stoff besteht aus winzigen Teilchen, den <b>Atomen</b>. Sie sind unteilbar.</li>
+      <li>Alle Atome eines Elements sind <b>gleich</b> (gleiche Masse, gleiche Größe).</li>
+      <li>Atome verschiedener Elemente unterscheiden sich in <b>Masse und Größe</b>.</li>
+      <li><b>Bei chemischen Reaktionen werden Atome weder zerstört noch neu gebildet. Sie werden nur neu angeordnet.</b></li>
+      <li>In einer Verbindung sind die Atome in einem <b>festen Anzahlverhältnis</b> verbunden.</li>
+    </ol>
+    <div class="good"><b>Wichtigste Aussage:</b> Atome bleiben bei einer chemischen Reaktion erhalten und werden nur neu kombiniert. Deshalb müssen links und rechts vom Pfeil gleich viele Atome jeder Sorte stehen.</div>
+    <div class="warn"><b>Vorsicht, typischer Denkfehler:</b> Ein einzelnes Atom ist <b>nicht</b> fest, flüssig oder gasförmig und hat auch keine Farbe. Den Aggregatzustand und die Farbe hat immer der <b>Stoff</b>, also sehr viele Teilchen zusammen. Wenn Wasser verdampft, verändern sich die Teilchen nicht, nur ihr Abstand und ihre Bewegung.</div>
+  </details>
+
+  <details class="card">
+    <summary>2 · Chemische Reaktion oder physikalischer Vorgang?</summary>
+    <table>
+      <tr><th></th><th>Chemische Reaktion</th><th>Physikalischer Vorgang</th></tr>
+      <tr><td>Stoffe</td><td><b>Neue Stoffe</b> mit neuen Eigenschaften entstehen (Stoffumwandlung)</td><td>Die Stoffe bleiben <b>dieselben</b></td></tr>
+      <tr><td>Teilchen</td><td>Atome werden <b>neu angeordnet</b></td><td>Teilchen ändern nur Abstand oder Bewegung</td></tr>
+      <tr><td>Beispiele</td><td>Kupfer + Sauerstoff → schwarzes Kupferoxid, Holz verbrennt, Eisen rostet</td><td>Eis schmilzt, Wasser verdampft, Salz löst sich, Gemisch mit Magnet trennen</td></tr>
+    </table>
+    <div class="tip"><b>Erkennungsmerkmal:</b> Entsteht ein neuer Stoff mit anderen Eigenschaften (z. B. andere Farbe, andere Schmelztemperatur, anderer Geruch)? Dann ist es eine chemische Reaktion.</div>
+    <div class="warn">„Lässt sich zurückverwandeln“ ist <b>kein sicheres</b> Merkmal. Auch manche chemische Reaktionen kann man umkehren, z. B. Wasser mit Strom wieder in Wasserstoff und Sauerstoff zerlegen. Achte deshalb auf <b>neue Stoffe</b>.</div>
+  </details>
+
+  <details class="card">
+    <summary>3 · Elementsymbole</summary>
+    <p>Jedes Element hat ein Symbol. Der <b>erste Buchstabe ist groß</b>, ein zweiter Buchstabe <b>klein</b>. Die Symbole findest du im Periodensystem.</p>
+    <div id="symtable"></div>
+    <div class="warn"><b>Co</b> (Cobalt) ist etwas anderes als <b>CO</b> (Kohlenstoff + Sauerstoff). Groß- und Kleinschreibung ist wichtig!</div>
+  </details>
+
+  <details class="card">
+    <summary>4 · Atomverhältnis aus einer Formel ablesen</summary>
+    <p>Die <b>kleine tiefgestellte Zahl (Index)</b> gilt für das Atom <b>direkt davor</b>. Steht keine Zahl da, ist es <b>1</b>.</p>
+    <table>
+      <tr><th>Formel</th><th>Bedeutung</th><th>Atomverhältnis</th></tr>
+      <tr><td class="f">NH3</td><td>1 Stickstoff-Atom, 3 Wasserstoff-Atome</td><td>Stickstoff : Wasserstoff = 1 : 3</td></tr>
+      <tr><td class="f">H2S</td><td>2 Wasserstoff-Atome, 1 Schwefel-Atom</td><td>Wasserstoff : Schwefel = 2 : 1</td></tr>
+      <tr><td class="f">Fe2O3</td><td>2 Eisen-Atome, 3 Sauerstoff-Atome</td><td>Eisen : Sauerstoff = 2 : 3</td></tr>
+    </table>
+    <div class="tip">Schreib das Verhältnis in der Reihenfolge, die in der Aufgabe steht. Die 1 musst du im Verhältnis hinschreiben (1 : 3), in der Formel nicht.</div>
+  </details>
+
+  <details class="card">
+    <summary>5 · Verhältnisformel (Symbolformel) aufstellen</summary>
+    <p>Aus dem Atomverhältnis wird die Formel: Symbole hintereinander, Anzahl als Index dahinter, <b>1 wird weggelassen</b>.</p>
+    <table>
+      <tr><th>Atomverhältnis</th><th>Verhältnisformel</th></tr>
+      <tr><td>Magnesium : Sauerstoff = 1 : 1</td><td class="f">MgO</td></tr>
+      <tr><td>Aluminium : Sauerstoff = 2 : 3</td><td class="f">Al2O3</td></tr>
+      <tr><td>Kupfer : Sauerstoff = 2 : 1</td><td class="f">Cu2O</td></tr>
+    </table>
+    <div class="warn"><b>Nur die Formel ist gefragt!</b> Bei „Ermittle die Verhältnisformel“ schreibst du <span class="f">Al2O3</span> und <b>keine</b> Gleichung wie 2 Al + 3 O → Al<sub>2</sub>O<sub>3</sub>. Auch <span class="f">Mg1O1</span> ist falsch geschrieben: Die 1 lässt man weg.</div>
+  </details>
+
+  <details class="card">
+    <summary>6 · Von der Wortgleichung zur Symbolgleichung</summary>
+    <p>So gehst du Schritt für Schritt vor (Beispiel rotes Kupferoxid):</p>
+    <table>
+      <tr><th>Schritt</th><th>Beispiel</th></tr>
+      <tr><td>1. Wortgleichung</td><td>Kupfer + Sauerstoff → rotes Kupferoxid</td></tr>
+      <tr><td>2. Atomverhältnis</td><td>Kupfer : Sauerstoff = 2 : 1</td></tr>
+      <tr><td>3. Formel des Produkts</td><td class="f">Cu2O</td></tr>
+      <tr><td>4. Reaktionsschema (noch nicht ausgeglichen)</td><td>Cu + O → Cu<sub>2</sub>O</td></tr>
+      <tr><td>5. Atome zählen</td><td>links: 1 Cu, 1 O · rechts: 2 Cu, 1 O → Cu fehlt links</td></tr>
+      <tr><td>6. Mit <b>Vorzahl</b> ausgleichen</td><td><b>2</b> Cu + O → Cu<sub>2</sub>O</td></tr>
+    </table>
+    <h3>Index oder Vorzahl?</h3>
+    <table>
+      <tr><td><b>Index</b> (klein, unten): H<sub>2</sub>O</td><td>Gehört zur Formel. Sagt, wie viele Atome <b>in einem Teilchen</b> stecken. <b>Niemals ändern</b>, sonst wird es ein anderer Stoff!</td></tr>
+      <tr><td><b>Vorzahl</b> (groß, davor): <b>2</b> H<sub>2</sub>O</td><td>Sagt, <b>wie viele Teilchen</b> es sind. Nur damit wird ausgeglichen. Die Vorzahl 1 schreibt man nicht.</td></tr>
+    </table>
+    <div class="warn"><b>Falsch:</b> Mg + Cl → MgCl (Index geändert) oder Mg<sub>1</sub> + 2Cl<sub>1</sub> (Indizes erfunden).<br><b>Richtig:</b> Mg + <b>2</b> Cl → MgCl<sub>2</sub></div>
+    <h3>Sauerstoff als O oder als O<sub>2</sub>?</h3>
+    <p>In der Natur kommt Sauerstoff als <b>Molekül aus zwei Atomen</b> vor: O<sub>2</sub>. Genauso Wasserstoff H<sub>2</sub>, Chlor Cl<sub>2</sub> und Stickstoff N<sub>2</sub>. Im Unterricht darf man vereinfacht auch einzelne Atome schreiben (O). Beides ist richtig, wenn die Gleichung ausgeglichen ist:</p>
+    <table>
+      <tr><th>mit O</th><th>mit O<sub>2</sub></th></tr>
+      <tr><td>Cu + O → CuO</td><td>2 Cu + O<sub>2</sub> → 2 CuO</td></tr>
+      <tr><td>2 Cu + O → Cu<sub>2</sub>O</td><td>4 Cu + O<sub>2</sub> → 2 Cu<sub>2</sub>O</td></tr>
+      <tr><td>2 H + O → H<sub>2</sub>O</td><td>2 H<sub>2</sub> + O<sub>2</sub> → 2 H<sub>2</sub>O</td></tr>
+    </table>
+    <div class="tip">Am Ende immer kontrollieren: Stehen links und rechts gleich viele Atome jeder Sorte? Und sind die Vorzahlen so klein wie möglich?</div>
+  </details>
+
+  <details class="card">
+    <summary>7 · Atomdarstellung</summary>
+    <p>In der Atomdarstellung zeichnest du jedes Atom als Kreis. Jede Atomsorte bekommt ein eigenes Aussehen, das du in einer <b>Legende</b> erklärst. Bei einer Reaktion zeichnest du <b>beide Seiten</b>: Ausgangsstoffe → Produkt.</p>
+    <p><b>Beispiel:</b> Mg + 2 Cl → MgCl<sub>2</sub></p>
+    <div id="exMgCl" class="pic"></div>
+    <p><b>Schwarzes und rotes Kupferoxid:</b></p>
+    <div id="exCuO" class="pic"></div>
+    <div id="exCu2O" class="pic"></div>
+    <p><b>Mehrere Teilchen</b> (mit drei Sauerstoff-Atomen): 6 Cu + 3 O → 3 Cu<sub>2</sub>O</p>
+    <div id="ex3Cu2O" class="pic"></div>
+    <div class="warn">Häufiger Fehler: Nur das Produkt zeichnen. Gefordert ist bei „Stelle die <b>Reaktion</b> dar“ immer die ganze Reaktion mit Pfeil. Zähle danach: Links und rechts müssen gleich viele Kreise jeder Sorte sein.</div>
+    <div class="warn">Die Farbe eines Stoffs entsteht nicht dadurch, dass „mehr Kupfer“ drin ist. Rotes und schwarzes Kupferoxid sind <b>zwei verschiedene Stoffe</b> mit unterschiedlichem Atomverhältnis und deshalb unterschiedlichen Eigenschaften.</div>
+  </details>
+
+  <details class="card">
+    <summary>8 · Checkliste für die Arbeit</summary>
+    <ul>
+      <li>☐ Aufgabenstellung zweimal lesen: <b>Was genau ist gefordert?</b> (Verhältnis, Formel, Gleichung, Atomdarstellung)</li>
+      <li>☐ Verhältnis in der Reihenfolge der Aufgabe angeben, mit 1 (z. B. 1 : 3)</li>
+      <li>☐ In Formeln die 1 weglassen (MgO, nicht Mg<sub>1</sub>O<sub>1</sub>)</li>
+      <li>☐ Symbole: erster Buchstabe groß, zweiter klein</li>
+      <li>☐ Nur mit <b>Vorzahlen</b> ausgleichen, Indizes nie ändern</li>
+      <li>☐ Atome links und rechts zählen</li>
+      <li>☐ Atomdarstellung: beide Seiten + Legende</li>
+    </ul>
+  </details>
+</section>
+
+<!-- ===================== LERNPROGRAMM ===================== -->
+<section class="tab" id="lernen">
+  <div class="sub" id="lsub">
+    <button data-l="l1" class="on">1 Verhältnis</button>
+    <button data-l="l2">2 Formel</button>
+    <button data-l="l3">3 Ausgleichen</button>
+    <button data-l="l4">4 Gleichung schreiben</button>
+    <button data-l="l5">5 Atomdarstellung</button>
+    <button data-l="l6">6 Chemisch oder physikalisch?</button>
+  </div>
+
+  <div class="card ltab" id="l1">
+    <h2>Atomverhältnis ablesen</h2>
+    <p class="mini">Gib das Atomverhältnis in der angegebenen Reihenfolge an.</p>
+    <div class="big" id="l1f"></div>
+    <div class="row" id="l1q"></div>
+    <button class="b" id="l1c">Prüfen</button><button class="b sec" id="l1n">Nächste</button>
+    <div class="fb" id="l1fb"></div>
+    <div class="mini" id="l1s"></div>
+  </div>
+
+  <div class="card ltab" id="l2" hidden>
+    <h2>Verhältnisformel aufstellen</h2>
+    <p class="mini">Schreib nur die Formel. Zahlen tippst du normal, sie werden automatisch tiefgestellt angezeigt.</p>
+    <div class="big" id="l2q"></div>
+    <div class="row"><input class="t" id="l2i" autocomplete="off" autocapitalize="off" spellcheck="false"> <span id="l2p" class="big"></span></div>
+    <button class="b" id="l2c">Prüfen</button><button class="b sec" id="l2n">Nächste</button>
+    <div class="fb" id="l2fb"></div>
+    <div class="mini" id="l2s"></div>
+  </div>
+
+  <div class="card ltab" id="l3" hidden>
+    <h2>Ausgleich-Werkstatt</h2>
+    <p class="mini">Stell die Vorzahlen mit + und − ein. Die Formeln (Indizes) bleiben gesperrt. Die Tabelle zählt die Atome mit.</p>
+    <div class="row"><b>Sauerstoff & Co. als:</b>
+      <button class="b sec" id="l3m1">einzelne Atome (O, H, Cl)</button>
+      <button class="b sec" id="l3m2">Moleküle (O₂, H₂, Cl₂)</button></div>
+    <div class="mini" id="l3w"></div>
+    <div class="eq" id="l3eq"></div>
+    <table class="counts" id="l3t"></table>
+    <div class="pic" id="l3pic"></div><div class="legend" id="l3leg"></div>
+    <button class="b" id="l3c">Prüfen</button><button class="b sec" id="l3n">Nächste Reaktion</button>
+    <div class="fb" id="l3fb"></div>
+    <div class="mini" id="l3s"></div>
+  </div>
+
+  <div class="card ltab" id="l4" hidden>
+    <h2>Symbolgleichung selbst aufstellen</h2>
+    <p class="mini">Schreib die ganze Gleichung, z. B. <kbd>2Na + O -> Na2O</kbd>. Den Pfeil kannst du als <kbd>-></kbd> oder mit der Taste unten eingeben. O oder O₂ ist beides erlaubt.</p>
+    <div class="big" id="l4q"></div>
+    <div class="mini" id="l4h"></div>
+    <div class="row"><input class="t" style="width:min(100%,380px)" id="l4i" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="b sec" id="l4arrow">→</button></div>
+    <div class="big" id="l4p"></div>
+    <button class="b" id="l4c">Prüfen</button><button class="b sec" id="l4n">Nächste</button><button class="b sec" id="l4sol">Lösung</button>
+    <div class="fb" id="l4fb"></div>
+    <div class="mini" id="l4s"></div>
+  </div>
+
+  <div class="card ltab" id="l5" hidden>
+    <h2>Welche Atomdarstellung ist richtig?</h2>
+    <p class="mini">Tippe die Darstellung an, die die Reaktion vollständig und richtig zeigt.</p>
+    <div class="big" id="l5q"></div>
+    <div id="l5o"></div><div class="legend" id="l5leg"></div>
+    <div class="fb" id="l5fb"></div>
+    <button class="b sec" id="l5n">Nächste</button>
+    <div class="mini" id="l5s"></div>
+  </div>
+
+  <div class="card ltab" id="l6" hidden>
+    <h2>Chemische Reaktion oder physikalischer Vorgang?</h2>
+    <p class="mini">Ordne jeden Vorgang zu und prüfe dann.</p>
+    <div id="l6list"></div>
+    <button class="b" id="l6c">Prüfen</button><button class="b sec" id="l6n">Neue Runde</button>
+    <div class="fb" id="l6fb"></div>
+  </div>
+</section>
+
+<!-- ===================== QUIZ ===================== -->
+<section class="tab" id="quiz">
+  <div class="card">
+    <h2>Quiz</h2>
+    <div class="mini" id="qprog"></div>
+    <div class="big" id="qtext" style="font-size:20px"></div>
+    <div id="qopts"></div>
+    <div class="fb" id="qfb"></div>
+    <button class="b" id="qnext" hidden>Weiter</button>
+    <button class="b sec" id="qrestart">Neu starten</button>
+  </div>
+</section>
+
+<!-- ===================== PROBEARBEIT ===================== -->
+<section class="tab" id="probe">
+  <div class="card" id="pcard">
+    <h2>Probearbeit – Atome und chemische Verbindungen</h2>
+    <p class="mini">Bearbeite alle Aufgaben ohne Hilfe. Danach tippst du auf „Auswerten“. Bei Textaufgaben vergleichst du selbst mit der Musterlösung und vergibst deine Punkte.</p>
+    <div id="pbody"></div>
+    <div class="row" style="margin-top:14px">
+      <button class="b ok" id="peval">Auswerten</button>
+      <button class="b sec" id="pnew">Neue Probearbeit</button>
+    </div>
+    <div class="score" id="pscore"></div>
+  </div>
+</section>
+</main>
+
+<script>
+/* ============ Grunddaten ============ */
+const EL={
+ H:{n:"Wasserstoff",c:"#ffffff",t:"#222"},O:{n:"Sauerstoff",c:"#e53935",t:"#fff"},C:{n:"Kohlenstoff",c:"#333333",t:"#fff"},
+ N:{n:"Stickstoff",c:"#1e88e5",t:"#fff"},Na:{n:"Natrium",c:"#8e24aa",t:"#fff"},Mg:{n:"Magnesium",c:"#cfd8dc",t:"#222"},
+ Al:{n:"Aluminium",c:"#90a4ae",t:"#fff"},S:{n:"Schwefel",c:"#fdd835",t:"#222"},Cl:{n:"Chlor",c:"#7cb342",t:"#fff"},
+ Fe:{n:"Eisen",c:"#8d6e63",t:"#fff"},Cu:{n:"Kupfer",c:"#d4793a",t:"#fff"},Zn:{n:"Zink",c:"#546e7a",t:"#fff"},
+ Ca:{n:"Calcium",c:"#ffcc80",t:"#222"}
+};
+const DIA=new Set(["O","H","Cl","N"]);
+const $=id=>document.getElementById(id);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const gcdA=a=>a.reduce((x,y)=>gcd(x,y));
+function parseF(f){const out=[];const re=/([A-Z][a-z]?)(\d*)/g;let m;while((m=re.exec(f))){if(!m[0])break;out.push([m[1],m[2]?parseInt(m[2]):1]);}return out;}
+function fmt(f){return f.replace(/(\d+)/g,"<sub>$1</sub>");}
+function counts(f){const c={};parseF(f).forEach(([e,n])=>c[e]=(c[e]||0)+n);return c;}
+function normF(f){return parseF(f).map(([e,n])=>e+(n>1?n:"")).join("");}
+document.querySelectorAll(".f").forEach(td=>td.innerHTML=fmt(td.textContent));
+
+/* Reaktionen (alle Synthesen mit einem Produkt) */
+const RX=[
+ {r:["Cu","O"],p:"CuO",w:"Kupfer + Sauerstoff → schwarzes Kupferoxid",h:"Schwarzes Kupferoxid: Kupfer : Sauerstoff = 1 : 1"},
+ {r:["Cu","O"],p:"Cu2O",w:"Kupfer + Sauerstoff → rotes Kupferoxid",h:"Rotes Kupferoxid: Kupfer : Sauerstoff = 2 : 1"},
+ {r:["Na","O"],p:"Na2O",w:"Natrium + Sauerstoff → Natriumoxid",h:"Natriumoxid besteht aus zwei Natrium- und einem Sauerstoff-Atom."},
+ {r:["Fe","O"],p:"Fe2O3",w:"Eisen + Sauerstoff → Eisenoxid",h:"Eisenoxid: Eisen : Sauerstoff = 2 : 3"},
+ {r:["Mg","O"],p:"MgO",w:"Magnesium + Sauerstoff → Magnesiumoxid",h:"Magnesium : Sauerstoff = 1 : 1"},
+ {r:["Al","O"],p:"Al2O3",w:"Aluminium + Sauerstoff → Aluminiumoxid",h:"Aluminium : Sauerstoff = 2 : 3"},
+ {r:["Mg","Cl"],p:"MgCl2",w:"Magnesium + Chlor → Magnesiumchlorid",h:"Magnesiumchlorid besteht aus einem Magnesium- und zwei Chlor-Atomen."},
+ {r:["H","O"],p:"H2O",w:"Wasserstoff + Sauerstoff → Wasser",h:"Wasser ist Wasserstoffoxid mit zwei Wasserstoff- und einem Sauerstoff-Atom."},
+ {r:["Zn","S"],p:"ZnS",w:"Zink + Schwefel → Zinksulfid",h:"Zink : Schwefel = 1 : 1"},
+ {r:["Fe","S"],p:"FeS",w:"Eisen + Schwefel → Eisensulfid",h:"Eisen : Schwefel = 1 : 1"},
+ {r:["Al","Cl"],p:"AlCl3",w:"Aluminium + Chlor → Aluminiumchlorid",h:"Aluminiumchlorid besteht aus einem Aluminium- und drei Chlor-Atomen."},
+ {r:["Ca","O"],p:"CaO",w:"Calcium + Sauerstoff → Calciumoxid",h:"Calcium : Sauerstoff = 1 : 1"},
+ {r:["H","Cl"],p:"HCl",w:"Wasserstoff + Chlor → Chlorwasserstoff",h:"Chlorwasserstoff besteht aus einem Wasserstoff- und einem Chlor-Atom."},
+ {r:["Na","Cl"],p:"NaCl",w:"Natrium + Chlor → Natriumchlorid (Kochsalz)",h:"Natrium : Chlor = 1 : 1"},
+ {r:["C","O"],p:"CO2",w:"Kohlenstoff + Sauerstoff → Kohlenstoffdioxid",h:"Kohlenstoffdioxid besteht aus einem Kohlenstoff- und zwei Sauerstoff-Atomen."},
+ {r:["S","O"],p:"SO2",w:"Schwefel + Sauerstoff → Schwefeldioxid",h:"Schwefeldioxid besteht aus einem Schwefel- und zwei Sauerstoff-Atomen."},
+ {r:["N","H"],p:"NH3",w:"Stickstoff + Wasserstoff → Ammoniak",h:"Ammoniak besteht aus einem Stickstoff- und drei Wasserstoff-Atomen."},
+ {r:["Fe","Cl"],p:"FeCl3",w:"Eisen + Chlor → Eisenchlorid",h:"Eisenchlorid besteht aus einem Eisen- und drei Chlor-Atomen."}
+];
+/* Gleichung bauen: mode "a" = einzelne Atome, "m" = zweiatomige Moleküle */
+function buildEq(rx,mode){
+  const pc=counts(rx.p);
+  const sp=rx.r.map(e=>mode==="m"&&DIA.has(e)?e+"2":e);
+  let k=1;
+  if(mode==="m"&&rx.r.some(e=>DIA.has(e)&&pc[e]%2)) k=2;
+  let c=rx.r.map((e,i)=>pc[e]*k/(sp[i].endsWith("2")&&DIA.has(e)?2:1));
+  let all=[...c,k];const g=gcdA(all);all=all.map(x=>x/g);
+  return {lhs:sp,rhs:[rx.p],sol:all};
+}
+function eqCounts(species,coefs){const c={};species.forEach((s,i)=>{const sc=counts(s);for(const e in sc)c[e]=(c[e]||0)+sc[e]*coefs[i];});return c;}
+function eqHTML(eq,coefs){
+  const t=(s,c)=>(c>1?c+" ":"")+fmt(s);
+  const n=eq.lhs.length;
+  return eq.lhs.map((s,i)=>t(s,coefs[i])).join(" + ")+" → "+eq.rhs.map((s,i)=>t(s,coefs[n+i])).join(" + ");
+}
+
+/* ============ Atomdarstellung ============ */
+function atomHTML(e){const d=EL[e]||{c:"#ccc",t:"#000"};return `<span class="atom" style="background:${d.c};color:${d.t}">${e}</span>`;}
+function layout(f){
+  const p=parseF(f);
+  if(p.length===1) return Array(p[0][1]).fill(p[0][0]);
+  if(p.length===2){
+    let [[a,na],[b,nb]]=p;
+    if(Math.abs(na-nb)===1){const big=na>nb?a:b,sm=na>nb?b:a,n=Math.max(na,nb);const r=[];for(let i=0;i<n;i++){r.push(big);if(i<n-1)r.push(sm);}return r;}
+    if(na===1&&nb>1){const r=[b,a];for(let i=1;i<nb;i++)r.push(b);return r;}
+    if(nb===1&&na>1){const r=[a,b];for(let i=1;i<na;i++)r.push(a);return r;}
+  }
+  const r=[];p.forEach(([e,n])=>{for(let i=0;i<n;i++)r.push(e);});return r;
+}
+function molHTML(f){return `<span class="mol">${layout(f).map(atomHTML).join("")}</span>`;}
+function picHTML(eq,coefs,onlyProduct){
+  const n=eq.lhs.length;
+  const side=(arr,off)=>arr.map((s,i)=>{let h="";for(let k=0;k<coefs[off+i];k++)h+=molHTML(s);return h;}).join('<span class="op">+</span>');
+  if(onlyProduct) return side(eq.rhs,n);
+  return side(eq.lhs,0)+'<span class="op">→</span>'+side(eq.rhs,n);
+}
+function legendHTML(els){return [...new Set(els)].map(e=>`<span>${atomHTML(e)}${EL[e].n}-Atom</span>`).join("");}
+
+/* Wissen-Beispiele */
+(function(){
+  const sym=Object.keys(EL).map(e=>`<tr><td>${atomHTML(e)}</td><td><b>${e}</b></td><td>${EL[e].n}</td></tr>`).join("");
+  $("symtable").innerHTML=`<table><tr><th>Modell</th><th>Symbol</th><th>Element</th></tr>${sym}</table>`;
+  const e1=buildEq(RX[6],"a");$("exMgCl").innerHTML=picHTML(e1,e1.sol)+`<div class="legend">${legendHTML(["Mg","Cl"])}</div>`;
+  const e2=buildEq(RX[0],"a");$("exCuO").innerHTML=`<span style="min-width:130px">schwarz: Cu + O → CuO</span>`+picHTML(e2,e2.sol);
+  const e3=buildEq(RX[1],"a");$("exCu2O").innerHTML=`<span style="min-width:130px">rot: 2 Cu + O → Cu<sub>2</sub>O</span>`+picHTML(e3,e3.sol);
+  $("ex3Cu2O").innerHTML=picHTML(e3,[6,3,3])+`<div class="legend">${legendHTML(["Cu","O"])}</div>`;
+})();
+
+/* ============ Navigation ============ */
+document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll("section.tab").forEach(s=>s.classList.toggle("on",s.id===b.dataset.t));
+  window.scrollTo(0,0);
+});
+document.querySelectorAll("#lsub button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#lsub button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".ltab").forEach(s=>s.hidden=s.id!==b.dataset.l);
+});
+const stat={};function tally(k,ok){stat[k]=stat[k]||{r:0,n:0};stat[k].n++;if(ok)stat[k].r++;$(k+"s").textContent=`Richtig: ${stat[k].r} von ${stat[k].n}`;}
+
+/* ============ L1 Verhältnis ============ */
+const FORMS=["NH3","CH4","H2S","H2O","CO2","Na2O","Fe2O3","Al2O3","MgCl2","CuO","Cu2O","AlCl3","SO2","SO3","HCl","CaO","NaCl","FeS","ZnS","CCl4","N2O","FeCl3","MgO","Na2S"];
+let l1;
+function l1new(){
+  l1=rnd(FORMS);const p=parseF(l1);
+  $("l1f").innerHTML=fmt(l1);
+  $("l1q").innerHTML=p.map(([e],i)=>`${i?"<b>:</b>":""} ${EL[e].n} `).join("")+" = "+p.map((x,i)=>`${i?"<b>:</b>":""}<input class="n" inputmode="numeric" data-i="${i}">`).join(" ");
+  $("l1fb").textContent="";$("l1fb").className="fb";
+}
+$("l1c").onclick=()=>{
+  const p=parseF(l1);let ok=true;
+  $("l1q").querySelectorAll("input").forEach((inp,i)=>{const r=parseInt(inp.value)===p[i][1];inp.className="n "+(r?"right":"wrong");if(!r)ok=false;});
+  const fb=$("l1fb");
+  fb.className="fb "+(ok?"ok":"bad");
+  fb.innerHTML=ok?"✔ Richtig!":`✘ Richtig wäre ${p.map(x=>EL[x[0]].n).join(" : ")} = ${p.map(x=>x[1]).join(" : ")}. Ohne Index bedeutet: 1 Atom.`;
+  tally("l1",ok);
+};
+$("l1n").onclick=l1new;l1new();
+
+/* ============ L2 Formel ============ */
+let l2;
+function l2new(){
+  l2=rnd(FORMS);const p=parseF(l2);
+  $("l2q").innerHTML=p.map(x=>EL[x[0]].n).join(" : ")+" = "+p.map(x=>x[1]).join(" : ");
+  $("l2i").value="";$("l2p").innerHTML="";$("l2i").className="t";$("l2fb").textContent="";
+}
+$("l2i").oninput=()=>$("l2p").innerHTML=fmt($("l2i").value.replace(/[^A-Za-z0-9]/g,""));
+$("l2c").onclick=()=>{
+  const v=$("l2i").value.trim().replace(/\s+/g,"");const fb=$("l2fb");let ok=false,msg;
+  if(/[+=>→]/.test(v)) msg="✘ Gefordert ist nur die Formel, keine Gleichung!";
+  else if(v===l2){ok=true;msg="✔ Richtig!";}
+  else if(normF(v)===l2) msg=`✘ Fast: Die 1 schreibt man in der Formel nicht. Richtig: ${fmt(l2)}`;
+  else if(v.toLowerCase()===l2.toLowerCase()) msg=`✘ Achte auf Groß- und Kleinschreibung: ${fmt(l2)}`;
+  else msg=`✘ Richtig wäre ${fmt(l2)}`;
+  fb.className="fb "+(ok?"ok":"bad");fb.innerHTML=msg;$("l2i").className="t "+(ok?"right":"wrong");tally("l2",ok);
+};
+$("l2i").onkeydown=e=>{if(e.key==="Enter")$("l2c").click();};
+$("l2n").onclick=l2new;l2new();
+
+/* ============ L3 Ausgleich-Werkstatt ============ */
+let l3mode="a",l3rx,l3eq,l3c,l3order=[];
+function l3new(){
+  if(!l3order.length) l3order=shuffle(RX.map((_,i)=>i));
+  l3rx=RX[l3order.pop()];l3setup();
+}
+function l3setup(){
+  l3eq=buildEq(l3rx,l3mode);l3c=Array(l3eq.lhs.length+l3eq.rhs.length).fill(1);
+  $("l3m1").className="b "+(l3mode==="a"?"":"sec");$("l3m2").className="b "+(l3mode==="m"?"":"sec");
+  $("l3w").textContent=l3rx.w;$("l3fb").textContent="";l3draw();
+}
+function l3draw(){
+  const all=[...l3eq.lhs,...l3eq.rhs];const n=l3eq.lhs.length;
+  $("l3eq").innerHTML=all.map((s,i)=>`${i===n?'<span class="op">→</span>':i?'<span class="op">+</span>':""}<span class="coef"><button data-i="${i}" data-d="1">+</button><span>${l3c[i]}</span><button data-i="${i}" data-d="-1">−</button></span><span>${fmt(s)}</span>`).join("");
+  $("l3eq").querySelectorAll("button").forEach(b=>b.onclick=()=>{const i=+b.dataset.i;l3c[i]=Math.max(1,Math.min(12,l3c[i]+ +b.dataset.d));$("l3fb").textContent="";l3draw();});
+  const L=eqCounts(l3eq.lhs,l3c.slice(0,n)),R=eqCounts(l3eq.rhs,l3c.slice(n));
+  const els=l3rx.r;
+  $("l3t").innerHTML=`<tr><th>Atomsorte</th><th>links</th><th>rechts</th><th></th></tr>`+els.map(e=>`<tr><td>${EL[e].n} (${e})</td><td>${L[e]||0}</td><td>${R[e]||0}</td><td class="${L[e]===R[e]?"y":"x"}">${L[e]===R[e]?"✔":"✘"}</td></tr>`).join("");
+  $("l3pic").innerHTML=picHTML(l3eq,l3c);$("l3leg").innerHTML=legendHTML(els);
+}
+$("l3m1").onclick=()=>{l3mode="a";l3setup();};$("l3m2").onclick=()=>{l3mode="m";l3setup();};
+$("l3c").onclick=()=>{
+  const n=l3eq.lhs.length;const L=eqCounts(l3eq.lhs,l3c.slice(0,n)),R=eqCounts(l3eq.rhs,l3c.slice(n));
+  const bal=l3rx.r.every(e=>L[e]===R[e]);const fb=$("l3fb");
+  if(bal&&gcdA(l3c)===1){fb.className="fb ok";fb.innerHTML="✔ Perfekt ausgeglichen: "+eqHTML(l3eq,l3c);tally("l3",true);}
+  else if(bal){fb.className="fb mid";fb.innerHTML="Ausgeglichen, aber die Vorzahlen lassen sich noch kürzen. Nimm die kleinsten möglichen Zahlen.";}
+  else{fb.className="fb bad";fb.innerHTML="✘ Noch nicht ausgeglichen. Schau in die Tabelle: Wo fehlen Atome?";tally("l3",false);}
+};
+$("l3n").onclick=l3new;l3new();
+
+/* ============ Gleichung parsen (L4 + Probearbeit) ============ */
+function parseEqInput(s){
+  s=s.replace(/[₀-₉]/g,c=>"0123456789"["₀₁₂₃₄₅₆₇₈₉".indexOf(c)]).replace(/\s+/g,"").replace(/(->|→|=>|=|>)/g,"|");
+  const sides=s.split("|").filter(x=>x!=="");
+  if(sides.length!==2) return {err:"Es fehlt der Reaktionspfeil (→ oder ->) zwischen den beiden Seiten."};
+  const terms=sides.map(side=>side.split("+").map(t=>{const m=t.match(/^(\d*)((?:[A-Z][a-z]?\d*)+)$/);if(!m)return null;return {c:m[1]===""?1:parseInt(m[1]),c1:m[1]==="1",f:m[2]};}));
+  if(terms.flat().some(t=>!t)) return {err:"Eine Formel ist nicht lesbar. Achte auf Großbuchstaben am Anfang jedes Symbols."};
+  return {L:terms[0],R:terms[1]};
+}
+function checkEqInput(s,rx){
+  const p=parseEqInput(s);if(p.err) return {pts:0,msg:p.err};
+  const notes=[];
+  if(p.L.concat(p.R).some(t=>/[A-Za-z]1(?!\d)/.test(t.f))) notes.push("Die 1 als Index schreibt man nicht.");
+  if(p.L.concat(p.R).some(t=>t.c1)) notes.push("Die Vorzahl 1 schreibt man nicht.");
+  if(p.R.length!==1||normF(p.R[0].f)!==rx.p){
+    const wrongIdx=p.R.length===1&&p.R[0].f.toLowerCase().replace(/\d/g,"")===rx.p.toLowerCase().replace(/\d/g,"");
+    return {pts:0,msg:wrongIdx?`Das Produkt muss ${fmt(rx.p)} heißen. Den Index darfst du nicht verändern, ausgeglichen wird nur mit Vorzahlen.`:`Rechts muss das Produkt ${fmt(rx.p)} stehen.`};
+  }
+  const lEls=[];
+  for(const t of p.L){const q=parseF(t.f);if(q.length!==1) return {pts:0,msg:"Links stehen die Elemente einzeln (z. B. Mg, Cl oder Cl₂)."};
+    const [e,n]=q[0];if(!(n===1||(n===2&&DIA.has(e)))) return {pts:0,msg:`${fmt(t.f)} gibt es so nicht. Erlaubt sind z. B. O oder O₂.`};lEls.push(e);}
+  if([...lEls].sort().join()!==[...rx.r].sort().join()) return {pts:0,msg:"Links müssen genau die Ausgangsstoffe "+rx.r.join(" und ")+" stehen."};
+  const L={},R={};
+  p.L.forEach(t=>{const c=counts(t.f);for(const e in c)L[e]=(L[e]||0)+c[e]*t.c;});
+  p.R.forEach(t=>{const c=counts(t.f);for(const e in c)R[e]=(R[e]||0)+c[e]*t.c;});
+  const bal=rx.r.every(e=>L[e]===R[e]);
+  if(!bal) return {pts:1,msg:"Formeln stimmen, aber die Gleichung ist nicht ausgeglichen. Zähl die Atome links und rechts. "+notes.join(" ")};
+  const g=gcdA(p.L.concat(p.R).map(t=>t.c));
+  if(g>1) return {pts:1,msg:"Ausgeglichen, aber die Vorzahlen lassen sich kürzen. "+notes.join(" ")};
+  if(notes.length) return {pts:1,msg:"Fast richtig: "+notes.join(" ")};
+  return {pts:2,msg:"✔ Richtig!"};
+}
+
+/* ============ L4 Gleichung schreiben ============ */
+let l4;
+function l4new(){l4=rnd(RX);$("l4q").textContent=l4.w;$("l4h").textContent="Hinweis: "+l4.h;$("l4i").value="";$("l4p").innerHTML="";$("l4fb").textContent="";}
+function prettyIn(v){return v.replace(/->|=>/g,"→").replace(/([A-Za-z])(\d+)/g,"$1<sub>$2</sub>");}
+$("l4i").oninput=()=>$("l4p").innerHTML=prettyIn($("l4i").value);
+$("l4arrow").onclick=()=>{$("l4i").value+=" → ";$("l4i").focus();$("l4i").oninput();};
+$("l4c").onclick=()=>{const r=checkEqInput($("l4i").value,l4);const fb=$("l4fb");fb.className="fb "+(r.pts===2?"ok":r.pts?"mid":"bad");fb.innerHTML=r.msg;tally("l4",r.pts===2);};
+$("l4i").onkeydown=e=>{if(e.key==="Enter")$("l4c").click();};
+$("l4sol").onclick=()=>{const a=buildEq(l4,"a"),m=buildEq(l4,"m");const fb=$("l4fb");fb.className="fb";fb.innerHTML="Lösung: "+eqHTML(a,a.sol)+(m.lhs.join()!==a.lhs.join()?" &nbsp;oder&nbsp; "+eqHTML(m,m.sol):"");};
+$("l4n").onclick=l4new;l4new();
+
+/* ============ L5 Atomdarstellung wählen ============ */
+const PICRX=RX.filter(r=>{const e=buildEq(r,"a");return e.sol.some(x=>x>1);});
+function swapF(f){const p=parseF(f);if(p.length!==2)return null;const s=p[0][0]+(p[1][1]>1?p[1][1]:"")+p[1][0]+(p[0][1]>1?p[0][1]:"");return s===f?null:s;}
+function picOptions(rx){
+  const eq=buildEq(rx,"a");const opts=[{h:picHTML(eq,eq.sol),ok:true}];
+  opts.push({h:picHTML(eq,eq.sol,true),ok:false,why:"Hier fehlen die Ausgangsstoffe. Gefordert ist die ganze Reaktion."});
+  opts.push({h:picHTML(eq,eq.sol.map(()=>1)),ok:false,why:"Nicht ausgeglichen: Links und rechts sind unterschiedlich viele Atome."});
+  const sw=swapF(rx.p);
+  if(sw){const e2=buildEq({r:rx.r,p:sw},"a");opts.push({h:picHTML(e2,e2.sol),ok:false,why:"Das Produkt hat das falsche Atomverhältnis."});}
+  return shuffle(opts);
+}
+function l5new(){
+  const rx=rnd(PICRX);const eq=buildEq(rx,"a");
+  $("l5q").innerHTML=rx.w+"<br><span style='font-size:18px'>"+eqHTML(eq,eq.sol)+"</span>";
+  const opts=picOptions(rx);$("l5fb").textContent="";
+  $("l5o").innerHTML=opts.map((o,i)=>`<div class="opt" data-i="${i}"><div class="pic">${o.h}</div></div>`).join("");
+  $("l5leg").innerHTML=legendHTML(rx.r);
+  let done=false;
+  $("l5o").querySelectorAll(".opt").forEach(d=>d.onclick=()=>{if(done)return;done=true;const o=opts[+d.dataset.i];
+    $("l5o").querySelectorAll(".opt").forEach((x,i)=>{if(opts[i].ok)x.classList.add("right");});
+    if(!o.ok)d.classList.add("wrong");
+    $("l5fb").className="fb "+(o.ok?"ok":"bad");$("l5fb").textContent=o.ok?"✔ Richtig! Beide Seiten, gleich viele Atome.":"✘ "+o.why;tally("l5",o.ok);});
+}
+$("l5n").onclick=l5new;l5new();
+
+/* ============ L6 Sortieren ============ */
+const PROC=[
+ ["Eis schmilzt zu Wasser","p"],["Kupfer reagiert mit Sauerstoff zu schwarzem Kupferoxid","c"],["Zucker löst sich in Tee","p"],
+ ["Holz verbrennt zu Asche und Gasen","c"],["Wasser verdampft im Kochtopf","p"],["Eisen rostet","c"],
+ ["Aus Salzwasser wird durch Eindampfen Salz gewonnen","p"],["Magnesium verbrennt mit grellem Licht zu weißem Pulver","c"],
+ ["Butter schmilzt in der Pfanne","p"],["Eisen- und Schwefelpulver werden erhitzt, es entsteht Eisensulfid","c"],
+ ["Eisenpulver wird mit einem Magneten aus einem Gemisch geholt","p"],["Milch wird sauer","c"],
+ ["Ein Stück Kreide wird zerrieben","p"],["Wasserstoff und Sauerstoff reagieren zu Wasser","c"],["Kerzenwachs wird flüssig","p"],["Brot wird im Toaster schwarz","c"]
+];
+let l6items,l6ans;
+function l6new(){l6items=shuffle(PROC).slice(0,8);l6ans={};
+  $("l6list").innerHTML=l6items.map((p,i)=>`<div class="sortitem" id="s${i}"><span>${p[0]}</span><span class="btns"><button data-i="${i}" data-v="c">chemisch</button><button data-i="${i}" data-v="p">physikalisch</button></span></div>`).join("");
+  $("l6list").querySelectorAll("button").forEach(b=>b.onclick=()=>{l6ans[b.dataset.i]=b.dataset.v;b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x===b));});
+  $("l6fb").textContent="";}
+$("l6c").onclick=()=>{let r=0;l6items.forEach((p,i)=>{const ok=l6ans[i]===p[1];if(ok)r++;$("s"+i).className="sortitem "+(ok?"right":"wrong");});
+  $("l6fb").className="fb "+(r===l6items.length?"ok":"mid");$("l6fb").textContent=`${r} von ${l6items.length} richtig. Merke: Entsteht ein neuer Stoff, ist es eine chemische Reaktion.`;};
+$("l6n").onclick=l6new;l6new();
+
+/* ============ QUIZ ============ */
+const QZ=[
+ ["Was ist die wichtigste Aussage von Daltons Atommodell für chemische Reaktionen?",["Atome werden weder zerstört noch neu gebildet, sie werden nur neu angeordnet.","Bei Reaktionen entstehen neue Atome.","Atome verändern bei Reaktionen ihre Größe.","Atome verschwinden beim Verbrennen."],"Deshalb müssen links und rechts vom Pfeil gleich viele Atome jeder Sorte stehen."],
+ ["Welche Aussage passt NICHT zu Daltons Atommodell?",["Ein einzelnes Atom kann fest, flüssig oder gasförmig sein.","Atome sind winzige, unteilbare Kugeln.","Alle Atome eines Elements sind gleich.","Atome verschiedener Elemente unterscheiden sich in Masse und Größe."],"Aggregatzustände hat ein Stoff (viele Teilchen), nicht ein einzelnes Atom."],
+ ["Wie lautet das Atomverhältnis Kohlenstoff : Sauerstoff in CO₂?",["1 : 2","2 : 1","1 : 1","0 : 2"],"Kein Index hinter C bedeutet 1, die 2 gehört zum O."],
+ ["Wie lautet das Atomverhältnis Eisen : Sauerstoff in Fe₂O₃?",["2 : 3","3 : 2","1 : 1","2 : 1"],"Fe₂ heißt 2 Eisen-Atome, O₃ heißt 3 Sauerstoff-Atome."],
+ ["Aluminium : Sauerstoff = 2 : 3. Wie lautet die Verhältnisformel?",["Al₂O₃","Al₃O₂","2 Al + 3 O → Al₂O₃","Al₂3O"],"Gefragt ist nur die Formel. Die Gleichung ist hier nicht gefordert."],
+ ["Was bedeutet die große 2 in „2 H₂O“?",["Es sind zwei Wasser-Teilchen.","Ein Wasser-Teilchen hat zwei Sauerstoff-Atome.","Wasser enthält zwei Elemente.","Das ist ein Index."],"Die Vorzahl gibt die Anzahl der Teilchen an."],
+ ["Was bedeutet die kleine 2 in „H₂O“?",["Ein Teilchen enthält zwei Wasserstoff-Atome.","Es sind zwei Wasser-Teilchen.","Es gibt zwei Sauerstoff-Atome.","Man muss die Gleichung verdoppeln."],"Der Index gilt für das Symbol direkt davor."],
+ ["Darfst du beim Ausgleichen einer Gleichung den Index ändern?",["Nein, sonst entsteht ein anderer Stoff. Ausgleichen geht nur mit Vorzahlen.","Ja, wenn es schneller geht.","Ja, aber nur bei Sauerstoff.","Nur wenn die Lehrkraft es erlaubt."],"Aus H₂O würde z. B. H₂O₂ – das ist ein ganz anderer Stoff."],
+ ["Welche Gleichung ist richtig ausgeglichen?",["2 Na + O → Na₂O","Na + O → Na₂O","Na + O → NaO","2 Na + 2 O → Na₂O"],"Rechts sind 2 Na und 1 O, also braucht man links 2 Na und 1 O."],
+ ["Mg + Cl → MgCl₂ – was muss geändert werden?",["Vor Cl muss die Vorzahl 2.","Rechts MgCl statt MgCl₂ schreiben.","Vor MgCl₂ muss eine 2.","Mg₁ + Cl₁ schreiben."],"Richtig: Mg + 2 Cl → MgCl₂"],
+ ["Welcher Vorgang ist eine chemische Reaktion?",["Eisen rostet.","Eis schmilzt.","Salz löst sich in Wasser.","Wasser verdampft."],"Beim Rosten entsteht ein neuer Stoff mit neuen Eigenschaften."],
+ ["Woran erkennst du eine chemische Reaktion sicher?",["Es entstehen neue Stoffe mit neuen Eigenschaften.","Der Stoff wird warm.","Der Stoff ändert seinen Aggregatzustand.","Man kann sie nicht zurückverwandeln."],"Zurückverwandeln ist kein sicheres Merkmal. Auch manche Reaktionen lassen sich umkehren."],
+ ["Warum sind rotes und schwarzes Kupferoxid verschiedene Stoffe?",["Sie haben ein unterschiedliches Atomverhältnis (2 : 1 und 1 : 1).","Weil mehr Kupfer drin ist und Kupfer rot ist.","Weil das eine heißer ist.","Es ist derselbe Stoff in zwei Farben."],"Ein anderes Atomverhältnis bedeutet einen anderen Stoff mit eigenen Eigenschaften, z. B. der Farbe."],
+ ["Was bedeutet O₂?",["Ein Molekül aus zwei Sauerstoff-Atomen.","Zwei einzelne Sauerstoff-Teilchen nebeneinander.","Ein Sauerstoff-Atom mit Ladung 2.","Sauerstoff in der zweiten Stufe."],"Sauerstoff kommt in der Natur als O₂-Molekül vor."],
+ ["4 Cu + O₂ → 2 Cu₂O. Wie viele Kupfer-Atome stehen rechts?",["4","2","1","8"],"2 Teilchen Cu₂O mit je 2 Cu-Atomen = 4 Cu-Atome."],
+ ["In der Aufgabe steht: „Ermittle die Verhältnisformel“ für Mg : O = 1 : 1. Was schreibst du?",["MgO","Mg + O → MgO","Mg₁O₁","1 : 1"],"Nur die Formel ist gefordert, und die 1 wird nicht geschrieben."],
+ ["Welches Symbol hat Chlor?",["Cl","CL","Ch","C"],"Erster Buchstabe groß, zweiter klein."],
+ ["Was gehört zu einer vollständigen Atomdarstellung einer Reaktion?",["Ausgangsstoffe, Pfeil, Produkt und eine Legende","Nur das Produkt","Nur die Ausgangsstoffe","Nur die Formel"],"Links und rechts müssen gleich viele Atome jeder Sorte zu sehen sein."]
+];
+let qs,qi,qr;
+function qstart(){qs=shuffle(QZ);qi=0;qr=0;qshow();}
+function qshow(){
+  $("qnext").hidden=true;$("qfb").textContent="";
+  if(qi>=qs.length){$("qprog").textContent="";$("qtext").innerHTML=`Fertig! ${qr} von ${qs.length} richtig.`;$("qopts").innerHTML="";
+    try{const b=+localStorage.getItem("chem8best")||0;if(qr>b)localStorage.setItem("chem8best",qr);$("qfb").textContent="Bestes Ergebnis bisher: "+Math.max(b,qr)+" von "+qs.length;}catch(e){}return;}
+  const q=qs[qi];$("qprog").textContent=`Frage ${qi+1} von ${qs.length} · richtig: ${qr}`;$("qtext").textContent=q[0];
+  const opts=shuffle(q[1].map((t,i)=>({t,ok:i===0})));
+  $("qopts").innerHTML=opts.map((o,i)=>`<button class="qopt" data-i="${i}">${o.t}</button>`).join("");
+  let done=false;
+  $("qopts").querySelectorAll(".qopt").forEach(b=>b.onclick=()=>{if(done)return;done=true;const o=opts[+b.dataset.i];if(o.ok)qr++;
+    $("qopts").querySelectorAll(".qopt").forEach((x,i)=>{if(opts[i].ok)x.classList.add("right");});if(!o.ok)b.classList.add("wrong");
+    $("qfb").className="fb "+(o.ok?"ok":"bad");$("qfb").textContent=(o.ok?"✔ Richtig. ":"✘ Leider falsch. ")+q[2];$("qnext").hidden=false;});
+}
+$("qnext").onclick=()=>{qi++;qshow();};$("qrestart").onclick=qstart;qstart();
+
+/* ============ PROBEARBEIT ============ */
+let P;
+function pnew(){
+  $("pcard").classList.remove("showsol");$("pscore").textContent="";
+  const f3=shuffle(FORMS).slice(0,3);const f2=shuffle(FORMS.filter(f=>!f3.includes(f))).slice(0,2);
+  const bal=shuffle(PICRX).slice(0,2);
+  const a4=shuffle(RX.filter(r=>!bal.includes(r)&&PICRX.includes(r))).slice(0,2);
+  const pr=shuffle(PROC).slice(0,4);
+  P={f3,f2,bal,balEq:[buildEq(bal[0],"a"),buildEq(bal[1],"m")],a4,pr,pic:picOptions(a4[0]),self:{}};
+  let h="";
+  h+=`<div class="task"><h3>Aufgabe 1: Atomverhältnis erkennen <span class="pts">3 P.</span></h3><p>Gib jeweils das Atomverhältnis der Elemente an.</p>`+
+   f3.map((f,k)=>{const p=parseF(f);return `<div class="row"><b style="min-width:70px">${String.fromCharCode(97+k)}) ${fmt(f)}</b> ${p.map(x=>EL[x[0]].n).join(" : ")} = ${p.map((x,i)=>`${i?":":""}<input class="n" inputmode="numeric" id="p1_${k}_${i}">`).join(" ")}</div>`;}).join("")+
+   `<div class="sol">${f3.map(f=>{const p=parseF(f);return fmt(f)+": "+p.map(x=>x[1]).join(" : ");}).join(" · ")}</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 2: Verhältnisformel <span class="pts">2 P.</span></h3><p>Ermittle unter Berücksichtigung der Atomverhältnisse die Verhältnisformel.</p>`+
+   f2.map((f,k)=>{const p=parseF(f);return `<div class="row">${String.fromCharCode(97+k)}) ${p.map(x=>EL[x[0]].n).join(" : ")} = ${p.map(x=>x[1]).join(" : ")} → <input class="t" id="p2_${k}" autocomplete="off" autocapitalize="off" spellcheck="false"></div>`;}).join("")+
+   `<div class="sol">${f2.map(fmt).join(" · ")} – nur die Formel, keine Gleichung!</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 3: Symbolgleichungen ausgleichen <span class="pts">4 P.</span></h3><p>Ergänze die fehlenden Vorzahlen. Wo keine Vorzahl nötig ist, schreibst du 1.</p>`+
+   P.balEq.map((eq,k)=>{const all=[...eq.lhs,...eq.rhs];const n=eq.lhs.length;return `<div class="eq" style="font-size:19px">${String.fromCharCode(97+k)})&nbsp;`+all.map((s,i)=>`${i===n?"→":i?"+":""} <input class="n" inputmode="numeric" id="p3_${k}_${i}"> ${fmt(s)}`).join(" ")+`</div>`;}).join("")+
+   `<div class="sol">${P.balEq.map(eq=>eqHTML(eq,eq.sol)).join(" · ")}</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 4: Symbolgleichungen aufstellen <span class="pts">4 P.</span></h3><p>Stelle die Reaktionen als Symbolgleichung dar. Beachte die Hinweise! (Pfeil: <kbd>-></kbd>)</p>`+
+   a4.map((r,k)=>`<p>${String.fromCharCode(97+k)}) ${r.w}<br><i class="mini">Hinweis: ${r.h}</i></p><div class="row"><input class="t" style="width:min(100%,380px)" id="p4_${k}" autocomplete="off" autocapitalize="off" spellcheck="false"><span id="p4v_${k}"></span></div><div class="fb" id="p4fb_${k}"></div>`).join("")+
+   `<div class="sol">${a4.map(r=>{const a=buildEq(r,"a"),m=buildEq(r,"m");return eqHTML(a,a.sol)+(m.lhs.join()!==a.lhs.join()?" (oder "+eqHTML(m,m.sol)+")":"");}).join(" · ")}</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 5: Atomdarstellung <span class="pts">2 P.</span></h3><p>Welche Darstellung zeigt die <u>Reaktion</u> aus 4a richtig?</p>`+
+   P.pic.map((o,i)=>`<div class="opt p5" data-i="${i}"><div class="pic">${o.h}</div></div>`).join("")+`<div class="legend">${legendHTML(a4[0].r)}</div>
+   <div class="sol">Richtig ist die Darstellung mit beiden Seiten und gleich vielen Atomen jeder Sorte links und rechts.</div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 6: Daltons Atommodell <span class="pts">2 P.</span></h3><p>Nenne die wichtigste Aussage von Daltons Atommodell und erkläre, was sie für eine Symbolgleichung bedeutet.</p>
+   <textarea id="p6" rows="3" style="width:100%;font-size:16px;border:2px solid var(--line);border-radius:8px;padding:8px"></textarea>
+   <div class="sol"><b>Musterlösung:</b> Atome werden bei chemischen Reaktionen weder zerstört noch neu gebildet, sie werden nur neu angeordnet (1 P.). Deshalb müssen in einer Symbolgleichung links und rechts gleich viele Atome jeder Sorte stehen (1 P.).
+   <div class="row">Deine Punkte: ${[0,1,2].map(v=>`<button class="b sec selfp" data-k="p6" data-v="${v}">${v}</button>`).join("")}</div></div></div>`;
+  h+=`<div class="task"><h3>Aufgabe 7: Chemische Reaktion oder physikalischer Vorgang? <span class="pts">4 P.</span></h3>`+
+   pr.map((p,i)=>`<div class="sortitem" id="p7_${i}"><span>${p[0]}</span><span class="btns"><button data-i="${i}" data-v="c">chemisch</button><button data-i="${i}" data-v="p">physikalisch</button></span></div>`).join("")+
+   `<div class="sol">${pr.map(p=>p[0]+": "+(p[1]==="c"?"chemisch":"physikalisch")).join("<br>")}</div></div>`;
+  $("pbody").innerHTML=h;
+  P.sel5=null;P.sort={};
+  document.querySelectorAll(".p5").forEach(d=>d.onclick=()=>{if($("pcard").classList.contains("showsol"))return;P.sel5=+d.dataset.i;document.querySelectorAll(".p5").forEach(x=>x.classList.toggle("sel",x===d));});
+  document.querySelectorAll("#pbody .sortitem button").forEach(b=>b.onclick=()=>{P.sort[b.dataset.i]=b.dataset.v;b.parentNode.querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x===b));});
+  [0,1].forEach(k=>{$("p4_"+k).oninput=()=>$("p4v_"+k).innerHTML=prettyIn($("p4_"+k).value);});
+  document.querySelectorAll(".selfp").forEach(b=>b.onclick=()=>{P.self[b.dataset.k]=+b.dataset.v;b.parentNode.querySelectorAll(".selfp").forEach(x=>x.className="b "+(x===b?"":"sec")+" selfp");pscore();});
+}
+function mark(el,ok){el.classList.remove("right","wrong");el.classList.add(ok?"right":"wrong");}
+function peval(){
+  let pts=0;
+  P.f3.forEach((f,k)=>{const p=parseF(f);let ok=true;p.forEach((x,i)=>{const inp=$(`p1_${k}_${i}`);const r=parseInt(inp.value)===x[1];mark(inp,r);if(!r)ok=false;});if(ok)pts++;});
+  P.f2.forEach((f,k)=>{const inp=$("p2_"+k);const r=inp.value.trim()===f;mark(inp,r);if(r)pts++;});
+  P.balEq.forEach((eq,k)=>{let ok=true;eq.sol.forEach((s,i)=>{const inp=$(`p3_${k}_${i}`);const v=inp.value.trim()===""?NaN:parseInt(inp.value);const r=v===s;mark(inp,r);if(!r)ok=false;});if(ok)pts+=2;});
+  P.a4.forEach((r,k)=>{const res=checkEqInput($("p4_"+k).value,r);pts+=res.pts;const fb=$("p4fb_"+k);fb.className="fb "+(res.pts===2?"ok":res.pts?"mid":"bad");fb.innerHTML=res.msg+` (${res.pts}/2 P.)`;});
+  document.querySelectorAll(".p5").forEach((d,i)=>{if(P.pic[i].ok)d.classList.add("right");else if(i===P.sel5)d.classList.add("wrong");});
+  if(P.sel5!==null&&P.pic[P.sel5].ok)pts+=2;
+  P.pr.forEach((p,i)=>{const ok=P.sort[i]===p[1];$("p7_"+i).className="sortitem "+(ok?"right":"wrong");if(ok)pts++;});
+  P.auto=pts;$("pcard").classList.add("showsol");pscore();
+}
+function pscore(){
+  if(P.auto===undefined)return;const tot=21;const s=P.auto+(P.self.p6||0);const pc=Math.round(s/tot*100);
+  $("pscore").innerHTML=`Ergebnis: ${s} von ${tot} Punkten (${pc} %)`+(P.self.p6===undefined?`<div class="mini">Vergib bei Aufgabe 6 noch deine Punkte.</div>`:"")+
+   `<div class="mini">${pc>=85?"Sehr stark – du bist gut vorbereitet!":pc>=65?"Gut! Schau dir die roten Stellen noch einmal an.":"Übe die Bereiche mit Fehlern im Lernprogramm und versuch eine neue Probearbeit."}</div>`;
+}
+$("peval").onclick=peval;$("pnew").onclick=()=>{P.auto=undefined;pnew();window.scrollTo(0,0);};
+pnew();
+</script>
+</body>
+</html>
