@@ -2,7 +2,39 @@
 (function () {
 'use strict';
 const A = window.APP_CONFIG, K = window.Kal;
-document.documentElement.style.setProperty('--red', A.verein.farbe);
+
+/* Verein (lehrkram sql/008): MTV-Mitglieder bekommen die MTV-Version (Logo, PDF im MTV-Layout, MTV-Texte),
+   alle anderen die neutrale Version mit Name, Farben und Logos des eigenen Vereins – oder ganz neutral.
+   Trainer: Verein des eigenen Kontos. Eltern: Verein des Gruppenbesitzers (anw_eltern_layout). */
+const MTV = Object.freeze(Object.assign({}, A.verein));          // config.js enthält die MTV-Angaben
+const NEUTRAL_LOGO = '/lib/lehrkram-logo.svg';
+const LOGO_OK = /^(data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+|\/(?!\/)[A-Za-z0-9_./-]+)$/;
+const okLogo = (u) => (typeof u === 'string' && LOGO_OK.test(u) ? u : '');
+function vereinSetzen(v) {
+  const L = window.Lehrkram;
+  A.istMtv = !!(v && v.kennung === 'mtv');
+  if (A.istMtv) A.verein = Object.assign({}, MTV, { kopfLogo: MTV.logo, pdfLogo: MTV.logo });
+  else {
+    const f = L && L.layout ? L.layout.farbenPruefen(v && v.farben) : { haupt: '#2f5d8a' };
+    A.verein = {
+      kurz: v ? (v.kurz || v.name) : '', name: v ? v.name : '', sparte: 'Handball', farbe: f.haupt,
+      kopfLogo: okLogo(v && v.logo_layout) || NEUTRAL_LOGO,
+      pdfLogo: okLogo(v && v.logo_offiziell) || okLogo(v && v.logo_layout)            // ohne Logo: PDF ohne Logo
+    };
+  }
+  document.querySelectorAll('img[data-anw-logo]').forEach((el) => { el.src = A.verein.kopfLogo; el.alt = A.verein.kurz || 'Logo'; });
+  document.querySelectorAll('link[data-anw-logo]').forEach((el) => { el.href = A.verein.kopfLogo; });
+  return A.verein;
+}
+// Farben (hell/dunkel) über Lehrkram.layout; tool = 'anwesenheit' bzw. 'anwesenheit-eltern'
+function layout(tool, farben) {
+  const L = window.Lehrkram;
+  if (!L || !L.layout) return;
+  const opt = farben === undefined ? undefined : { ersatz: farben || null };
+  L.layout.anwenden(tool, opt);
+  document.querySelectorAll('[data-lk-schalter]:empty').forEach((el) => L.layout.modusSchalter(el, tool));
+}
+vereinSetzen(null);
 
 const $ = (s, r) => (r || document).querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -73,6 +105,6 @@ function monat(y, m, tage, opt) {
   return h + '</div></div>';
 }
 
-window.ANW = { $, esc, toast, rpcAnon, ART, ARTPILL, GRUENDE, MON, titel, zeit, wdLang, kurz, zeitpunkt, datumBox,
+window.ANW = { vereinSetzen, layout, $, esc, toast, rpcAnon, ART, ARTPILL, GRUENDE, MON, titel, zeit, wdLang, kurz, zeitpunkt, datumBox,
   wochenStart, plusTage, saisonStart, monat };
 })();

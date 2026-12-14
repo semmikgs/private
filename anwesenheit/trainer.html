@@ -6,17 +6,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
 <title>Anwesenheit · Trainer</title>
-<link rel="icon" href="lib/mtv_logo.png">
-<link rel="apple-touch-icon" href="lib/mtv_logo.png">
-<link rel="stylesheet" href="lib/app.css?v=3">
-<link rel="stylesheet" href="lib/trainer.css?v=3">
+<link rel="icon" data-anw-logo href="/lib/lehrkram-logo.svg">
+<link rel="apple-touch-icon" data-anw-logo href="/lib/lehrkram-logo.svg">
+<link rel="stylesheet" href="lib/app.css?v=4">
+<link rel="stylesheet" href="lib/trainer.css?v=4">
 <script src="config.js?v=3"></script>
 </head>
 <body>
 <header>
-  <img src="lib/mtv_logo.png" alt="MTV">
+  <img data-anw-logo src="/lib/lehrkram-logo.svg" alt="">
   <h1>Anwesenheit<small id="unter">Trainerbereich</small></h1>
   <button class="gwahl" id="b-gruppe" hidden aria-label="Gruppe wechseln"></button>
+  <span data-lk-schalter></span>
   <button class="ib" id="b-menu" hidden aria-label="Menü" style="font-size:18px">☰</button>
 </header>
 <nav id="tabbar" class="tabbar" hidden></nav>
@@ -46,9 +47,9 @@
 </form></dialog>
 
 <script src="lib/kalender.js?v=3"></script>
-<script src="/lib/lehrkram.js"></script>
-<script src="lib/basis.js?v=3"></script>
+<script src="/lib/lehrkram.js?v=2"></script>
+<script src="lib/basis.js?v=4"></script>
 <script src="lib/pdf-lib.min.js"></script>
-<script type="module" src="lib/trainer.js?v=3"></script>
+<script type="module" src="lib/trainer.js?v=4"></script>
 </body>
 </html>

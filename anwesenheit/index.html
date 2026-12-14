@@ -5,16 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="robots" content="noindex">
-<title>Anwesenheit · MTV Handball</title>
-<link rel="icon" href="lib/mtv_logo.png">
-<link rel="apple-touch-icon" href="lib/mtv_logo.png">
-<link rel="stylesheet" href="lib/app.css?v=3">
+<title>Anwesenheit · Handball</title>
+<link rel="icon" data-anw-logo href="/lib/lehrkram-logo.svg">
+<link rel="apple-touch-icon" data-anw-logo href="/lib/lehrkram-logo.svg">
+<link rel="stylesheet" href="lib/app.css?v=4">
 <script src="config.js?v=3"></script>
 </head>
 <body>
 <header>
-  <img src="lib/mtv_logo.png" alt="MTV">
+  <img data-anw-logo src="/lib/lehrkram-logo.svg" alt="">
   <h1 id="kopf">Anwesenheit<small id="unter">Handball</small></h1>
+  <span data-lk-schalter></span>
   <button class="ib" id="b-kind" hidden>Kind ▾</button>
 </header>
 <main id="app"><div class="leer">lädt …</div></main>
@@ -43,7 +44,8 @@
 </div></dialog>
 
 <script src="lib/kalender.js?v=3"></script>
-<script src="lib/basis.js?v=3"></script>
-<script src="lib/eltern.js?v=3"></script>
+<script src="/lib/lehrkram.js?v=2"></script>
+<script src="lib/basis.js?v=4"></script>
+<script src="lib/eltern.js?v=4"></script>
 </body>
 </html>

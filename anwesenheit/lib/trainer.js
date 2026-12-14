@@ -4,6 +4,7 @@ import qrcode from './qrcode.mjs';
 const { $, esc, toast, ART, ARTPILL, GRUENDE, MON, titel, zeit, kurz, datumBox, plusTage, saisonStart, monat } = window.ANW;
 const K = window.Kal, L = window.Lehrkram, A = window.APP_CONFIG;
 const ELTERN_URL = new URL('./', location.href).href;
+window.ANW.layout('anwesenheit');
 const MODI = { abwesend: 'Alle abwesend – Eltern sagen aktiv zu', anwesend: 'Alle anwesend – Eltern sagen aktiv ab' };
 const WT = ['', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'];
 
@@ -47,6 +48,9 @@ async function start() {
   if (!L.angemeldet()) return loginMaske();
   try { ich = await rpc('anw_t_start'); }
   catch (e) { if (/Sitzung|JWT|401/.test(e.message)) { L.abmelden(); return loginMaske('Bitte neu anmelden.'); } return loginMaske(e.message); }
+  // MTV-Mitglied → MTV-Version, sonst neutral mit dem eigenen Verein (Farben, Logos)
+  try { window.ANW.vereinSetzen(await L.verein()); } catch (e) { window.ANW.vereinSetzen(L.layout ? L.layout.verein() : null); }
+  window.ANW.layout('anwesenheit');
   $('#unter').textContent = ich.email;
   const gespeichert = localStorage.getItem('anw_t_gruppe');
   if (!gid || !ich.gruppen.some(g => g.id === gid)) gid = (ich.gruppen.find(g => g.id === gespeichert) || ich.gruppen.find(g => g.eigene) || ich.gruppen[0] || {}).id || null;
@@ -101,7 +105,7 @@ $('#b-menu').addEventListener('click', () => {
   const d = sheet(`<h3 style="margin-bottom:4px">Menü</h3><p class="muted" style="margin:0 0 6px">${esc(ich.email)}${ich.sparte ? ' · Spartenleitung' : ''}${ich.admin ? ' · Admin' : ''}</p>
     <div class="mlist">
       ${g ? p('gruppe', '⚙️', 'Gruppe & Einstellungen', 'Name, Trainingszeiten, Modus, Frist, Co-Trainer') : ''}
-      ${g ? p('pdf', '📄', 'Monatsliste (PDF)', 'Anwesenheitsliste im MTV-Layout') : ''}
+      ${g ? p('pdf', '📄', 'Monatsliste (PDF)', A.istMtv ? 'Anwesenheitsliste im MTV-Layout' : 'Anwesenheitsliste zum Drucken') : ''}
       ${g ? p('teilen', '🔗', 'Eltern-Link teilen', '') : ''}
       ${ich.sparte ? p('sparte', '📊', 'Spartenübersicht', 'alle Gruppen') : ''}
       ${ich.admin ? p('admin', '🛡️', 'Admin', 'Spartenleitung festlegen') : ''}
@@ -477,7 +481,7 @@ async function spielerAktion(a, s, b) {
 }
 function drucken(liste) {
   $('#druck').innerHTML = `<div class="karten">${liste.map(c => `<div class="karte"><div class="q">${qrSvg(ELTERN_URL + '?code=' + c.code)}</div>
-    <div class="t"><img src="lib/mtv_logo.png" alt=""><div class="g">${esc(A.verein.kurz)} · ${esc(gruppe().name)}</div><b>${esc(c.anzeige)}</b>
+    <div class="t"><img src="${esc(A.verein.kopfLogo)}" alt=""><div class="g">${esc(A.verein.kurz)} · ${esc(gruppe().name)}</div><b>${esc(c.anzeige)}</b>
     <div class="h">QR-Code mit der Handykamera scannen und zu Training &amp; Spielen zu- oder absagen. Das Handy merkt sich den Zugang.</div>
     <div class="cd">${c.code}</div><div class="h">${esc(ELTERN_URL.replace(/^https?:\/\//, ''))}</div></div></div>`).join('')}</div>`;
   setTimeout(() => window.print(), 150);
@@ -571,6 +575,14 @@ function monatsDialog() {
 }
 
 let LOGO = null;
+// beliebiges Bild (PNG/JPEG/WebP, auch data:-URL) über ein Canvas als PNG-Bytes
+async function alsPng(src) {
+  const img = await new Promise((ok, nein) => { const i = new Image(); i.onload = () => ok(i); i.onerror = nein; i.src = src; });
+  const k = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight));
+  const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+  cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+  return await (await fetch(cv.toDataURL('image/png'))).arrayBuffer();
+}
 const hex2rgb = h => { h = h.replace('#', ''); return [0, 2, 4].map(i => parseInt(h.substr(i, 2), 16) / 255); };
 const dateiname = s => String(s || '').replace(/[^\wäöüÄÖÜß-]+/g, '_').replace(/^_|_$/g, '');
 const de = s => s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4);
@@ -584,8 +596,11 @@ async function monatsPdf(monat, arten, trainerName) {
     .sort((a, b) => (parseInt(a.nummer) || 999) - (parseInt(b.nummer) || 999) || a.anzeige.localeCompare(b.anzeige));
   const doc = await PDFDocument.create();
   const f = await doc.embedFont(StandardFonts.Helvetica), fb = await doc.embedFont(StandardFonts.HelveticaBold);
-  if (!LOGO) LOGO = await (await fetch(A.verein.logo)).arrayBuffer();
-  const logo = new Uint8Array(LOGO)[0] === 0x89 ? await doc.embedPng(LOGO) : await doc.embedJpg(LOGO);
+  // Logo: MTV-Version das MTV-Logo, sonst offizielles Logo des eigenen Vereins (oder keins). Für pdf-lib immer als PNG.
+  if (A.verein.pdfLogo && (!LOGO || LOGO.quelle !== A.verein.pdfLogo)) {
+    try { LOGO = { quelle: A.verein.pdfLogo, png: await alsPng(A.verein.pdfLogo) }; } catch (e) { LOGO = null; }
+  }
+  const logo = A.verein.pdfLogo && LOGO ? await doc.embedPng(LOGO.png) : null;
   const [cr, cg, cb] = hex2rgb(A.verein.farbe), col = rgb(cr, cg, cb), tint = rgb(1 - (1 - cr) * .12, 1 - (1 - cg) * .12, 1 - (1 - cb) * .12);
   const ink = rgb(.07, .07, .07), grey = rgb(.42, .42, .42), line = rgb(.71, .71, .71), zebra = rgb(.955, .955, .955), dark = rgb(.13, .15, .18);
   const gruen = rgb(.12, .55, .3), weiss = rgb(1, 1, 1);
@@ -615,10 +630,10 @@ async function monatsPdf(monat, arten, trainerName) {
 
   for (let p = 0; p < seiten; p++) {
     const pg = doc.addPage([PW, PH]), last = p === seiten - 1, rows = spieler.slice(p * proSeite, p * proSeite + proSeite);
-    const lh = 42, lw = logo.width * lh / logo.height;
-    pg.drawImage(logo, { x: L, y: PH - 26 - lh, width: lw, height: lh });
+    if (logo) { const lh = 42, lw = Math.min(160, logo.width * lh / logo.height); pg.drawImage(logo, { x: L, y: PH - 26 - lh, width: lw, height: lw * logo.height / logo.width }); }
+    else if (A.verein.name) T(pg, A.verein.name, L, PH - 50, { bold: true, size: 14, color: col, max: 300 });
     T(pg, 'Anwesenheitsliste', R, PH - 50, { right: true, bold: true, size: 22, color: col });
-    T(pg, A.verein.kurz + ' · ' + A.verein.sparte, R, PH - 64, { right: true, size: 9, color: grey });
+    T(pg, [A.verein.kurz, A.verein.sparte].filter(Boolean).join(' · '), R, PH - 64, { right: true, size: 9, color: grey });
     pg.drawLine({ start: { x: L, y: PH - 78 }, end: { x: R, y: PH - 78 }, thickness: 1.5, color: col });
     let y = PH - 98;
     const feld = (lab, x, x2, val) => { T(pg, lab, x, y, { bold: true, size: 9.5 }); const xs = x + fb.widthOfTextAtSize(lab, 9.5) + 6;
@@ -687,9 +702,9 @@ async function monatsPdf(monat, arten, trainerName) {
     T(pg, `${g.name} · ${MONAT} · erstellt ${de(heute)}`, L, 14, { size: 7, color: rgb(.6, .6, .6) });
     T(pg, `Seite ${p + 1}/${seiten}`, R, 14, { right: true, size: 7, color: rgb(.6, .6, .6) });
   }
-  doc.setTitle(`${A.verein.kurz} Anwesenheitsliste ${g.name} ${MONAT}`); doc.setAuthor(trainerName || A.verein.kurz);
+  doc.setTitle(`${A.verein.kurz ? A.verein.kurz + ' ' : ''}Anwesenheitsliste ${g.name} ${MONAT}`); doc.setAuthor(trainerName || A.verein.kurz || 'Anwesenheit');
   const url = URL.createObjectURL(new Blob([await doc.save()], { type: 'application/pdf' }));
-  const name = `${dateiname(A.verein.kurz)}_Anwesenheit_${dateiname(g.name)}_${monat}.pdf`.replace(/_+/g, '_');
+  const name = `${A.verein.kurz ? dateiname(A.verein.kurz) + '_' : ''}Anwesenheit_${dateiname(g.name)}_${monat}.pdf`.replace(/_+/g, '_');
   $('#pdf-open').href = url; $('#pdf-dl').href = url; $('#pdf-dl').download = name;
   $('#pdf-info').textContent = `${name} · ${aktiv.length} Termine · ${spieler.length} Spieler`;
   $('#pdf-fertig').hidden = false;

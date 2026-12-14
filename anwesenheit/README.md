@@ -1,4 +1,4 @@
-# Anwesenheit – MTV Handball
+# Anwesenheit – Handball (MTV- und neutrale Version)
 
 Zu- und Absagen für Training und Spiele. Eltern melden sich mit einem persönlichen Code/QR je Kind an,
 Trainer verwalten Gruppen, Termine und Spieler, tragen die tatsächliche Anwesenheit nach und sehen eine Statistik.
@@ -30,12 +30,21 @@ Die Spartenleitung sieht alle Gruppen.
 - **Sparte:** Übersicht aller Gruppen (nur lesen); Gruppe antippen öffnet deren Statistik.
 - **Admin** (Plattform-Admin): Spartenleitung festlegen.
 
+## MTV- und neutrale Version (eine Codebasis)
+- **Trainer:** MTV-Mitglieder (lehrkram-Konto im Verein `mtv`, sql/008 der Plattform) bekommen alles wie bisher (MTV-Logo,
+  PDF im MTV-Layout). Alle anderen: Farben und Layout-Logo des eigenen Vereins (oder neutral), PDF mit offiziellem Logo und
+  Namen des eigenen Vereins oder ohne Logo, kein MTV-Text.
+- **Eltern:** Aussehen nach dem Verein des Gruppenbesitzers (`anw_eltern_layout`, nur Name/Farben/Layout-Logo).
+- **Spartenleitung:** sieht nur Gruppen, deren Besitzer im selben Verein ist wie sie selbst (beide Vereine bekannt). Admin sieht alles.
+- Hell/Dunkel je Seite (Umschalter im Kopf, nur auf dem Gerät).
+
 ## Aufgaben auf dem Server
 1. Datenbank einspielen (mehrfach ausführbar, nichts vorher ausfüllen):
    ```bash
    docker exec -i supabase-db psql -U postgres -d postgres -v ON_ERROR_STOP=1 < anwesenheit/server/setup.sql
    ```
    Tabellen/Funktionen mit Präfix `anw_` im Schema `public` (kein eigenes Schema, PGRST_DB_SCHEMAS bleibt).
+   Danach `server/002_verein.sql` (braucht Plattform `sql/008_verein.sql`). setup.sql überschreibt die neueren Fassungen aus 002 nicht.
 2. `~/server-admin/tools.conf`: `anwesenheit/` unter `/handball/anwesenheit/`.
 3. Prüfen: `anw_eltern` mit falschem Code → „Code ungültig“; `anw_t_start` als anon → abgewiesen.
 4. Im Browser `…/handball/anwesenheit/trainer.html` öffnen, Testgruppe + Testspieler anlegen, QR-Link öffnen, Testgruppe löschen.
@@ -55,7 +64,10 @@ Nichts an der Plattform ändern (kein `kern.tool`-Eintrag nötig – die Eltern-
 **Sichtbarkeit:** Eltern sehen Anzeigenamen und Zu-/Absage der eigenen Gruppe. Gründe und Nachrichten sehen nur Trainer,
 Co-Trainer, Spartenleitung und Admin.
 
-**Im Browser (localStorage):** Eltern: Code(s) und letzte Termin-Liste (für die Anzeige ohne Netz). Trainer: gewählte Gruppe, Trainername für die PDF-Liste,
+**Vereine:** Es werden keine neuen Daten gespeichert. Die Elternseite liest Name, Kurzname, Farben und Layout-Logo des
+Vereins, dem der Trainer der Gruppe angehört (aus der Plattform). Die Spartenleitung sieht nur Gruppen des eigenen Vereins.
+
+**Im Browser (localStorage):** Eltern: Code(s), letzte Termin-Liste und Vereins-Aussehen je Code (für die Anzeige ohne Netz), Hell/Dunkel-Einstellung. Trainer: gewählte Gruppe, Trainername für die PDF-Liste,
 Sitzung des lehrkram-Kontos (wie alle lehrkram-Tools). Keine Cookies, kein Tracking, keine externen Dienste
 (QR-Erzeugung lokal: `lib/qrcode.mjs`, MIT-Lizenz, Kazuhiko Arase).
 

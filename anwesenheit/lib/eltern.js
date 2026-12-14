@@ -23,7 +23,20 @@ const jetzt = () => new Date(Date.now() + versatz);
 async function laden(code) {
   const d = await rpcAnon('anw_eltern', { p_code: code });
   versatz = new Date(d.jetzt) - Date.now();
+  await vereinLaden(code);
   return d;
+}
+// Aussehen nach dem Verein des Trainers (nur Name, Farben, Layout-Logo). Kopie im Gerät für die Anzeige ohne Netz.
+async function vereinLaden(code) {
+  const k = 'anw_layout_' + code;
+  let v;
+  try { v = await rpcAnon('anw_eltern_layout', { p_code: code }); localStorage.setItem(k, JSON.stringify(v)); }
+  catch (e) {
+    try { v = JSON.parse(localStorage.getItem(k)); } catch (x) { v = null; }
+    if (v === null && !e.offline && /anw_eltern_layout|function|404/i.test(e.message)) v = { kennung: 'mtv' };   // Server noch ohne 002: wie bisher MTV
+  }
+  window.ANW.vereinSetzen(v || null);
+  window.ANW.layout('anwesenheit-eltern', v && v.kennung !== 'mtv' ? v.farben : v ? { haupt: '#c8102e', akzent: '#ffffff', text: '#1a1a1a', hintergrund: '#ffffff' } : null);
 }
 
 async function anmelden(code, still) {
@@ -60,7 +73,7 @@ async function aktualisieren() {
 
 // ---------- Anzeige ----------
 function anmeldeKarte() {
-  $('#unter').textContent = window.APP_CONFIG.verein.kurz + ' · ' + window.APP_CONFIG.verein.sparte;
+  $('#unter').textContent = [window.APP_CONFIG.verein.kurz, window.APP_CONFIG.verein.sparte].filter(Boolean).join(' · ');
   $('#b-kind').hidden = true;
   $('#app').innerHTML = `<div class="card" style="max-width:420px;margin:20px auto">
     <h2>Willkommen!</h2>
@@ -281,3 +294,4 @@ if (linkCode) anmelden(linkCode);
 else if (aktiv) { const c = lies(LS_CACHE + aktiv, null); daten = c && c.d; if (daten) zeichnen(); aktualisieren(); }
 else zeichnen();
 })();
+window.ANW.layout('anwesenheit-eltern', null);

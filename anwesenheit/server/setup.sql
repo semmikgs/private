@@ -147,6 +147,10 @@ language sql stable security definer set search_path = '' as $$
 $$;
 
 -- Darf das aktuelle Konto Gruppe g sehen (schreiben = false) bzw. bearbeiten (schreiben = true)?
+-- (Ab 002_verein.sql gilt dort eine neuere Fassung – dann hier nicht überschreiben, auch wenn setup.sql erneut läuft.)
+do $do$ begin
+if to_regprocedure('public.anw_sparte_darf(uuid)') is null then
+execute $f$
 create or replace function public.anw_darf(g uuid, schreiben boolean) returns boolean
 language sql stable security definer set search_path = '' as $$
   select exists (
@@ -155,7 +159,10 @@ language sql stable security definer set search_path = '' as $$
       (public.anw_ist_trainer() and (gr.besitzer = auth.uid() or kern.ist_admin()
         or exists (select 1 from public.anw_cotrainer c where c.gruppe = gr.id and c.nutzer = auth.uid())))
       or (not schreiben and public.anw_ist_sparte())))
-$$;
+$$
+$f$;
+end if;
+end $do$;
 
 create or replace function public.anw_termin_json(t public.anw_termin) returns jsonb
 language sql stable set search_path = public as $$
@@ -448,6 +455,10 @@ end $$;
 -- ============================================================
 --  Sparte: Übersicht über alle Gruppen
 -- ============================================================
+-- (Ab 002_verein.sql gilt dort eine neuere Fassung – dann hier nicht überschreiben.)
+do $do$ begin
+if to_regprocedure('public.anw_sparte_darf(uuid)') is null then
+execute $f$
 create or replace function public.anw_s_uebersicht(p_von date, p_bis date) returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
@@ -478,7 +489,10 @@ begin
                       select grund, count(*) n from z where z.gid = g.id and z.antwort = 'nein' and z.grund is not null group by grund) q), '{}'))
       order by g.name)
     from anw_gruppe g), '[]');
-end $$;
+end $$
+$f$;
+end if;
+end $do$;
 
 -- ============================================================
 --  Admin: Spartenleitung ernennen

@@ -5,7 +5,8 @@
     "handball"
   ],
   "sql": [
-    "server/setup.sql"
+    "server/setup.sql",
+    "server/002_verein.sql"
   ],
-  "hinweis": "anw_a_konten: listet alle freigeschalteten Konten (status aktiv), unabhängig vom Bereich."
+  "hinweis": "Neu 002_verein.sql (braucht Plattform 008, nach setup.sql einspielen): Spartenleitung sieht nur noch Gruppen aus dem eigenen Verein (Admin alles), Elternseite bekommt Name/Farben/Layout-Logo des Trainer-Vereins über anw_eltern_layout."
 }
