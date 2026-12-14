@@ -20,6 +20,9 @@ const angemeldet=()=>!!(L()&&L().angemeldet());
 let konto=false;   // true = Zugang über das angemeldete Konto
 const krpc=(fn,args)=>L().lehrkraft.rpc(P+'_'+fn,args||{},'public');
 const offlineFehler=e=>!e.invalid&&!/verknüpft|ungültig|angemeldet/i.test(e.message||'');
+// Code der jeweils anderen Abrechnung erkennen (MTV-… gehört zu /handball/abrechnung/, ABR-… zu /handball/abrechnung-verein/)
+const FREMD=[['MTV','der MTV-Abrechnung','/handball/abrechnung/'],['ABR','der Abrechnung für Vereine','/handball/abrechnung-verein/']];
+const fremd=c=>{const s=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return FREMD.find(f=>f[0]!==P.toUpperCase().slice(0,3)&&s.startsWith(f[0]))||null;};
 const norm=c=>{const s=String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');return s.length===11?s.slice(0,3)+'-'+s.slice(3,7)+'-'+s.slice(7):null;};
 
 async function rpc(fn,args){
@@ -104,6 +107,7 @@ function ask(onReady,opts,msg,mitKonto){
   const fm=ov.querySelector('form'),err=ov.querySelector('.err');
   fm.addEventListener('submit',async e=>{
     e.preventDefault();
+    const fr=fremd(fm.c.value);if(fr){err.innerHTML='Das ist ein Code für '+fr[1]+'. Bitte dort eingeben: <a href="'+fr[2]+'">'+fr[1]+' öffnen</a>.';return;}
     const c=norm(fm.c.value);if(!c){err.textContent='Der Code hat das Format '+P.toUpperCase().slice(0,3)+'-XXXX-XXXX.';return;}
     err.textContent='…';code=c;
     try{
