@@ -184,7 +184,7 @@ dialog{max-height:92vh;overflow:auto}
 
 <script src="lib/pdf-lib.min.js"></script>
 <script src="lib/kalender.js?v=20261117"></script>
-<script src="/lib/lehrkram.js?v=2"></script>
+<script src="/lib/lehrkram.js?v=3"></script>
 <script src="lib/store.js?v=1"></script>
 <script>
 (function(){
@@ -587,5 +587,11 @@ document.addEventListener('visibilitychange',async()=>{ // beim Zurückkehren fr
 Store.requireCode(start,{title:'Übungsleiter-Abrechnung',logo:A.verein.logo});
 })();
 </script>
+<script>/* Einheitliche Kopfzeile mit Kontomenü (Lehrkram.kopf) */
+(function(){const L=window.Lehrkram;if(!L||!L.kopf)return;
+  
+  const k=document.createElement('div');document.body.insertBefore(k,document.body.firstChild);
+  L.kopf(k,{tool:'abrechnung-verein',titel:'Übungsleiter-Abrechnung',untertitel:'für Vereine',welt:'handball'});
+  const lg=document.getElementById('logo');if(lg)lg.style.display='none';})();</script>
 </body>
 </html>

@@ -32,7 +32,7 @@ input{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);
 </head>
 <body>
 <header><img id="logo" alt=""><h1>Zugänge verwalten<small id="who">Übungsleiter-Abrechnung</small></h1>
-<span data-lk-schalter></span><a class="btn sm" href="./">Zur Abrechnung</a><button class="btn sm" id="out">Abmelden</button></header>
+<span data-lk-schalter></span><a class="btn sm" href="./">Zur Abrechnung</a></header>
 <main>
   <div class="card" id="kein" hidden></div>
   <div id="codebox"></div>
@@ -49,8 +49,8 @@ input{font:inherit;font-size:16px;padding:9px 11px;border:1px solid var(--line);
   <div class="card" id="list"><span class="muted">lädt …</span></div>
 </main>
 <div id="toast"></div>
-<script src="/lib/lehrkram.js?v=2"></script>
-<script src="lib/cloud.js?v=1"></script>
+<script src="/lib/lehrkram.js?v=3"></script>
+<script src="lib/cloud.js?v=2"></script>
 <script>
 (function(){
 'use strict';
@@ -119,9 +119,14 @@ $('#f-set').addEventListener('submit',async e=>{
   if(!(satz>=0&&satz<=200)){toast('Bitte einen Stundensatz zwischen 0 und 200 €');return;}
   try{await Cloud.rpc('admin_einstellung_setzen',{p_lang:f.lang.value,p_ort:f.ort.value,p_satz:satz});toast('Gespeichert');}catch(x){toast(x.message);}
 });
-$('#out').addEventListener('click',()=>{Cloud.logout();location.reload();});
-Cloud.requireLogin(u=>{$('#who').textContent=u.email;load();},{title:'Zugänge verwalten'});
+Cloud.requireLogin(u=>{load();},{title:'Zugänge verwalten'});
 })();
 </script>
+<script>/* Einheitliche Kopfzeile mit Kontomenü (Lehrkram.kopf) */
+(function(){const L=window.Lehrkram;if(!L||!L.kopf)return;
+  
+  const k=document.createElement('div');document.body.insertBefore(k,document.body.firstChild);
+  L.kopf(k,{tool:'abrechnung-verein',titel:'Übungsleiter-Abrechnung',untertitel:'für Vereine',welt:'handball'});
+  const lg=document.getElementById('logo');if(lg)lg.style.display='none';})();</script>
 </body>
 </html>
