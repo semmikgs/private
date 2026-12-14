@@ -1,0 +1,11 @@
+{
+  "name": "Abrechnung (Vereine)",
+  "adresse": "/handball/abrechnung-verein/",
+  "welten": [
+    "handball"
+  ],
+  "sql": [
+    "server/setup.sql"
+  ],
+  "hinweis": "Neues Tool: Übungsleiter-Abrechnung für alle Vereine mit Tabellen abr_users und abr_verein_einstellung, Daten je Verein getrennt (kern.verein_von), verwaltet vom Vertreter des Vereins; braucht Plattform sql/008."
+}

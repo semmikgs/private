@@ -3,7 +3,8 @@
 | Ordner | Zweck | Präfix in Supabase | Codes |
 |---|---|---|---|
 | `mtv/` | MTV Schwarmstedt, läuft auf **https://lehrkram.de/handball/abrechnung/**, füllt das Original-Formular `lib/vorlage.pdf` | `mtv_` | `MTV-XXXX-XXXX` |
-| `allgemein/` | Paket für andere Vereine/Server (Name, Logo, Farbe in `config.js`), **nicht** auf lehrkram.de | `abr_` | `ABR-XXXX-XXXX` |
+| `verein/` | Alle Vereine auf lehrkram.de, **https://lehrkram.de/handball/abrechnung-verein/**; Verein aus dem Konto, verwaltet vom Vertreter (siehe `verein/README.md`) | `abr_` | `ABR-XXXX-XXXX` |
+| `allgemein/` | Paket für andere Vereine/Server (Name, Logo, Farbe in `config.js`), **nicht** auf lehrkram.de (gleicher Präfix wie `verein/` – nie beide auf demselben Server einspielen) | `abr_` | `ABR-XXXX-XXXX` |
 
 Für alles, was auf lehrkram.de läuft, gilt `TOOL-VORGABEN.md` im Repo `semmikgs/lehrkram-plattform`.
 
