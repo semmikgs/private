@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-14T21:30:30+00:00",
+  "generated": "2026-12-15T11:44:13+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -107,6 +107,20 @@
         "admin.html"
       ],
       "updated": "2026-12-12T13:39:27+01:00"
+    },
+    {
+      "folder": "schuelerfirma-kasse-demo",
+      "title": "Schülerfirma-Kasse (Demo)",
+      "description": "Demo der iPad-Kasse für die Schülerfirma: Bildkacheln antippen, Bezahlen mit Rückgeld, Storno, Tagesübersicht. Schalter „WLAN aus“ zeigt, wie Verkäufe offline warten und danach abgeglichen werden. Daten nur in diesem Browser.",
+      "icon": "🧾",
+      "tags": [
+        "Schülerfirma",
+        "Kasse",
+        "Demo"
+      ],
+      "hasIndex": true,
+      "files": [],
+      "updated": "2026-12-15T12:44:02+01:00"
     },
     {
       "folder": "systemwerk",
