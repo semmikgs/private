@@ -1,0 +1,1492 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="robots" content="noindex, nofollow">
+<title>Schülerfirma-Verwaltung (Demo)</title>
+<style>
+/* Schülerfirma – Kasse und Verwaltung. Farben nur über --lk-* (lehrkram.js). */
+:root {
+  --lk-haupt: #2f5d8a; --lk-akzent: #e0a030; --lk-text: #1f2933; --lk-hintergrund: #f4f5f7;
+  --lk-flaeche: #ffffff; --lk-linie: #dddfe0; --lk-auf-haupt: #ffffff; --lk-text-leise: #6d747a;
+  --warn: #b3261e; --ok: #2e7d32; --rand: 14px; --rund: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  font: 17px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--lk-hintergrund); color: var(--lk-text);
+  -webkit-text-size-adjust: 100%; touch-action: manipulation;
+}
+a { color: var(--lk-haupt); }
+a.knopf { text-decoration: none; display: inline-block; }
+[hidden] { display: none !important; }
+.leise { color: var(--lk-text-leise); }
+.fehler { color: var(--warn); min-height: 1.2em; }
+button { font: inherit; color: inherit; touch-action: manipulation; }
+
+.knopf {
+  border: 0; border-radius: 12px; padding: 10px 16px; cursor: pointer; font-weight: 600;
+  background: var(--lk-flaeche); color: var(--lk-text); box-shadow: inset 0 0 0 1px var(--lk-linie);
+  -webkit-user-select: none; user-select: none;
+}
+.knopf:active { transform: scale(.97); }
+.knopf:disabled { opacity: .45; cursor: default; transform: none; }
+.knopf.haupt { background: var(--lk-haupt); color: var(--lk-auf-haupt); box-shadow: none; }
+.knopf.grau { background: color-mix(in srgb, var(--lk-text) 8%, var(--lk-flaeche)); }
+.knopf.warn { background: var(--warn); color: #fff; box-shadow: none; }
+.knopf.gross { font-size: 22px; padding: 16px 20px; min-height: 64px; }
+.knopf.klein { font-size: 15px; padding: 8px 12px; }
+
+/* ---------- Anmeldung ---------- */
+.anmeldung { display: grid; place-items: center; min-height: calc(100vh - 70px); padding: var(--rand); }
+.karte { background: var(--lk-flaeche); border-radius: var(--rund); padding: 28px; max-width: 460px; width: 100%;
+  box-shadow: 0 2px 12px rgba(0,0,0,.08); }
+.karte h1 { margin-top: 0; }
+#codeForm { display: flex; flex-direction: column; gap: 12px; }
+#codeFeld { font-size: 32px; letter-spacing: 6px; text-align: center; padding: 14px; border-radius: 12px;
+  border: 2px solid var(--lk-linie); background: var(--lk-hintergrund); color: var(--lk-text); text-transform: uppercase; }
+
+/* ---------- Kasse ---------- */
+.kasse {
+  display: grid; grid-template-columns: 1fr 290px; gap: 8px; padding: 6px 8px;
+  height: calc(100vh - 56px - 52px); height: calc(100dvh - 56px - 52px);
+  -webkit-user-select: none; user-select: none;
+}
+.produkte { display: flex; flex-direction: column; min-height: 0; }
+.seiten { display: flex; gap: 4px; margin-bottom: 4px; }
+.seiten:empty { display: none; }
+.seiten button { flex: 1; border: 0; border-radius: 12px; padding: 12px; font-size: 18px; font-weight: 700;
+  background: var(--lk-flaeche); box-shadow: inset 0 0 0 1px var(--lk-linie); cursor: pointer; }
+.seiten button[aria-pressed=true] { background: var(--lk-haupt); color: var(--lk-auf-haupt); box-shadow: none; }
+.raster {
+  flex: 1; overflow-y: auto; display: grid; gap: 4px; align-content: start;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  -webkit-overflow-scrolling: touch;
+}
+/* Kachel: Foto füllt die ganze Kachel, Schrift im unteren Viertel darüber.
+   Ohne Foto: Fläche in der Farbe der Produktgruppe, Schrift in der Mitte. */
+.kachel {
+  position: relative; border: 0; padding: 0; border-radius: 10px; overflow: hidden; cursor: pointer;
+  background: var(--kachel, var(--lk-akzent)); aspect-ratio: 1 / 1; color: #fff; display: block; width: 100%;
+  box-shadow: inset 0 0 0 1px rgba(0,0,0,.08);
+}
+.kachel:active { transform: scale(.97); }
+.kachel img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.kachel .text { position: absolute; left: 0; right: 0; display: flex; flex-direction: column; justify-content: center;
+  align-items: center; text-align: center; padding: 4px 8px; }
+.kachel.mit-bild .text { bottom: 0; min-height: 25%; padding: 14px 6px 6px; justify-content: flex-end;
+  background: linear-gradient(to top, rgba(0,0,0,.8), rgba(0,0,0,.6) 65%, rgba(0,0,0,0)); }
+.kachel.ohne-bild .text { inset: 0; padding: 12px; }
+.kachel .name { font-weight: 800; font-size: 18px; line-height: 1.1; max-width: 100%; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; text-shadow: 0 1px 2px rgba(0,0,0,.45);
+  overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.kachel .preis { font-size: 16px; font-weight: 600; opacity: .95; text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+.kachel.ohne-bild .name { font-size: 22px; -webkit-line-clamp: 3; }
+.kachel.ohne-bild .preis { font-size: 18px; margin-top: 4px; }
+.kachel .anzahl { position: absolute; top: 6px; right: 6px; min-width: 36px; height: 36px; border-radius: 18px;
+  background: var(--lk-flaeche); color: var(--lk-haupt); font-weight: 800; font-size: 19px; display: grid; place-items: center;
+  padding: 0 8px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.kachel .lager { position: absolute; top: 6px; left: 6px; border-radius: 8px; padding: 2px 8px; font-size: 13px; font-weight: 800;
+  background: var(--lk-akzent); color: #1f2933; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.kachel .lager.leer { background: var(--warn); color: #fff; }
+.leer { padding: 20px; text-align: center; }
+
+.bon { background: var(--lk-flaeche); border-radius: var(--rund); padding: 14px; display: flex; flex-direction: column;
+  min-height: 0; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.bon-kopf { display: flex; justify-content: space-between; gap: 8px; font-weight: 700; padding-bottom: 8px;
+  border-bottom: 1px solid var(--lk-linie); }
+.bon-liste { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; }
+.bon-liste li { display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px; align-items: center;
+  padding: 8px 0; border-bottom: 1px solid var(--lk-linie); }
+.bon-liste .m { font-weight: 800; min-width: 2.2em; }
+.bon-liste .weg { border: 0; width: 40px; height: 40px; border-radius: 20px; font-size: 22px; line-height: 1; cursor: pointer;
+  background: color-mix(in srgb, var(--warn) 12%, var(--lk-flaeche)); color: var(--warn); }
+.bon-leer { flex: 1; color: var(--lk-text-leise); text-align: center; margin: 30px 0 0; }
+.summe { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 0; font-size: 20px; }
+.summe b { font-size: 40px; }
+.bon-knoepfe { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; }
+
+.leiste { position: fixed; left: 0; right: 0; bottom: 0; height: 52px; display: flex; align-items: center; gap: 10px;
+  padding: 0 var(--rand) env(safe-area-inset-bottom); background: var(--lk-flaeche); border-top: 1px solid var(--lk-linie); }
+.leiste .platz { flex: 1; }
+.sync { border: 0; background: none; display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 15px; padding: 6px; }
+.punkt { width: 14px; height: 14px; border-radius: 7px; background: #999; flex: none; }
+.punkt.ok { background: var(--ok); }
+.punkt.wartet { background: var(--lk-akzent); }
+.punkt.aus { background: var(--warn); }
+.fuss { position: fixed; right: 12px; bottom: 56px; margin: 0; font-size: 11px; opacity: .55; }
+.fuss a { color: inherit; }
+#anmeldung ~ .fuss, .ohne-leiste .fuss { bottom: 8px; }
+body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen unter „Heute“ */
+
+/* ---------- Dialoge ---------- */
+.dialog { border: 0; border-radius: 18px; padding: 22px; width: min(560px, 94vw); background: var(--lk-flaeche);
+  color: var(--lk-text); box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+.dialog::backdrop { background: rgba(0,0,0,.45); }
+.dialog h2 { margin: 0 0 12px; }
+.zeile { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 0; font-size: 20px; }
+.zeile.gross b { font-size: 36px; }
+.zeile.rueck { margin-top: 8px; padding: 12px; border-radius: 12px; background: color-mix(in srgb, var(--ok) 12%, var(--lk-flaeche)); }
+.zeile.rueck b { font-size: 40px; color: var(--ok); }
+.zeile.rueck.fehlt { background: color-mix(in srgb, var(--warn) 10%, var(--lk-flaeche)); }
+.zeile.rueck.fehlt b { color: var(--warn); }
+.geld { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+.geld button { min-height: 58px; font-size: 20px; }
+.dialog-knoepfe { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+.dialog-knoepfe .gross { flex: 1; }
+.tabelle { width: 100%; border-collapse: collapse; }
+.tabelle td, .tabelle th { padding: 6px 4px; border-bottom: 1px solid var(--lk-linie); text-align: left; }
+.tabelle .z { text-align: right; white-space: nowrap; }
+
+.meldung { position: fixed; left: 50%; top: 70px; transform: translate(-50%, -20px); opacity: 0; pointer-events: none;
+  background: var(--lk-text); color: var(--lk-hintergrund); padding: 12px 20px; border-radius: 12px; font-weight: 700;
+  font-size: 19px; transition: .2s; z-index: 50; }
+.meldung.an { opacity: .95; transform: translate(-50%, 0); }
+
+@media (max-width: 820px) {
+  .kasse { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  .bon { max-height: 42vh; }
+  .raster { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}
+.dialog-knoepfe .platz { flex: 1; }
+.klein-links { align-self: center; font-size: 13px; }
+
+body { min-height: 100%; }
+.seite { max-width: 1100px; margin: 0 auto; padding: 16px 16px 60px; }
+.karte.breit { max-width: 700px; margin: 30px auto; }
+label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 15px; }
+input, select { font: inherit; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--lk-linie);
+  background: var(--lk-flaeche); color: var(--lk-text); }
+fieldset { border: 1px solid var(--lk-linie); border-radius: 12px; margin: 14px 0; }
+label.wahl { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px; font-weight: 400; margin: 6px 0; }
+#neuForm { display: flex; flex-direction: column; gap: 10px; }
+.firmenkopf { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.firmenkopf h1 { margin: 8px 0; flex: 1; }
+.reiter { display: flex; gap: 6px; border-bottom: 2px solid var(--lk-linie); margin: 8px 0 16px; overflow-x: auto; }
+.reiter button { border: 0; background: none; padding: 10px 14px; font-weight: 700; cursor: pointer; color: var(--lk-text-leise);
+  border-bottom: 3px solid transparent; margin-bottom: -2px; white-space: nowrap; }
+.reiter button[aria-selected=true] { color: var(--lk-haupt); border-bottom-color: var(--lk-haupt); }
+.werkzeug { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.werkzeug .leise { font-size: 14px; flex: 1; min-width: 240px; }
+.reihe { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin: 10px 0; }
+.pliste { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 20px; }
+.ptile { display: flex; flex-direction: column; gap: 6px; }
+.ptile .kachel { width: 100%; }
+.ptile .pfeile { display: flex; gap: 6px; }
+.ptile .pfeile button { flex: 1; }
+.pform { display: grid; grid-template-columns: 160px 1fr; gap: 16px; }
+.pfelder { display: flex; flex-direction: column; gap: 10px; }
+.pvorschau .kachel { width: 160px; cursor: default; }
+.dialog-knoepfe .platz { flex: 1; }
+.kollegen { padding-left: 18px; }
+.kollegen li { margin: 6px 0; }
+.kollegen button { margin-left: 8px; }
+.zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.zahl { background: var(--lk-flaeche); border-radius: 12px; padding: 12px 14px; box-shadow: inset 0 0 0 1px var(--lk-linie); }
+.zahl b { display: block; font-size: 26px; }
+.zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+@media (max-width: 700px) { .pform, .zwei { grid-template-columns: 1fr; } }
+.flex { flex: 1; }
+h2.flex { margin: 18px 0 0; }
+.scroll { overflow-x: auto; }
+.feldtitel { font-weight: 600; font-size: 15px; margin: 14px 0 6px; }
+.karte.flach { box-shadow: inset 0 0 0 1px var(--lk-linie); padding: 16px; margin-bottom: 24px; }
+.pliste { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.pvorschau .kachel { width: 160px; cursor: default; }
+/* Gruppen */
+.gruppen { display: flex; flex-wrap: wrap; gap: 8px; }
+.gruppe { display: flex; align-items: center; gap: 6px; padding: 6px 6px 6px 12px; border-radius: 12px;
+  background: var(--lk-flaeche); box-shadow: inset 0 0 0 1px var(--lk-linie); }
+.gruppe .farbe { width: 22px; height: 22px; border-radius: 6px; flex: none; }
+.gruppe .n { color: var(--lk-text-leise); font-size: 14px; }
+.gruppe button { min-width: 36px; }
+.farben { display: grid; grid-template-columns: repeat(auto-fill, 44px); gap: 8px; }
+.farben button { width: 44px; height: 44px; border-radius: 10px; border: 3px solid transparent; cursor: pointer; }
+.farben button[aria-pressed=true] { border-color: var(--lk-text); }
+.gprodukte { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 4px 12px; max-height: 260px; overflow-y: auto; }
+.gprodukte label { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.gprodukte .alt { color: var(--lk-text-leise); font-size: 13px; }
+/* Lager */
+.lager td, .lager th { white-space: nowrap; }
+.lager tr.knapp td { background: color-mix(in srgb, var(--lk-akzent) 18%, transparent); }
+.lager tr.leer td { background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.lager .punkt { display: inline-block; width: 12px; height: 12px; border-radius: 4px; margin-right: 6px; vertical-align: -1px; }
+.lager input { width: 80px; padding: 6px; text-align: right; }
+.zettel li { margin: 6px 0; display: flex; gap: 8px; align-items: center; }
+.zettel label { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+#ekZeilen select { min-width: 180px; }
+#ekZeilen input { width: 90px; text-align: right; }
+.ekvorschau { max-height: 80px; border-radius: 8px; }
+.foto { max-width: 100%; max-height: 75vh; display: block; margin: 0 auto; }
+.dialog.breit { width: min(900px, 96vw); }
+.einkauf { padding: 10px 0; border-bottom: 1px solid var(--lk-linie); }
+.einkauf .kopf { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.einkauf .kopf b { font-size: 17px; }
+.einkauf .platz { flex: 1; }
+.einkauf ul { margin: 4px 0 0; padding-left: 18px; color: var(--lk-text-leise); font-size: 15px; }
+/* Auswertung: Balken je Tag */
+.balken { display: grid; gap: 4px; }
+.balken .zeile2 { display: grid; grid-template-columns: 90px 1fr 90px; gap: 8px; align-items: center; font-size: 14px; }
+.balken .b { height: 18px; border-radius: 4px; background: var(--lk-haupt); min-width: 2px; }
+.zahl.gut b { color: var(--ok); }
+.zahl.schlecht b { color: var(--warn); }
+.pliste .kachel.ohne-bild .name { font-size: 17px; }
+.pliste .kachel .name { font-size: 15px; }
+.pliste .kachel .preis { font-size: 14px; }
+
+.demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}
+.demo-marke{font-size:17px;white-space:nowrap}.demo-marke b{font-size:19px;margin-right:4px}
+.demo-schild{background:var(--lk-akzent);color:#1f2933;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:800;margin-left:6px}
+.demo-info{margin-left:auto;font-size:14px;white-space:nowrap;opacity:.95}
+.demo-k{border:0;border-radius:10px;padding:8px 12px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.18);color:inherit;white-space:nowrap;min-height:40px;text-decoration:none;display:inline-flex;align-items:center}
+.demo-k.aus{background:#b3261e}
+@media(max-width:700px){.demo-info{display:none}.demo-marke{font-size:15px}}
+
+</style>
+</head>
+<body class="ohne-leiste">
+
+<header id="kopf"></header>
+
+<main class="seite">
+  <!-- nicht angemeldet / keine Berechtigung -->
+  <section id="hinweis" class="karte breit" hidden></section>
+
+  <!-- neue Firma -->
+  <section id="neu" class="karte breit" hidden>
+    <h1>Schülerfirma einrichten</h1>
+    <p>Jede Kasse (iPad) meldet sich mit einem eigenen Code an. Die Kassen sind die Mitglieder einer Lerngruppe in deinem Konto.</p>
+    <form id="neuForm">
+      <label>Name der Schülerfirma <input id="neuName" required maxlength="60" placeholder="z. B. Pausenkiosk"></label>
+      <fieldset>
+        <legend>Kassen</legend>
+        <label class="wahl"><input type="radio" name="gruppeArt" value="neu" checked> Neue Gruppe mit
+          <select id="neuAnzahl"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select> Kassen anlegen</label>
+        <label class="wahl"><input type="radio" name="gruppeArt" value="alt"> Vorhandene Gruppe verwenden:
+          <select id="neuGruppe"></select></label>
+      </fieldset>
+      <button class="knopf haupt" type="submit">Einrichten</button>
+      <p id="neuFehler" class="fehler"></p>
+    </form>
+  </section>
+
+  <!-- Firma -->
+  <section id="firma" hidden>
+    <div class="firmenkopf">
+      <h1 id="firmaTitel">Schülerfirma</h1>
+      <select id="firmaWahl" aria-label="Schülerfirma wählen" hidden></select>
+      <a class="knopf" href="index.html">Zur Kasse</a>
+    </div>
+    <nav class="reiter" role="tablist">
+      <button role="tab" data-reiter="produkte" aria-selected="true">Produkte</button>
+      <button role="tab" data-reiter="lager">Lager</button>
+      <button role="tab" data-reiter="einkauf">Einkauf</button>
+      <button role="tab" data-reiter="auswertung">Auswertung</button>
+      <button role="tab" data-reiter="kassen">Kassen</button>
+      <button role="tab" data-reiter="einstellungen">Einstellungen</button>
+    </nav>
+
+    <!-- Produkte und Produktgruppen -->
+    <section data-teil="produkte">
+      <h2>Produktgruppen</h2>
+      <p class="leise">Die Farbe der Gruppe ist die Farbe der Kacheln an der Kasse (sichtbar bei Produkten ohne Foto).</p>
+      <div id="gruppenListe" class="gruppen"></div>
+      <p><button class="knopf" id="gruppeNeu" type="button">+ Produktgruppe</button></p>
+
+      <div class="werkzeug">
+        <h2 class="flex">Produkte</h2>
+        <button class="knopf haupt" id="produktNeu" type="button">+ Produkt</button>
+      </div>
+      <p class="leise">Antippen zum Bearbeiten, Reihenfolge mit ◀ ▶. Die Kassen übernehmen Änderungen beim nächsten Abgleich (spätestens nach 5 Minuten oder mit Tipp auf den Status unten links).</p>
+      <div id="produktSeiten"></div>
+      <details id="ausgeblendet" hidden><summary>Ausgeblendete Produkte</summary><div id="ausgeblendetListe" class="pliste"></div></details>
+    </section>
+
+    <!-- Lager -->
+    <section data-teil="lager" hidden>
+      <div class="werkzeug">
+        <label>Verkäufe der letzten
+          <select id="lagerTage"><option value="7">7 Tage</option><option value="14" selected>14 Tage</option><option value="30">30 Tage</option><option value="90">90 Tage</option></select></label>
+        <button class="knopf" id="inventurKnopf" type="button">Inventur (zählen)</button>
+        <button class="knopf haupt" id="inventurSpeichern" type="button" hidden>Gezählte Mengen speichern</button>
+        <button class="knopf grau" id="inventurAbbrechen" type="button" hidden>Abbrechen</button>
+      </div>
+      <p id="lagerHinweis" class="leise"></p>
+      <div class="scroll"><table class="tabelle lager" id="lagerTabelle"></table></div>
+
+      <h2>Einkaufsliste</h2>
+      <p class="leise">Alles, was den Mindestbestand erreicht hat oder leer ist. Vorschlag: so viel, dass es etwa eine Woche (5 Verkaufstage) reicht, mindestens aber das Doppelte des Mindestbestands.</p>
+      <div id="einkaufsliste"></div>
+
+      <details id="korrekturenBox"><summary>Korrekturen der letzten 30 Tage</summary><div id="korrekturen"></div></details>
+    </section>
+
+    <!-- Einkauf -->
+    <section data-teil="einkauf" hidden>
+      <h2>Einkauf erfassen</h2>
+      <form id="einkaufForm" class="karte flach">
+        <div class="reihe">
+          <label>Datum <input type="date" id="ekDatum" required></label>
+          <label class="flex">Laden <input id="ekLaden" maxlength="60" placeholder="z. B. Edeka Schwarmstedt"></label>
+        </div>
+        <div class="scroll"><table class="tabelle" id="ekZeilen">
+          <thead><tr><th>Produkt</th><th class="z">Menge</th><th class="z">Preis je Stück</th><th class="z">Summe</th><th></th></tr></thead>
+          <tbody></tbody>
+          <tfoot><tr><td><button class="knopf klein" type="button" id="ekZeileNeu">+ Zeile</button></td><td></td><th class="z">Gesamt</th><th class="z" id="ekSumme">0,00 €</th><td></td></tr></tfoot>
+        </table></div>
+        <div class="reihe">
+          <label class="flex">Notiz <input id="ekNotiz" maxlength="300"></label>
+          <label>Foto vom Kassenzettel <input type="file" id="ekBild" accept="image/png,image/jpeg,image/webp,image/heic"></label>
+          <img id="ekVorschau" class="ekvorschau" alt="Kassenzettel" hidden>
+        </div>
+        <p id="ekFehler" class="fehler"></p>
+        <button class="knopf haupt" type="submit">Einkauf speichern</button>
+      </form>
+
+      <div class="werkzeug">
+        <h2 class="flex">Bisherige Einkäufe</h2>
+        <label>von <input type="date" id="ekVon"></label>
+        <label>bis <input type="date" id="ekBis"></label>
+        <button class="knopf" type="button" id="ekCsv">Einkäufe als CSV</button>
+      </div>
+      <div id="einkaufListe"></div>
+    </section>
+
+    <!-- Auswertung -->
+    <section data-teil="auswertung" hidden>
+      <div class="werkzeug">
+        <label>von <input type="date" id="von"></label>
+        <label>bis <input type="date" id="bis"></label>
+        <button class="knopf" type="button" data-zeitraum="heute">Heute</button>
+        <button class="knopf" type="button" data-zeitraum="woche">Woche</button>
+        <button class="knopf" type="button" data-zeitraum="monat">Monat</button>
+        <button class="knopf" type="button" data-zeitraum="jahr">Kalenderjahr</button>
+        <button class="knopf haupt" type="button" id="csv">Verkäufe als CSV</button>
+      </div>
+      <div id="auswertungInhalt"></div>
+    </section>
+
+    <!-- Kassen -->
+    <section data-teil="kassen" hidden>
+      <p>Jede Kasse braucht einen Code für das Tool <b>Schülerfirma</b>. Codes erstellst und druckst du unter
+        <a href="#kassen">Mein Konto › Gruppen &amp; Teams</a> (Gruppe <b id="gruppenName"></b>).
+        Auf dem iPad die Kasse öffnen, Code eingeben, dann „Zum Home-Bildschirm“ hinzufügen.</p>
+      <table class="tabelle" id="kassenTabelle"></table>
+      <p><button class="knopf" id="kasseNeu" type="button">+ Kasse hinzufügen</button></p>
+    </section>
+
+    <!-- Einstellungen -->
+    <section data-teil="einstellungen" hidden>
+      <form id="umbenennenForm" class="reihe">
+        <label>Name <input id="firmaName" maxlength="60" required></label>
+        <button class="knopf" type="submit">Speichern</button>
+      </form>
+      <h2>Lehrkräfte dieser Firma</h2>
+      <p class="leise">Nur Konten mit @kgsschwarmstedt.de. Hinzufügen kann, wem die Kassen-Gruppe gehört.</p>
+      <ul id="kollegen" class="kollegen"></ul>
+      <form id="kollegeForm" class="reihe">
+        <label>E-Mail <input id="kollegeMail" type="email" placeholder="name@kgsschwarmstedt.de" required></label>
+        <button class="knopf" type="submit">Hinzufügen</button>
+      </form>
+      <p id="kollegeFehler" class="fehler"></p>
+    </section>
+  </section>
+</main>
+
+<!-- Produkt bearbeiten -->
+<dialog id="produktDialog" class="dialog">
+  <form id="produktForm" method="dialog">
+    <h2 id="pTitel">Produkt</h2>
+    <div class="pform">
+      <div class="pvorschau" id="pVorschauBox"></div>
+      <div class="pfelder">
+        <label>Name <input id="pName" maxlength="40" required></label>
+        <label>Verkaufspreis in € <input id="pPreis" inputmode="decimal" required placeholder="1,20"></label>
+        <label>Produktgruppe <select id="pGruppe"></select></label>
+        <label>Foto <input id="pBild" type="file" accept="image/png,image/jpeg,image/webp,image/heic"></label>
+        <button class="knopf klein" type="button" id="pBildWeg">Foto entfernen</button>
+        <label>Seite an der Kasse <select id="pSeite"><option>1</option><option>2</option><option>3</option></select></label>
+        <label>Mindestbestand (leer = keine Warnung) <input id="pMindest" type="number" min="0" max="100000" inputmode="numeric"></label>
+        <label>Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
+      </div>
+    </div>
+    <p id="pFehler" class="fehler"></p>
+    <div class="dialog-knoepfe">
+      <button class="knopf warn" type="button" id="pEntfernen">Entfernen</button>
+      <span class="platz"></span>
+      <button class="knopf grau" type="button" id="pAbbrechen">Abbrechen</button>
+      <button class="knopf haupt" type="submit">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Produktgruppe bearbeiten -->
+<dialog id="gruppeDialog" class="dialog">
+  <form id="gruppeForm" method="dialog">
+    <h2 id="gTitel">Produktgruppe</h2>
+    <label>Name <input id="gName" maxlength="30" required></label>
+    <p class="feldtitel">Farbe</p>
+    <div id="gFarben" class="farben"></div>
+    <label class="wahl">eigene Farbe <input type="color" id="gFarbe" value="#e0a030"></label>
+    <p class="feldtitel">Produkte in dieser Gruppe</p>
+    <div id="gProdukte" class="gprodukte"></div>
+    <p id="gFehler" class="fehler"></p>
+    <div class="dialog-knoepfe">
+      <button class="knopf warn" type="button" id="gLoeschen">Gruppe löschen</button>
+      <span class="platz"></span>
+      <button class="knopf grau" type="button" id="gAbbrechen">Abbrechen</button>
+      <button class="knopf haupt" type="submit">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Bestand korrigieren -->
+<dialog id="korrekturDialog" class="dialog">
+  <form id="korrekturForm" method="dialog">
+    <h2 id="kTitel">Bestand korrigieren</h2>
+    <p id="kStand" class="leise"></p>
+    <div class="reihe">
+      <label>Änderung (+/−) <input id="kMenge" type="number" required step="1" inputmode="numeric" placeholder="-2"></label>
+      <label>Grund <select id="kGrund"><option value="verdorben">verdorben / kaputt</option><option value="eigenverbrauch">Eigenverbrauch / verschenkt</option><option value="sonstiges">sonstiges</option></select></label>
+    </div>
+    <label>Notiz <input id="kNotiz" maxlength="200"></label>
+    <p id="kFehler" class="fehler"></p>
+    <div class="dialog-knoepfe">
+      <span class="platz"></span>
+      <button class="knopf grau" type="button" id="kAbbrechen">Abbrechen</button>
+      <button class="knopf haupt" type="submit">Buchen</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Foto -->
+<dialog id="fotoDialog" class="dialog breit">
+  <img id="fotoBild" alt="Kassenzettel" class="foto">
+  <div class="dialog-knoepfe"><button class="knopf haupt" type="button" id="fotoZu">Schließen</button></div>
+</dialog>
+
+<!-- Rückfrage (statt confirm) -->
+<dialog id="frageDialog" class="dialog">
+  <p id="frageText"></p>
+  <div class="dialog-knoepfe">
+    <button class="knopf grau" type="button" id="frageNein">Abbrechen</button>
+    <button class="knopf warn" type="button" id="frageJa">Ja</button>
+  </div>
+</dialog>
+
+
+
+
+<script>
+/* Demo-Ersatz für /lib/lehrkram.js und den Server (Option "Development").
+ * Simuliert Anmeldung, Datenbank-Funktionen (sf_*) und WLAN-Ausfall komplett im Browser.
+ * Kasse und Verwaltung der Demo teilen sich die Daten (localStorage). Nicht auf lehrkram.de ausliefern. */
+(function () {
+  'use strict';
+  // ---------- Speicher (mit Ersatz, falls localStorage gesperrt ist) ----------
+  let ls;
+  try { localStorage.setItem('sf.t', '1'); localStorage.removeItem('sf.t'); ls = localStorage; }
+  catch (e) {
+    const m = {};
+    ls = { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: (k) => { delete m[k]; }, key: (i) => Object.keys(m)[i], get length() { return Object.keys(m).length; } };
+    try { Object.defineProperty(window, 'localStorage', { value: ls, configurable: true }); } catch (e2) { /* bleibt */ }
+  }
+  const lies = (k, d) => { try { const v = JSON.parse(ls.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+  const schreib = (k, v) => ls.setItem(k, JSON.stringify(v));
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'd' + Date.now().toString(16) + Math.random().toString(16).slice(2));
+  const tag = (d) => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+
+  // ---------- Beispieldaten ----------
+  function bild(zeichen, grund) {
+    const c = document.createElement('canvas'); c.width = c.height = 300;
+    const g = c.getContext('2d');
+    const v = g.createLinearGradient(0, 0, 0, 300); v.addColorStop(0, grund[0]); v.addColorStop(1, grund[1]);
+    g.fillStyle = v; g.fillRect(0, 0, 300, 300);
+    g.font = '170px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeichen, 150, 128);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+  const DB = 'sf.demo.db';
+  function startdaten() {
+    const G = [['Snacks', '#e0a030'], ['Getränke', '#1565c0'], ['Schulbedarf', '#2e7d32']].map((g, i) => ({ id: uuid(), name: g[0], farbe: g[1], position: i + 1 }));
+    // Name, Preis, Bild, Gruppe, Seite, Mindestbestand, Einkaufspreis, Menge Einkauf
+    const P = [
+      ['Brezel', 120, '🥨', ['#ffe0a8', '#f2b65a'], 0, 1, 15, 45, 60], ['Muffin', 150, '🧁', ['#ffd6e6', '#f08bb4'], 0, 1, 8, 70, 30],
+      ['Schokoriegel', 100, '🍫', ['#f1d2bd', '#b9805a'], 0, 1, 10, 45, 48], ['Apfel', 40, '🍎', ['#ffe1dc', '#f39a8b'], 0, 1, 10, 20, 40],
+      ['Käsebrötchen', 180, null, null, 0, 1, 6, 90, 20], ['Waffel', 100, null, null, 0, 1, null, null, 0],
+      ['Apfelsaft', 80, '🧃', ['#d8f3c4', '#8fd16a'], 1, 1, 12, 35, 48], ['Wasser', 50, '💧', ['#d3ecff', '#7fbef0'], 1, 1, 12, 20, 48],
+      ['Kakao', 90, null, null, 1, 1, 10, 40, 24], ['Kugelschreiber', 150, '🖊️', ['#e2e6f3', '#9aa8d6'], 2, 2, 5, 60, 20],
+      ['Collegeblock', 250, '📓', ['#fde6cc', '#eab27a'], 2, 2, 5, 120, 10], ['Radiergummi', 60, null, null, 2, 2, 5, 25, 20]];
+    const produkte = P.map((p, i) => ({ id: uuid(), name: p[0], preis_cent: p[1], ust: 0, bild: p[2] ? bild(p[2], p[3]) : null,
+      gruppe: G[p[4]].id, seite: p[5], position: i + 1, aktiv: true, mindestbestand: p[6], farbe: null }));
+    const jetzt = Date.now();
+    const einkaeufe = [{ id: uuid(), datum: tag(jetzt - 16 * 864e5), laden: 'Großmarkt (Beispiel)', notiz: '', bild: null, erstellt: new Date(jetzt - 16 * 864e5).toISOString(),
+      positionen: P.map((p, i) => ({ produkt: produkte[i].id, name: p[0], menge: p[8], preis_cent: p[7] })).filter((x) => x.menge) }];
+    einkaeufe[0].summe_cent = einkaeufe[0].positionen.reduce((s, x) => s + x.menge * x.preis_cent, 0);
+    // Verkäufe der letzten 14 Tage (nur Schultage), gleichbleibend erzeugt
+    let saat = 7; const zufall = () => (saat = (saat * 9301 + 49297) % 233280) / 233280;
+    const belege = [];
+    for (let d = 14; d >= 1; d--) {
+      const t = new Date(jetzt - d * 864e5); if (t.getDay() === 0 || t.getDay() === 6) continue;
+      const n = 6 + Math.floor(zufall() * 8);
+      for (let k = 0; k < n; k++) {
+        const pos = []; const anzahl = 1 + Math.floor(zufall() * 2);
+        for (let j = 0; j < anzahl; j++) {
+          const p = produkte[Math.floor(zufall() * 9)];
+          if (!pos.some((x) => x.produkt === p.id)) pos.push({ produkt: p.id, name: p.name, preis_cent: p.preis_cent, menge: 1 + (zufall() < 0.2 ? 1 : 0), ust: 0 });
+        }
+        t.setHours(9 + (k % 2) * 2, 30 + Math.floor(zufall() * 25));
+        belege.push({ id: uuid(), art: 'verkauf', zeit: t.toISOString(), eingang: t.toISOString(), kasse_name: k % 3 ? 'Kasse 1' : 'Kasse 2',
+          summe_cent: pos.reduce((s, x) => s + x.menge * x.preis_cent, 0), gegeben_cent: null, positionen: pos });
+      }
+    }
+    return { firma: { id: 'demo-firma', name: 'Pausenkiosk (Demo)' }, gruppen: G, produkte, einkaeufe, belege, lagerbuchungen: [] };
+  }
+  let db = lies(DB, null);
+  if (!db) { db = startdaten(); schreib(DB, db); }
+  const sichern = () => { schreib(DB, db); anzeigen(); };
+
+  // ---------- Berechnungen wie in setup.sql ----------
+  function bestand(pid) {
+    const ek = db.einkaeufe.some((e) => e.positionen.some((x) => x.produkt === pid)) || db.lagerbuchungen.some((l) => l.produkt === pid);
+    if (!ek) return null;
+    let b = 0;
+    db.einkaeufe.forEach((e) => e.positionen.forEach((x) => { if (x.produkt === pid) b += x.menge; }));
+    db.belege.forEach((v) => v.positionen.forEach((x) => { if (x.produkt === pid) b -= x.menge; }));
+    db.lagerbuchungen.forEach((l) => { if (l.produkt === pid) b += l.menge; });
+    return b;
+  }
+  const gruppe = (id) => db.gruppen.find((g) => g.id === id);
+  const pjson = (p) => Object.assign({}, p, { farbe: (gruppe(p.gruppe) || {}).farbe || p.farbe || null, bestand: bestand(p.id) });
+  const sortP = (a, b) => a.seite - b.seite || a.position - b.position || a.name.localeCompare(b.name);
+  const imZeitraum = (zeit, von, bis) => { const t = tag(zeit); return t >= von && t <= bis; };
+
+  function lagerListe(tage) {
+    const grenze = Date.now() - tage * 864e5;
+    const neu = db.belege.filter((v) => new Date(v.zeit).getTime() >= grenze);
+    const vt = new Set(neu.filter((v) => v.art === 'verkauf').map((v) => tag(v.zeit))).size;
+    const produkte = db.produkte.filter((p) => p.aktiv).map((p) => {
+      let vk = 0; neu.forEach((v) => v.positionen.forEach((x) => { if (x.produkt === p.id) vk += x.menge; }));
+      let m = 0, w = 0, letzter = null, letztesDatum = '';
+      db.einkaeufe.forEach((e) => e.positionen.forEach((x) => { if (x.produkt === p.id) { m += x.menge; w += x.menge * x.preis_cent; if (e.datum >= letztesDatum) { letztesDatum = e.datum; letzter = x.preis_cent; } } }));
+      const g = gruppe(p.gruppe);
+      return { id: p.id, name: p.name, gruppe: p.gruppe, gruppe_name: g ? g.name : null, farbe: g ? g.farbe : p.farbe, gpos: g ? g.position : 9999,
+        bestand: bestand(p.id), mindestbestand: p.mindestbestand, verkauft: vk, je_tag: Math.round(vk / Math.max(vt, 1) * 10) / 10,
+        preis_cent: p.preis_cent, ek_cent: m ? Math.round(w / m) : null, letzter_ek_cent: letzter };
+    }).sort((a, b) => a.gpos - b.gpos || a.name.localeCompare(b.name));
+    return { tage, verkaufstage: vt, produkte };
+  }
+
+  const API = {
+    // Kasse
+    sf_kasse_start: () => ({ firma: db.firma, kasse: { id: 'demo-kasse-1', name: 'Kasse 1' },
+      produkte: db.produkte.filter((p) => p.aktiv).sort(sortP).map(pjson),
+      gruppen: db.gruppen.slice().sort((a, b) => a.position - b.position), stand: new Date().toISOString() }),
+    sf_kasse_buchen: ({ p_liste }) => {
+      const ok = []; const fehler = [];
+      p_liste.slice().sort((a, b) => (a.zeit < b.zeit ? -1 : 1)).forEach((b) => {
+        if (db.belege.some((x) => x.id === b.id)) { ok.push(b.id); return; }
+        if (b.art === 'storno') {
+          const o = db.belege.find((x) => x.id === b.bezug);
+          if (!o) { fehler.push({ id: b.id, grund: 'Stornierter Beleg fehlt noch', spaeter: true }); return; }
+          if (db.belege.some((x) => x.bezug === b.bezug)) { fehler.push({ id: b.id, grund: 'Schon storniert', spaeter: false }); return; }
+          db.belege.push({ id: b.id, art: 'storno', bezug: b.bezug, zeit: b.zeit, eingang: new Date().toISOString(), kasse_name: 'Kasse 1',
+            summe_cent: -o.summe_cent, positionen: o.positionen.map((x) => Object.assign({}, x, { menge: -x.menge })) });
+        } else {
+          const s = b.positionen.reduce((t, p) => t + p.menge * p.preis_cent, 0);
+          if (s !== b.summe_cent) { fehler.push({ id: b.id, grund: 'Summe stimmt nicht', spaeter: false }); return; }
+          db.belege.push(Object.assign({ eingang: new Date().toISOString(), kasse_name: 'Kasse 1' }, b));
+        }
+        ok.push(b.id);
+      });
+      sichern(); return { ok, fehler };
+    },
+    // Verwaltung
+    sf_l_start: () => ({ darf: true, firmen: [{ id: db.firma.id, name: db.firma.name, lerngruppe: 'demo-gruppe', gruppenname: 'Kassen Pausenkiosk', besitzer: true }] }),
+    sf_l_firma_umbenennen: ({ p_name }) => { db.firma.name = p_name.trim(); sichern(); },
+    sf_l_produkte: () => db.produkte.slice().sort((a, b) => (b.aktiv - a.aktiv) || sortP(a, b)).map(pjson),
+    sf_l_produkt_speichern: ({ p_daten: d }) => {
+      if (d.gruppe && !gruppe(d.gruppe)) throw new Error('Produktgruppe nicht gefunden.');
+      const werte = { name: d.name.trim(), preis_cent: d.preis_cent, ust: d.ust || 0, bild: d.bild || null, gruppe: d.gruppe || null,
+        mindestbestand: d.mindestbestand === '' || d.mindestbestand == null ? null : +d.mindestbestand, farbe: d.farbe || null };
+      if (!d.id) {
+        const p = Object.assign({ id: uuid(), seite: d.seite || 1, aktiv: true, position: Math.max(0, ...db.produkte.map((x) => x.position)) + 1 }, werte);
+        db.produkte.push(p); sichern(); return p.id;
+      }
+      const p = db.produkte.find((x) => x.id === d.id); if (!p) throw new Error('Produkt nicht gefunden.');
+      Object.assign(p, werte, { seite: d.seite || p.seite, position: d.position != null ? d.position : p.position, aktiv: d.aktiv != null ? d.aktiv : p.aktiv });
+      sichern(); return p.id;
+    },
+    sf_l_produkte_ordnen: ({ p_liste }) => { p_liste.forEach((e) => { const p = db.produkte.find((x) => x.id === e.id); if (p) { p.seite = e.seite; p.position = e.position; } }); sichern(); },
+    sf_l_produkt_entfernen: ({ p_id }) => {
+      const benutzt = db.belege.some((v) => v.positionen.some((x) => x.produkt === p_id)) || bestand(p_id) != null;
+      if (benutzt) { db.produkte.find((x) => x.id === p_id).aktiv = false; sichern(); return 'ausgeblendet'; }
+      db.produkte = db.produkte.filter((x) => x.id !== p_id); sichern(); return 'geloescht';
+    },
+    sf_l_gruppen: () => db.gruppen.slice().sort((a, b) => a.position - b.position)
+      .map((g) => Object.assign({}, g, { produkte: db.produkte.filter((p) => p.aktiv && p.gruppe === g.id).length })),
+    sf_l_gruppe_speichern: ({ p_daten: d }) => {
+      if (!d.name || !d.name.trim()) throw new Error('Bitte einen Namen eingeben.');
+      if (!d.id) { const g = { id: uuid(), name: d.name.trim(), farbe: d.farbe || '#e0a030', position: Math.max(0, ...db.gruppen.map((x) => x.position)) + 1 }; db.gruppen.push(g); sichern(); return g.id; }
+      const g = gruppe(d.id); g.name = d.name.trim(); g.farbe = d.farbe || g.farbe; sichern(); return g.id;
+    },
+    sf_l_gruppen_ordnen: ({ p_liste }) => { p_liste.forEach((id, i) => { const g = gruppe(id); if (g) g.position = i + 1; }); sichern(); },
+    sf_l_gruppe_loeschen: ({ p_id }) => { db.gruppen = db.gruppen.filter((g) => g.id !== p_id); db.produkte.forEach((p) => { if (p.gruppe === p_id) p.gruppe = null; }); sichern(); },
+    sf_l_gruppe_zuordnen: ({ p_gruppe, p_produkte }) => { db.produkte.forEach((p) => { if (p_produkte.includes(p.id)) p.gruppe = p_gruppe; }); sichern(); },
+    sf_l_lager: ({ p_tage }) => lagerListe(p_tage || 14),
+    sf_l_einkauf_speichern: ({ p_daten: d }) => {
+      if (!d.positionen || !d.positionen.length) throw new Error('Der Einkauf braucht mindestens ein Produkt.');
+      const pos = d.positionen.map((x) => { const p = db.produkte.find((y) => y.id === x.produkt); if (!p) throw new Error('Produkt nicht gefunden.'); return { produkt: p.id, name: p.name, menge: x.menge, preis_cent: x.preis_cent }; });
+      const e = { id: uuid(), datum: d.datum || tag(Date.now()), laden: d.laden || '', notiz: d.notiz || '', bild: d.bild || null, erstellt: new Date().toISOString(), positionen: pos,
+        summe_cent: pos.reduce((s, x) => s + x.menge * x.preis_cent, 0) };
+      db.einkaeufe.push(e); sichern(); return e.id;
+    },
+    sf_l_einkaeufe: ({ p_von, p_bis }) => db.einkaeufe.filter((e) => e.datum >= p_von && e.datum <= p_bis)
+      .sort((a, b) => (a.datum < b.datum ? 1 : -1)).map((e) => Object.assign({}, e, { bild: undefined, hat_bild: !!e.bild })),
+    sf_l_einkauf_bild: ({ p_id }) => (db.einkaeufe.find((e) => e.id === p_id) || {}).bild || null,
+    sf_l_einkauf_loeschen: ({ p_id }) => { db.einkaeufe = db.einkaeufe.filter((e) => e.id !== p_id); sichern(); },
+    sf_l_lager_buchen: ({ p_liste }) => {
+      let n = 0;
+      p_liste.forEach((e) => {
+        const diff = 'gezaehlt' in e ? e.gezaehlt - (bestand(e.produkt) || 0) : e.menge;
+        if (!diff) return;
+        db.lagerbuchungen.push({ id: uuid(), produkt: e.produkt, menge: diff, grund: e.grund || ('gezaehlt' in e ? 'inventur' : 'sonstiges'), notiz: e.notiz || '', zeit: new Date().toISOString() });
+        n++;
+      });
+      sichern(); return n;
+    },
+    sf_l_lagerbuchungen: ({ p_von, p_bis }) => db.lagerbuchungen.filter((l) => imZeitraum(l.zeit, p_von, p_bis))
+      .map((l) => ({ zeit: l.zeit, produkt: (db.produkte.find((p) => p.id === l.produkt) || {}).name, menge: l.menge, grund: l.grund, notiz: l.notiz })).reverse(),
+    sf_l_kassen: () => ['Kasse 1', 'Kasse 2'].map((k, i) => ({ mitglied: 'm' + i, name: k, code: true, aktiv: true,
+      letzter_eingang: (db.belege.filter((v) => v.kasse_name === k).map((v) => v.eingang).sort().pop()) || null,
+      heute_cent: db.belege.filter((v) => v.kasse_name === k && tag(v.zeit) === tag(Date.now())).reduce((s, v) => s + v.summe_cent, 0) })),
+    sf_l_auswertung: ({ p_von, p_bis }) => {
+      const v = db.belege.filter((b) => imZeitraum(b.zeit, p_von, p_bis));
+      const jt = {}, jp = {}, jk = {};
+      v.forEach((b) => {
+        const t = tag(b.zeit); jt[t] = jt[t] || { tag: t, umsatz_cent: 0, belege: 0 }; jt[t].umsatz_cent += b.summe_cent; if (b.art === 'verkauf') jt[t].belege++;
+        jk[b.kasse_name] = jk[b.kasse_name] || { kasse: b.kasse_name, umsatz_cent: 0, belege: 0 }; jk[b.kasse_name].umsatz_cent += b.summe_cent; if (b.art === 'verkauf') jk[b.kasse_name].belege++;
+        b.positionen.forEach((x) => { jp[x.name] = jp[x.name] || { name: x.name, menge: 0, umsatz_cent: 0 }; jp[x.name].menge += x.menge; jp[x.name].umsatz_cent += x.menge * x.preis_cent; });
+      });
+      return { umsatz_cent: v.reduce((s, b) => s + b.summe_cent, 0), belege: v.filter((b) => b.art === 'verkauf').length,
+        stornos: v.filter((b) => b.art === 'storno').length, storno_cent: -v.filter((b) => b.art === 'storno').reduce((s, b) => s + b.summe_cent, 0),
+        einkauf_cent: db.einkaeufe.filter((e) => e.datum >= p_von && e.datum <= p_bis).reduce((s, e) => s + e.summe_cent, 0),
+        je_tag: Object.values(jt).sort((a, b) => (a.tag < b.tag ? -1 : 1)),
+        je_produkt: Object.values(jp).sort((a, b) => b.umsatz_cent - a.umsatz_cent),
+        je_kasse: Object.values(jk).sort((a, b) => (a.kasse < b.kasse ? -1 : 1)) };
+    },
+    sf_l_buchungen: ({ p_von, p_bis }) => {
+      const r = [];
+      db.belege.filter((b) => imZeitraum(b.zeit, p_von, p_bis)).forEach((b) => b.positionen.forEach((x, i) => r.push({ beleg: b.id, zeit: b.zeit, eingang: b.eingang,
+        kasse: b.kasse_name, art: b.art, bezug: b.bezug || null, nr: i + 1, name: x.name, menge: x.menge, preis_cent: x.preis_cent, ust: x.ust || 0, betrag_cent: x.menge * x.preis_cent })));
+      return r;
+    },
+    sf_l_kollegen: () => [{ nutzer: 'u1', email: 'lehrkraft@kgsschwarmstedt.de', besitzer: true, ich: true }],
+    sf_l_kollege: () => { throw new Error('In der Demo nicht möglich.'); }
+  };
+
+  // ---------- Netz ----------
+  let netz = lies('sf.demo.netz', true);
+  const anfrage = (fn, args) => new Promise((ja, nein) => setTimeout(() => {
+    if (!netz) return nein(new TypeError('Failed to fetch'));
+    if (!API[fn]) return nein(new Error('Demo kennt ' + fn + ' nicht.'));
+    try { ja(JSON.parse(JSON.stringify(API[fn](args || {}) ?? null))); } catch (e) { nein(e); }
+  }, 120));
+
+  const SITZUNG = 'lehrkram.zugang.schuelerfirma';
+  if (!lies(SITZUNG, null)) schreib(SITZUNG, { id: 'demo-kasse-1', code: 'DEMO2026', token: 'demo' });
+  const zugang = {
+    get: () => lies(SITZUNG, null),
+    set: (v) => (v == null ? ls.removeItem(SITZUNG) : schreib(SITZUNG, v)),
+    rpc: (fn, args) => anfrage(fn, args)
+  };
+  const lehrkraft = { get: () => ({ id: 'u1', email: 'lehrkraft@kgsschwarmstedt.de' }), rpc: (fn, args) => anfrage(fn, args) };
+
+  // ---------- Demo-Kopfzeile ----------
+  const euro = (c) => (c / 100).toFixed(2).replace('.', ',') + ' €';
+  function anzeigen() {
+    const heute = tag(Date.now());
+    const e = document.getElementById('demoServer');
+    if (e) { const h = db.belege.filter((b) => tag(b.zeit) === heute); e.textContent = h.filter((b) => b.art === 'verkauf').length + ' Verkäufe heute · ' + euro(h.reduce((t, b) => t + b.summe_cent, 0)); }
+    const w = document.getElementById('demoWlan');
+    if (w) { w.textContent = netz ? 'WLAN an' : 'WLAN aus'; w.setAttribute('aria-pressed', String(!netz)); w.classList.toggle('aus', !netz); }
+  }
+  window.Lehrkram = {
+    CONFIG: {},
+    zugang: () => zugang,
+    lehrkraft,
+    async mitCode(tool, code) { if (String(code).replace(/\W/g, '').length < 6) throw new Error('Der Code ist zu kurz.'); zugang.set({ id: 'demo-kasse-1', code, token: 'demo' }); return zugang.get(); },
+    codeAbmelden: () => zugang.set(null),
+    lerngruppen: async () => [],
+    lerngruppeAnlegen: async () => { throw new Error('In der Demo nicht möglich.'); },
+    mitgliederHinzufuegen: async () => { throw new Error('In der Demo nicht möglich.'); },
+    layout: { anwenden: () => Promise.resolve(null) },
+    kopf(ziel, opt) {
+      const kasse = opt && opt.untertitel === 'Kasse';
+      ziel.className = 'demo-kopf'; ziel.textContent = '';
+      const marke = document.createElement('span'); marke.className = 'demo-marke';
+      marke.innerHTML = '<b>Schülerfirma</b> ' + (kasse ? 'Kasse' : 'Verwaltung') + ' <span class="demo-schild">Demo</span>';
+      const info = document.createElement('span'); info.className = 'demo-info'; info.innerHTML = 'Server: <b id="demoServer"></b>';
+      const wechsel = document.createElement('a'); wechsel.className = 'demo-k'; wechsel.href = kasse ? 'verwaltung.html' : 'index.html'; wechsel.textContent = kasse ? 'Verwaltung' : 'Kasse';
+      ziel.append(marke, info);
+      if (kasse) {
+        const w = document.createElement('button'); w.type = 'button'; w.id = 'demoWlan'; w.className = 'demo-k';
+        w.onclick = () => { netz = !netz; schreib('sf.demo.netz', netz); anzeigen(); window.dispatchEvent(new Event(netz ? 'online' : 'offline')); };
+        ziel.append(w);
+      }
+      const neu = document.createElement('button'); neu.type = 'button'; neu.className = 'demo-k'; neu.textContent = 'Demo zurücksetzen';
+      neu.onclick = () => {
+        if (neu.dataset.sicher) {
+          const weg = []; for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (/^(sf\.|lehrkram\.)/.test(k)) weg.push(k); }
+          weg.forEach((k) => ls.removeItem(k)); location.reload(); return;
+        }
+        neu.dataset.sicher = '1'; neu.textContent = 'Wirklich? Nochmal tippen';
+        setTimeout(() => { delete neu.dataset.sicher; neu.textContent = 'Demo zurücksetzen'; }, 3000);
+      };
+      ziel.append(wechsel, neu);
+      anzeigen();
+    }
+  };
+})();
+
+</script>
+<script>
+/* Schülerfirma – Verwaltung für Lehrkräfte (nur KGS-Konten)
+ * Reiter: Produkte (mit Produktgruppen), Lager, Einkauf, Auswertung, Kassen, Einstellungen */
+(function () {
+  'use strict';
+  const TOOL = 'schuelerfirma';
+  const $ = (id) => document.getElementById(id);
+  const L = Lehrkram.lehrkraft;
+  const rpc = (fn, args) => L.rpc(fn, args || {}, 'public');
+  const euro = (c) => (c / 100).toFixed(2).replace('.', ',') + ' €';
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const datumDe = (s) => new Date(s + 'T12:00').toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const STANDARDFARBE = '#e0a030';
+  const FARBEN = ['#e0a030', '#d84315', '#c62828', '#ad1457', '#6a1b9a', '#3949ab', '#1565c0', '#00838f', '#2e7d32', '#558b2f', '#6d4c41', '#546e7a'];
+  const GRUENDE = { inventur: 'Inventur', verdorben: 'verdorben', eigenverbrauch: 'Eigenverbrauch', sonstiges: 'sonstiges' };
+
+  let start = null;        // { darf, firmen }
+  let firma = null;        // gewählte Firma
+  let produkte = [];
+  let gruppen = [];
+  let lager = null;        // Ergebnis von sf_l_lager
+  let bearbeitet = null;   // Produkt im Dialog
+  let bildNeu;             // undefined = unverändert, '' = entfernen, sonst Daten-URL
+
+  Lehrkram.layout.anwenden(TOOL);
+  Lehrkram.kopf($('kopf'), { tool: TOOL, titel: 'Schülerfirma', untertitel: 'Verwaltung', welt: 'schule' });
+
+  // ---------- kleine Helfer ----------
+  function fragen(text) {
+    return new Promise((ja) => {
+      $('frageText').textContent = text;
+      $('frageJa').onclick = () => { $('frageDialog').close(); ja(true); };
+      $('frageNein').onclick = () => { $('frageDialog').close(); ja(false); };
+      $('frageDialog').showModal();
+    });
+  }
+  function centAus(text) {
+    const t = String(text).replace(/\s|€/g, '').replace(',', '.');
+    if (!/^\d+(\.\d{1,2})?$/.test(t)) return null;
+    return Math.round(parseFloat(t) * 100);
+  }
+  const centText = (c) => (c / 100).toFixed(2).replace('.', ',');
+  // Bild verkleinern und als JPEG liefern (kein SVG)
+  function bildLesen(datei, max, qualitaet) {
+    return new Promise((ja, nein) => {
+      const img = new Image(); const url = URL.createObjectURL(datei);
+      img.onload = () => {
+        const s = Math.min(1, max / Math.max(img.width, img.height));
+        const w = Math.round(img.width * s), h = Math.round(img.height * s);
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url); ja(c.toDataURL('image/jpeg', qualitaet));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); nein(new Error('Dieses Bild kann der Browser nicht lesen (PNG, JPEG oder WebP verwenden).')); };
+      img.src = url;
+    });
+  }
+  // Kachel wie an der Kasse: Foto mit Schrift im unteren Viertel, sonst Gruppenfarbe mit Schrift in der Mitte
+  function kachel(p) {
+    const k = el('div', 'kachel ' + (p.bild ? 'mit-bild' : 'ohne-bild'));
+    k.style.setProperty('--kachel', p.farbe || STANDARDFARBE);
+    if (p.bild) { const i = el('img'); i.alt = ''; i.src = p.bild; k.append(i); }
+    const t = el('span', 'text');
+    t.append(el('span', 'name', p.name || 'Neues Produkt'), el('span', 'preis', euro(p.preis_cent || 0)));
+    k.append(t);
+    return k;
+  }
+  const gruppeVon = (id) => gruppen.find((g) => g.id === id);
+
+  function hinweis(teile) {
+    ['neu', 'firma'].forEach((id) => { $(id).hidden = true; });
+    const h = $('hinweis'); h.hidden = false; h.textContent = '';
+    teile.forEach((x) => h.append(x));
+  }
+
+  async function laden(waehlen) {
+    if (!L.get()) {
+      const a = el('a', 'knopf haupt', 'Anmelden'); a.href = '/konto/?zurueck=' + encodeURIComponent(location.pathname);
+      hinweis([el('h1', '', 'Schülerfirma – Verwaltung'), el('p', '', 'Bitte mit deinem lehrkram-Konto (@kgsschwarmstedt.de) anmelden.'), a]);
+      return;
+    }
+    try { start = await rpc('sf_l_start'); }
+    catch (e) { hinweis([el('h1', '', 'Fehler'), el('p', 'fehler', e.message)]); return; }
+    if (!start.darf) {
+      hinweis([el('h1', '', 'Nur für die KGS Schwarmstedt'),
+               el('p', '', 'Die Schülerfirma steht nur freigeschalteten Konten mit einer Adresse @kgsschwarmstedt.de zur Verfügung.')]);
+      return;
+    }
+    $('hinweis').hidden = true;
+    if (!start.firmen.length) { neuZeigen(); return; }
+    let gemerkt = waehlen;
+    try { gemerkt = gemerkt || localStorage.getItem('sf.firma'); } catch (e) { /* privat */ }
+    firma = start.firmen.find((f) => f.id === gemerkt) || start.firmen[0];
+    try { localStorage.setItem('sf.firma', firma.id); } catch (e) { /* privat */ }
+    const w = $('firmaWahl'); w.textContent = '';
+    start.firmen.forEach((f) => { const o = el('option', '', f.name); o.value = f.id; o.selected = f.id === firma.id; w.append(o); });
+    w.hidden = start.firmen.length < 2;
+    $('neu').hidden = true; $('firma').hidden = false;
+    $('firmaTitel').textContent = firma.name;
+    $('firmaName').value = firma.name;
+    $('gruppenName').textContent = firma.gruppenname;
+    $('kasseNeu').hidden = !firma.besitzer;
+    $('kollegeForm').hidden = !firma.besitzer;
+    reiterZeigen(location.hash.slice(1) || 'produkte');
+  }
+
+  // ---------- Neue Firma ----------
+  async function neuZeigen() {
+    $('neu').hidden = false; $('firma').hidden = true;
+    const sel = $('neuGruppe'); sel.textContent = '';
+    try {
+      const g = await Lehrkram.lerngruppen({ bereiche: ['schule'] });
+      g.forEach((x) => { const o = el('option', '', x.name + ' (' + x.mitglieder.length + ')'); o.value = x.id; sel.append(o); });
+    } catch (e) { /* ohne Liste */ }
+    if (!sel.options.length) { sel.disabled = true; sel.append(el('option', '', 'keine Gruppen vorhanden')); }
+  }
+  $('neuForm').onsubmit = async (e) => {
+    e.preventDefault();
+    $('neuFehler').textContent = '';
+    const name = $('neuName').value.trim();
+    try {
+      let gruppe;
+      if (document.querySelector('[name=gruppeArt]:checked').value === 'neu') {
+        const n = +$('neuAnzahl').value;
+        const g = await Lehrkram.lerngruppeAnlegen('Kassen ' + name, 'schule',
+          Array.from({ length: n }, (_, i) => ({ alias: 'Kasse ' + (i + 1) })));
+        gruppe = g.id;
+      } else {
+        gruppe = $('neuGruppe').value;
+        if (!gruppe || $('neuGruppe').disabled) throw new Error('Bitte eine Gruppe wählen.');
+      }
+      const id = await rpc('sf_l_firma_anlegen', { p_name: name, p_lerngruppe: gruppe });
+      location.hash = 'kassen';
+      await laden(id);
+    } catch (err) { $('neuFehler').textContent = err.message; }
+  };
+  $('firmaWahl').onchange = () => laden($('firmaWahl').value);
+
+  // ---------- Reiter ----------
+  const REITER = { produkte: produkteLaden, lager: lagerLaden, einkauf: einkaufReiter, auswertung: auswerten, kassen: kassenLaden, einstellungen: kollegenLaden };
+  function reiterZeigen(name) {
+    if (!REITER[name]) name = 'produkte';
+    document.querySelectorAll('.reiter button').forEach((b) => b.setAttribute('aria-selected', b.dataset.reiter === name));
+    document.querySelectorAll('[data-teil]').forEach((s) => { s.hidden = s.dataset.teil !== name; });
+    history.replaceState(null, '', '#' + name);
+    REITER[name]();
+  }
+  document.querySelectorAll('.reiter button').forEach((b) => { b.onclick = () => reiterZeigen(b.dataset.reiter); });
+
+  // =====================================================================
+  // Produkte und Produktgruppen
+  // =====================================================================
+  async function produkteLaden() {
+    try {
+      [produkte, gruppen] = await Promise.all([rpc('sf_l_produkte', { p_firma: firma.id }), rpc('sf_l_gruppen', { p_firma: firma.id })]);
+    } catch (e) { $('produktSeiten').textContent = e.message; return; }
+    gruppenZeichnen();
+    produkteZeichnen();
+  }
+
+  function gruppenZeichnen() {
+    const box = $('gruppenListe'); box.textContent = '';
+    if (!gruppen.length) box.append(el('p', 'leise', 'Noch keine Gruppen, z. B. „Getränke“, „Snacks“, „Schulbedarf“.'));
+    gruppen.forEach((g, i) => {
+      const d = el('div', 'gruppe');
+      const f = el('span', 'farbe'); f.style.background = g.farbe;
+      const n = el('span', '', g.name);
+      const z = el('span', 'n', '(' + g.produkte + ')');
+      const l = el('button', 'knopf klein', '◀'); l.type = 'button'; l.disabled = i === 0; l.setAttribute('aria-label', g.name + ' nach vorn');
+      const r = el('button', 'knopf klein', '▶'); r.type = 'button'; r.disabled = i === gruppen.length - 1; r.setAttribute('aria-label', g.name + ' nach hinten');
+      const b = el('button', 'knopf klein', 'Bearbeiten'); b.type = 'button';
+      l.onclick = () => gruppenTauschen(i, i - 1); r.onclick = () => gruppenTauschen(i, i + 1);
+      b.onclick = () => gruppeBearbeiten(g);
+      d.append(f, n, z, l, r, b);
+      box.append(d);
+    });
+  }
+  async function gruppenTauschen(a, b) {
+    const neu = gruppen.slice(); [neu[a], neu[b]] = [neu[b], neu[a]];
+    await rpc('sf_l_gruppen_ordnen', { p_firma: firma.id, p_liste: neu.map((g) => g.id) });
+    produkteLaden();
+  }
+
+  let gBearbeitet = null; let gFarbe = STANDARDFARBE;
+  function farbenZeichnen() {
+    const box = $('gFarben'); box.textContent = '';
+    FARBEN.forEach((f) => {
+      const b = el('button'); b.type = 'button'; b.style.background = f; b.setAttribute('aria-label', 'Farbe ' + f);
+      b.setAttribute('aria-pressed', String(f.toLowerCase() === gFarbe.toLowerCase()));
+      b.onclick = () => { gFarbe = f; $('gFarbe').value = f; farbenZeichnen(); };
+      box.append(b);
+    });
+  }
+  $('gFarbe').oninput = () => { gFarbe = $('gFarbe').value; farbenZeichnen(); };
+  function gruppeBearbeiten(g) {
+    gBearbeitet = g || null;
+    $('gTitel').textContent = g ? 'Produktgruppe bearbeiten' : 'Neue Produktgruppe';
+    $('gName').value = g ? g.name : '';
+    gFarbe = g ? g.farbe : FARBEN[gruppen.length % FARBEN.length];
+    $('gFarbe').value = gFarbe;
+    farbenZeichnen();
+    $('gLoeschen').hidden = !g;
+    $('gFehler').textContent = '';
+    const box = $('gProdukte'); box.textContent = '';
+    produkte.filter((p) => p.aktiv).forEach((p) => {
+      const lab = el('label');
+      const c = el('input'); c.type = 'checkbox'; c.value = p.id; c.checked = !!g && p.gruppe === g.id;
+      lab.append(c, document.createTextNode(p.name));
+      const andere = p.gruppe && (!g || p.gruppe !== g.id) && gruppeVon(p.gruppe);
+      if (andere) lab.append(el('span', 'alt', '(' + andere.name + ')'));
+      box.append(lab);
+    });
+    if (!box.children.length) box.append(el('p', 'leise', 'Noch keine Produkte.'));
+    $('gruppeDialog').showModal();
+  }
+  $('gruppeNeu').onclick = () => gruppeBearbeiten(null);
+  $('gAbbrechen').onclick = () => $('gruppeDialog').close();
+  $('gruppeForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const id = await rpc('sf_l_gruppe_speichern', { p_firma: firma.id, p_daten: { id: gBearbeitet ? gBearbeitet.id : null, name: $('gName').value, farbe: gFarbe } });
+      const an = [...$('gProdukte').querySelectorAll('input:checked')].map((c) => c.value);
+      const ab = produkte.filter((p) => p.gruppe === id && !an.includes(p.id)).map((p) => p.id);
+      if (an.length) await rpc('sf_l_gruppe_zuordnen', { p_firma: firma.id, p_gruppe: id, p_produkte: an });
+      if (ab.length) await rpc('sf_l_gruppe_zuordnen', { p_firma: firma.id, p_gruppe: null, p_produkte: ab });
+      $('gruppeDialog').close();
+      produkteLaden();
+    } catch (err) { $('gFehler').textContent = err.message; }
+  };
+  $('gLoeschen').onclick = async () => {
+    if (!gBearbeitet) return;
+    $('gruppeDialog').close();
+    if (!await fragen('Gruppe „' + gBearbeitet.name + '“ löschen? Die Produkte bleiben erhalten und sind danach ohne Gruppe.')) { $('gruppeDialog').showModal(); return; }
+    try { await rpc('sf_l_gruppe_loeschen', { p_firma: firma.id, p_id: gBearbeitet.id }); produkteLaden(); }
+    catch (err) { alert(err.message); }
+  };
+
+  function produkteZeichnen() {
+    const box = $('produktSeiten'); box.textContent = '';
+    const aktiv = produkte.filter((p) => p.aktiv);
+    const seiten = [...new Set([1].concat(aktiv.map((p) => p.seite)))].sort();
+    seiten.forEach((s) => {
+      box.append(el('h3', '', 'Seite ' + s));
+      const liste = el('div', 'pliste');
+      const dieser = aktiv.filter((p) => p.seite === s).sort((a, b) => a.position - b.position);
+      if (!dieser.length) liste.append(el('p', 'leise', 'Noch keine Produkte.'));
+      dieser.forEach((p, i) => {
+        const t = el('div', 'ptile');
+        const k = kachel(p); k.setAttribute('role', 'button'); k.tabIndex = 0; k.setAttribute('aria-label', p.name + ' bearbeiten');
+        k.onclick = () => bearbeiten(p);
+        k.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bearbeiten(p); } };
+        const pf = el('div', 'pfeile');
+        const l = el('button', 'knopf klein', '◀'); l.type = 'button'; l.disabled = i === 0; l.setAttribute('aria-label', 'nach vorn');
+        const r = el('button', 'knopf klein', '▶'); r.type = 'button'; r.disabled = i === dieser.length - 1; r.setAttribute('aria-label', 'nach hinten');
+        l.onclick = () => tauschen(dieser, i, i - 1); r.onclick = () => tauschen(dieser, i, i + 1);
+        pf.append(l, r);
+        t.append(k, pf); liste.append(t);
+      });
+      box.append(liste);
+    });
+    const weg = produkte.filter((p) => !p.aktiv);
+    $('ausgeblendet').hidden = !weg.length;
+    const wl = $('ausgeblendetListe'); wl.textContent = '';
+    weg.forEach((p) => {
+      const t = el('div', 'ptile'); t.append(kachel(p));
+      const b = el('button', 'knopf klein', 'Wieder anzeigen'); b.type = 'button';
+      b.onclick = async () => { await rpc('sf_l_produkt_speichern', { p_firma: firma.id, p_daten: Object.assign({}, p, { aktiv: true, farbe: '' }) }); produkteLaden(); };
+      t.append(b); wl.append(t);
+    });
+  }
+  async function tauschen(liste, a, b) {
+    const neu = liste.slice(); [neu[a], neu[b]] = [neu[b], neu[a]];
+    await rpc('sf_l_produkte_ordnen', { p_firma: firma.id, p_liste: neu.map((p, i) => ({ id: p.id, seite: p.seite, position: i + 1 })) });
+    produkteLaden();
+  }
+
+  function vorschau() {
+    const g = gruppeVon($('pGruppe').value);
+    const p = { name: $('pName').value, preis_cent: centAus($('pPreis').value) || 0, farbe: g ? g.farbe : STANDARDFARBE,
+                bild: bildNeu === undefined ? (bearbeitet && bearbeitet.bild) : bildNeu };
+    const box = $('pVorschauBox'); box.textContent = ''; box.append(kachel(p));
+  }
+  function bearbeiten(p) {
+    bearbeitet = p || null; bildNeu = undefined;
+    $('pTitel').textContent = p ? 'Produkt bearbeiten' : 'Neues Produkt';
+    $('pName').value = p ? p.name : '';
+    $('pPreis').value = p ? centText(p.preis_cent) : '';
+    const sel = $('pGruppe'); sel.textContent = '';
+    const o0 = el('option', '', '– ohne Gruppe –'); o0.value = ''; sel.append(o0);
+    gruppen.forEach((g) => { const o = el('option', '', g.name); o.value = g.id; sel.append(o); });
+    sel.value = (p && p.gruppe) || '';
+    $('pSeite').value = String(p ? p.seite : 1);
+    $('pUst').value = String(p ? p.ust : 0);
+    $('pMindest').value = p && p.mindestbestand != null ? p.mindestbestand : '';
+    $('pBild').value = '';
+    $('pEntfernen').hidden = !p;
+    $('pFehler').textContent = '';
+    vorschau();
+    $('produktDialog').showModal();
+  }
+  $('produktNeu').onclick = () => bearbeiten(null);
+  $('pAbbrechen').onclick = () => $('produktDialog').close();
+  ['pName', 'pPreis'].forEach((id) => { $(id).oninput = vorschau; });
+  $('pGruppe').onchange = vorschau;
+  $('pBildWeg').onclick = () => { bildNeu = ''; $('pBild').value = ''; vorschau(); };
+  $('pBild').onchange = async () => {
+    const f = $('pBild').files[0]; if (!f) return;
+    try { bildNeu = await bildLesen(f, 360, 0.82); vorschau(); } catch (e) { $('pFehler').textContent = e.message; }
+  };
+  $('produktForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const preis = centAus($('pPreis').value);
+    if (preis == null || preis > 100000) { $('pFehler').textContent = 'Preis bitte so eingeben: 1,20'; return; }
+    const d = {
+      id: bearbeitet ? bearbeitet.id : null, name: $('pName').value.trim(), preis_cent: preis,
+      ust: +$('pUst').value, farbe: '', gruppe: $('pGruppe').value, seite: +$('pSeite').value,
+      mindestbestand: $('pMindest').value === '' ? '' : +$('pMindest').value,
+      bild: bildNeu === undefined ? ((bearbeitet && bearbeitet.bild) || '') : bildNeu
+    };
+    if (bearbeitet && d.seite !== bearbeitet.seite) d.position = 999;
+    try {
+      await rpc('sf_l_produkt_speichern', { p_firma: firma.id, p_daten: d });
+      $('produktDialog').close(); produkteLaden();
+    } catch (err) { $('pFehler').textContent = err.message; }
+  };
+  $('pEntfernen').onclick = async () => {
+    if (!bearbeitet) return;
+    $('produktDialog').close();
+    if (!await fragen('„' + bearbeitet.name + '“ entfernen?')) { $('produktDialog').showModal(); return; }
+    try {
+      const r = await rpc('sf_l_produkt_entfernen', { p_firma: firma.id, p_id: bearbeitet.id });
+      if (r === 'ausgeblendet') await fragen('Das Produkt wurde schon verkauft oder eingekauft. Es wird nur ausgeblendet, damit Belege und Lager vollständig bleiben.');
+      produkteLaden();
+    } catch (err) { alert(err.message); }
+  };
+
+  // =====================================================================
+  // Lager
+  // =====================================================================
+  let inventur = false;
+  async function lagerLaden() {
+    const t = $('lagerTabelle'); t.textContent = 'Lade …';
+    try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: +$('lagerTage').value }); }
+    catch (e) { t.textContent = e.message; return; }
+    lagerZeichnen();
+    einkaufslisteZeichnen();
+    korrekturenLaden();
+  }
+  $('lagerTage').onchange = lagerLaden;
+
+  const knapp = (p) => p.bestand != null && (p.bestand <= 0 || (p.mindestbestand != null && p.bestand <= p.mindestbestand));
+  function reichweite(p) {
+    if (p.bestand == null || !p.je_tag) return '';
+    if (p.bestand <= 0) return 'leer';
+    const t = p.bestand / p.je_tag;
+    return t >= 60 ? '> 60 Tage' : '≈ ' + Math.floor(t) + ' Tage';
+  }
+  function lagerZeichnen() {
+    const t = $('lagerTabelle'); t.textContent = '';
+    $('lagerHinweis').textContent = lager.verkaufstage
+      ? 'In den letzten ' + lager.tage + ' Tagen wurde an ' + lager.verkaufstage + ' Tag(en) verkauft. „Je Tag“ ist der Schnitt dieser Verkaufstage, „reicht“ zählt Verkaufstage.'
+      : 'In den letzten ' + lager.tage + ' Tagen wurde nichts verkauft.';
+    const kopf = t.createTHead().insertRow();
+    const spalten = inventur ? ['Produkt', 'Bestand laut Liste', 'Gezählt']
+      : ['Produkt', 'Bestand', 'Mindest', 'Verkauft', 'Je Tag', 'Reicht', 'EK Ø', 'VK', 'Gewinn/Stk.', ''];
+    spalten.forEach((x, i) => kopf.append(el('th', i ? 'z' : '', x)));
+    const tb = t.createTBody();
+    lager.produkte.forEach((p) => {
+      const r = tb.insertRow();
+      if (!inventur && knapp(p)) r.className = p.bestand <= 0 ? 'leer' : 'knapp';
+      const c0 = r.insertCell(); const dot = el('span', 'punkt'); dot.style.background = p.farbe || STANDARDFARBE;
+      c0.append(dot, document.createTextNode(p.name));
+      if (p.gruppe_name) c0.append(el('span', 'leise', ' · ' + p.gruppe_name));
+      const zelle = (v) => { const c = r.insertCell(); c.className = 'z'; c.textContent = v; return c; };
+      if (inventur) {
+        zelle(p.bestand == null ? '–' : p.bestand);
+        const c = zelle(''); const i = el('input'); i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; i.dataset.produkt = p.id;
+        i.placeholder = p.bestand == null ? '' : String(Math.max(p.bestand, 0)); i.setAttribute('aria-label', 'Gezählt ' + p.name);
+        c.append(i);
+        return;
+      }
+      zelle(p.bestand == null ? '–' : p.bestand);
+      zelle(p.mindestbestand == null ? '' : p.mindestbestand);
+      zelle(p.verkauft);
+      zelle(p.je_tag ? String(p.je_tag).replace('.', ',') : '0');
+      zelle(reichweite(p));
+      zelle(p.ek_cent == null ? '–' : euro(p.ek_cent));
+      zelle(euro(p.preis_cent));
+      zelle(p.ek_cent == null ? '–' : euro(p.preis_cent - p.ek_cent) + (p.preis_cent ? ' (' + Math.round((p.preis_cent - p.ek_cent) / p.preis_cent * 100) + ' %)' : ''));
+      const c = zelle(''); const b = el('button', 'knopf klein', '±'); b.type = 'button'; b.setAttribute('aria-label', 'Bestand von ' + p.name + ' korrigieren');
+      b.onclick = () => korrigieren(p); c.append(b);
+    });
+    if (!lager.produkte.length) { const c = tb.insertRow().insertCell(); c.colSpan = spalten.length; c.className = 'leise'; c.textContent = 'Noch keine Produkte.'; }
+    $('inventurKnopf').hidden = inventur; $('inventurSpeichern').hidden = !inventur; $('inventurAbbrechen').hidden = !inventur;
+  }
+  $('inventurKnopf').onclick = () => { inventur = true; lagerZeichnen(); };
+  $('inventurAbbrechen').onclick = () => { inventur = false; lagerZeichnen(); };
+  $('inventurSpeichern').onclick = async () => {
+    const liste = [...$('lagerTabelle').querySelectorAll('input[data-produkt]')]
+      .filter((i) => i.value !== '').map((i) => ({ produkt: i.dataset.produkt, gezaehlt: +i.value, grund: 'inventur' }));
+    if (!liste.length) { inventur = false; lagerZeichnen(); return; }
+    try {
+      const n = await rpc('sf_l_lager_buchen', { p_firma: firma.id, p_liste: liste });
+      inventur = false; await lagerLaden();
+      $('lagerHinweis').textContent = 'Inventur gespeichert: ' + n + ' Abweichung(en) gebucht.';
+    } catch (e) { alert(e.message); }
+  };
+
+  let kProdukt = null;
+  function korrigieren(p) {
+    kProdukt = p;
+    $('kTitel').textContent = p.name + ': Bestand korrigieren';
+    $('kStand').textContent = 'Bestand laut Liste: ' + (p.bestand == null ? 'noch nie erfasst' : p.bestand) + '. Für eine Zählung besser „Inventur“ nutzen.';
+    $('kMenge').value = ''; $('kNotiz').value = ''; $('kFehler').textContent = '';
+    $('korrekturDialog').showModal();
+  }
+  $('kAbbrechen').onclick = () => $('korrekturDialog').close();
+  $('korrekturForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const m = parseInt($('kMenge').value, 10);
+    if (!m) { $('kFehler').textContent = 'Bitte eine Änderung eingeben, z. B. -2.'; return; }
+    try {
+      await rpc('sf_l_lager_buchen', { p_firma: firma.id, p_liste: [{ produkt: kProdukt.id, menge: m, grund: $('kGrund').value, notiz: $('kNotiz').value }] });
+      $('korrekturDialog').close(); lagerLaden();
+    } catch (err) { $('kFehler').textContent = err.message; }
+  };
+
+  function vorschlag(p) {
+    const woche = Math.ceil((p.je_tag || 0) * 5);
+    const ziel = Math.max(woche, (p.mindestbestand || 0) * 2, 1);
+    return Math.max(ziel - Math.max(p.bestand || 0, 0), 1);
+  }
+  function einkaufslisteZeichnen() {
+    const box = $('einkaufsliste'); box.textContent = '';
+    const liste = lager.produkte.filter(knapp);
+    if (!liste.length) { box.append(el('p', 'leise', 'Nichts nachzukaufen. (Produkte ohne Lagerführung – nie eingekauft – erscheinen hier nicht.)')); return; }
+    const ul = el('ul', 'zettel');
+    liste.forEach((p) => {
+      const li = el('li'); const lab = el('label');
+      const c = el('input'); c.type = 'checkbox'; c.checked = true; c.dataset.produkt = p.id;
+      const m = el('input'); m.type = 'number'; m.min = '1'; m.value = vorschlag(p); m.style.width = '80px'; m.dataset.menge = p.id;
+      m.setAttribute('aria-label', 'Menge ' + p.name);
+      lab.append(c, document.createTextNode(p.name));
+      li.append(lab, m, el('span', 'leise', 'Stück · Bestand ' + p.bestand + (p.mindestbestand != null ? ', Mindest ' + p.mindestbestand : '')));
+      ul.append(li);
+    });
+    const b = el('button', 'knopf haupt', 'Als Einkauf übernehmen'); b.type = 'button';
+    b.onclick = () => {
+      const zeilen = [...ul.querySelectorAll('input[type=checkbox]:checked')].map((c) => {
+        const p = lager.produkte.find((x) => x.id === c.dataset.produkt);
+        return { produkt: p.id, menge: +ul.querySelector('[data-menge="' + p.id + '"]').value || 1, preis_cent: p.letzter_ek_cent || p.ek_cent || '' };
+      });
+      reiterZeigen('einkauf');
+      einkaufFormular(zeilen);
+    };
+    box.append(ul, b);
+  }
+  async function korrekturenLaden() {
+    const box = $('korrekturen'); box.textContent = '';
+    const bis = new Date(); const von = new Date(); von.setDate(von.getDate() - 30);
+    try {
+      const l = await rpc('sf_l_lagerbuchungen', { p_firma: firma.id, p_von: iso(von), p_bis: iso(bis) });
+      if (!l.length) { box.append(el('p', 'leise', 'Keine Korrekturen.')); return; }
+      const t = el('table', 'tabelle'); const k = t.createTHead().insertRow();
+      ['Zeit', 'Produkt', 'Menge', 'Grund', 'Notiz'].forEach((x) => k.append(el('th', '', x)));
+      const tb = t.createTBody();
+      l.forEach((x) => { const r = tb.insertRow();
+        [new Date(x.zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }), x.produkt, (x.menge > 0 ? '+' : '') + x.menge, GRUENDE[x.grund] || x.grund, x.notiz]
+          .forEach((v) => { r.insertCell().textContent = v; }); });
+      box.append(t);
+    } catch (e) { box.textContent = e.message; }
+  }
+
+  // =====================================================================
+  // Einkauf
+  // =====================================================================
+  let ekBild = null;
+  async function einkaufReiter() {
+    if (!produkte.length) { try { produkte = await rpc('sf_l_produkte', { p_firma: firma.id }); } catch (e) { /* weiter */ } }
+    if (!lager) { try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (e) { /* weiter */ } }
+    if (!$('ekZeilen').tBodies[0].rows.length) einkaufFormular([]);
+    if (!$('ekVon').value) { const h = new Date(); $('ekVon').value = iso(new Date(h.getFullYear(), 0, 1)); $('ekBis').value = iso(h); }
+    einkaeufeLaden();
+  }
+  function ekPreisVorschlag(pid) {
+    const p = lager && lager.produkte.find((x) => x.id === pid);
+    return p ? (p.letzter_ek_cent || p.ek_cent || '') : '';
+  }
+  function einkaufFormular(zeilen) {
+    $('ekDatum').value = iso(new Date());
+    $('ekLaden').value = ''; $('ekNotiz').value = ''; $('ekBild').value = ''; ekBild = null; $('ekVorschau').hidden = true;
+    $('ekFehler').textContent = '';
+    const tb = $('ekZeilen').tBodies[0]; tb.textContent = '';
+    (zeilen.length ? zeilen : [{}, {}, {}]).forEach(ekZeile);
+    ekSumme();
+  }
+  function ekZeile(z) {
+    z = z || {};
+    const tb = $('ekZeilen').tBodies[0];
+    const r = tb.insertRow();
+    const sel = el('select'); sel.setAttribute('aria-label', 'Produkt');
+    const o0 = el('option', '', '– Produkt wählen –'); o0.value = ''; sel.append(o0);
+    produkte.filter((p) => p.aktiv).forEach((p) => { const o = el('option', '', p.name); o.value = p.id; sel.append(o); });
+    sel.value = z.produkt || '';
+    const m = el('input'); m.type = 'number'; m.min = '1'; m.inputMode = 'numeric'; m.value = z.menge || ''; m.setAttribute('aria-label', 'Menge');
+    const pr = el('input'); pr.inputMode = 'decimal'; pr.placeholder = '0,00'; pr.value = z.preis_cent !== '' && z.preis_cent != null ? centText(z.preis_cent) : '';
+    pr.setAttribute('aria-label', 'Preis je Stück');
+    const s = el('span');
+    const weg = el('button', 'knopf klein', '✕'); weg.type = 'button'; weg.setAttribute('aria-label', 'Zeile entfernen');
+    weg.onclick = () => { r.remove(); ekSumme(); };
+    sel.onchange = () => { if (!pr.value) { const v = ekPreisVorschlag(sel.value); if (v !== '') pr.value = centText(v); } ekSumme(); };
+    m.oninput = pr.oninput = ekSumme;
+    r.insertCell().append(sel);
+    [m, pr, s].forEach((x) => { const c = r.insertCell(); c.className = 'z'; c.append(x); });
+    r.insertCell().append(weg);
+  }
+  function ekPositionen() {
+    return [...$('ekZeilen').tBodies[0].rows].map((r) => {
+      const [sel, m, pr] = r.querySelectorAll('select, input');
+      return { produkt: sel.value, menge: parseInt(m.value, 10), preis_cent: centAus(pr.value), zeile: r };
+    });
+  }
+  function ekSumme() {
+    let s = 0;
+    ekPositionen().forEach((p) => {
+      const z = p.menge > 0 && p.preis_cent != null ? p.menge * p.preis_cent : 0;
+      p.zeile.cells[3].firstChild.textContent = z ? euro(z) : '';
+      s += z;
+    });
+    $('ekSumme').textContent = euro(s);
+  }
+  $('ekZeileNeu').onclick = () => ekZeile({});
+  $('ekBild').onchange = async () => {
+    const f = $('ekBild').files[0]; if (!f) { ekBild = null; $('ekVorschau').hidden = true; return; }
+    try { ekBild = await bildLesen(f, 1400, 0.7); $('ekVorschau').src = ekBild; $('ekVorschau').hidden = false; }
+    catch (e) { $('ekFehler').textContent = e.message; }
+  };
+  $('einkaufForm').onsubmit = async (e) => {
+    e.preventDefault(); $('ekFehler').textContent = '';
+    const pos = ekPositionen().filter((p) => p.produkt || p.menge || p.preis_cent);
+    const falsch = pos.find((p) => !p.produkt || !(p.menge > 0) || p.preis_cent == null);
+    if (!pos.length) { $('ekFehler').textContent = 'Bitte mindestens ein Produkt mit Menge und Preis eintragen.'; return; }
+    if (falsch) { $('ekFehler').textContent = 'Jede Zeile braucht Produkt, Menge und Preis je Stück (z. B. 0,45).'; return; }
+    try {
+      await rpc('sf_l_einkauf_speichern', { p_firma: firma.id, p_daten: {
+        datum: $('ekDatum').value, laden: $('ekLaden').value, notiz: $('ekNotiz').value, bild: ekBild || '',
+        positionen: pos.map((p) => ({ produkt: p.produkt, menge: p.menge, preis_cent: p.preis_cent })) } });
+      lager = null;
+      einkaufFormular([]);
+      try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (err) { /* weiter */ }
+      einkaeufeLaden();
+      $('ekFehler').textContent = '';
+      $('ekSumme').textContent = 'gespeichert ✓';
+    } catch (err) { $('ekFehler').textContent = err.message; }
+  };
+  $('ekVon').onchange = $('ekBis').onchange = () => einkaeufeLaden();
+  let einkaeufe = [];
+  async function einkaeufeLaden() {
+    const box = $('einkaufListe'); box.textContent = 'Lade …';
+    try { einkaeufe = await rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: $('ekVon').value, p_bis: $('ekBis').value }); }
+    catch (e) { box.textContent = e.message; return; }
+    box.textContent = '';
+    if (!einkaeufe.length) { box.append(el('p', 'leise', 'Keine Einkäufe in diesem Zeitraum.')); return; }
+    box.append(el('p', '', 'Summe: ' + euro(einkaeufe.reduce((s, x) => s + x.summe_cent, 0)) + ' in ' + einkaeufe.length + ' Einkauf/Einkäufen'));
+    einkaeufe.forEach((x) => {
+      const d = el('div', 'einkauf'); const k = el('div', 'kopf');
+      k.append(el('b', '', datumDe(x.datum)), el('span', '', x.laden || 'ohne Laden'), el('span', 'platz'), el('b', '', euro(x.summe_cent)));
+      if (x.hat_bild) { const f = el('button', 'knopf klein', 'Kassenzettel'); f.type = 'button'; f.onclick = () => fotoZeigen(x.id); k.append(f); }
+      const w = el('button', 'knopf klein', 'Löschen'); w.type = 'button'; w.onclick = () => einkaufLoeschen(x); k.append(w);
+      const ul = el('ul');
+      x.positionen.forEach((p) => ul.append(el('li', '', p.menge + '× ' + p.name + ' à ' + euro(p.preis_cent))));
+      d.append(k, ul);
+      if (x.notiz) d.append(el('p', 'leise', x.notiz));
+      box.append(d);
+    });
+  }
+  async function fotoZeigen(id) {
+    try { $('fotoBild').src = await rpc('sf_l_einkauf_bild', { p_firma: firma.id, p_id: id }); $('fotoDialog').showModal(); }
+    catch (e) { alert(e.message); }
+  }
+  $('fotoZu').onclick = () => $('fotoDialog').close();
+  async function einkaufLoeschen(x) {
+    if (!await fragen('Einkauf vom ' + datumDe(x.datum) + ' (' + euro(x.summe_cent) + ') löschen? Der Bestand verringert sich entsprechend.')) return;
+    try { await rpc('sf_l_einkauf_loeschen', { p_firma: firma.id, p_id: x.id }); lager = null; einkaeufeLaden(); }
+    catch (e) { alert(e.message); }
+  }
+  function csvLaden(name, kopf, zeilen) {
+    const feld = (v) => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const blob = new Blob(['﻿' + [kopf.join(';')].concat(zeilen.map((z) => z.map(feld).join(';'))).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.append(a); a.click(); a.remove();
+  }
+  $('ekCsv').onclick = () => {
+    const z = [];
+    einkaeufe.forEach((x) => x.positionen.forEach((p, i) => z.push([datumDe(x.datum), x.laden, x.id, i + 1, p.name, p.menge, centText(p.preis_cent), centText(p.menge * p.preis_cent), x.notiz])));
+    csvLaden('schuelerfirma_einkaeufe_' + $('ekVon').value + '_bis_' + $('ekBis').value + '.csv',
+      ['Datum', 'Laden', 'Einkauf', 'Pos', 'Produkt', 'Menge', 'Preis je Stück', 'Betrag', 'Notiz'], z);
+  };
+
+  // =====================================================================
+  // Kassen
+  // =====================================================================
+  async function kassenLaden() {
+    const t = $('kassenTabelle'); t.textContent = '';
+    let liste;
+    try { liste = await rpc('sf_l_kassen', { p_firma: firma.id }); } catch (e) { t.textContent = e.message; return; }
+    const kopf = t.createTHead().insertRow();
+    ['Kasse', 'Code', 'Letzter Abgleich', 'Heute'].forEach((x) => kopf.append(el('th', '', x)));
+    const tb = t.createTBody();
+    liste.forEach((k) => {
+      const r = tb.insertRow();
+      r.insertCell().textContent = k.name;
+      r.insertCell().textContent = !k.code ? 'noch kein Code' : (k.aktiv ? 'aktiv' : 'gesperrt');
+      r.insertCell().textContent = k.letzter_eingang ? new Date(k.letzter_eingang).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
+      const c = r.insertCell(); c.className = 'z'; c.textContent = euro(k.heute_cent);
+    });
+  }
+  $('kasseNeu').onclick = async () => {
+    try {
+      const n = (await rpc('sf_l_kassen', { p_firma: firma.id })).length + 1;
+      await Lehrkram.mitgliederHinzufuegen(firma.lerngruppe, [{ alias: 'Kasse ' + n }]);
+      kassenLaden();
+    } catch (e) { alert(e.message); }
+  };
+
+  // =====================================================================
+  // Auswertung
+  // =====================================================================
+  function zeitraum(art) {
+    const h = new Date(); let v = new Date(h);
+    if (art === 'woche') v.setDate(h.getDate() - ((h.getDay() + 6) % 7));
+    if (art === 'monat') v = new Date(h.getFullYear(), h.getMonth(), 1);
+    if (art === 'jahr') v = new Date(h.getFullYear(), 0, 1);
+    $('von').value = iso(v); $('bis').value = iso(h);
+    auswerten();
+  }
+  document.querySelectorAll('[data-zeitraum]').forEach((b) => { b.onclick = () => zeitraum(b.dataset.zeitraum); });
+  $('von').onchange = $('bis').onchange = () => auswerten();
+  async function auswerten() {
+    if (!$('von').value) { const h = new Date(); $('von').value = iso(new Date(h.getFullYear(), h.getMonth(), 1)); $('bis').value = iso(h); }
+    const box = $('auswertungInhalt'); box.textContent = 'Lade …';
+    let a, lg;
+    try {
+      [a, lg] = await Promise.all([rpc('sf_l_auswertung', { p_firma: firma.id, p_von: $('von').value, p_bis: $('bis').value }),
+                                   rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 })]);
+    } catch (e) { box.textContent = e.message; return; }
+    box.textContent = '';
+    const ek = {}; lg.produkte.forEach((p) => { ek[p.name] = p.ek_cent; });
+    const rohgewinn = a.je_produkt.reduce((s, p) => s + (ek[p.name] != null ? p.umsatz_cent - p.menge * ek[p.name] : 0), 0);
+    const ueberschuss = a.umsatz_cent - (a.einkauf_cent || 0);
+    const z = el('div', 'zahlen');
+    [['Einnahmen', euro(a.umsatz_cent), ''], ['Einkäufe', euro(a.einkauf_cent || 0), ''],
+     ['Einnahmen − Einkäufe', euro(ueberschuss), ueberschuss >= 0 ? 'gut' : 'schlecht'],
+     ['Gewinn auf Verkauftes', euro(rohgewinn), rohgewinn >= 0 ? 'gut' : 'schlecht'],
+     ['Verkäufe', a.belege, ''], ['Ø je Verkauf', a.belege ? euro(Math.round(a.umsatz_cent / a.belege)) : '–', ''],
+     ['Stornos', a.stornos + ' (' + euro(a.storno_cent) + ')', '']].forEach(([t, w, k]) => {
+      const d = el('div', 'zahl ' + k); d.append(el('span', 'leise', t), el('b', '', String(w))); z.append(d);
+    });
+    box.append(z);
+    box.append(el('p', 'leise', '„Einnahmen − Einkäufe“ ist der Kassen-Überschuss im Zeitraum (Grundlage für die Steuer). „Gewinn auf Verkauftes“ rechnet je verkauftem Stück Verkaufspreis minus durchschnittlichen Einkaufspreis (nur Produkte mit erfasstem Einkauf).'));
+
+    if (a.je_tag.length) {
+      box.append(el('h3', '', 'Einnahmen je Tag'));
+      const max = Math.max(...a.je_tag.map((t) => t.umsatz_cent), 1);
+      const b = el('div', 'balken');
+      a.je_tag.forEach((t) => {
+        const r = el('div', 'zeile2');
+        const bar = el('div', 'b'); bar.style.width = Math.max(0, t.umsatz_cent / max * 100) + '%';
+        const w = el('div'); w.append(bar);
+        r.append(el('span', '', new Date(t.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })), w, el('span', 'z', euro(t.umsatz_cent)));
+        b.append(r);
+      });
+      box.append(b);
+    }
+    const tabelle = (titel, kopf, zeilen) => {
+      const w = el('div'); w.append(el('h3', '', titel));
+      const t = el('table', 'tabelle'); const k = t.createTHead().insertRow();
+      kopf.forEach((x, i) => k.append(el('th', i ? 'z' : '', x)));
+      const tb = t.createTBody();
+      zeilen.forEach((r) => { const tr = tb.insertRow(); r.forEach((x, i) => { const c = tr.insertCell(); c.textContent = x; if (i) c.className = 'z'; }); });
+      if (!zeilen.length) { const c = tb.insertRow().insertCell(); c.colSpan = kopf.length; c.textContent = 'keine Verkäufe'; c.className = 'leise'; }
+      const s = el('div', 'scroll'); s.append(t); w.append(s); return w;
+    };
+    const zwei = el('div', 'zwei');
+    zwei.append(tabelle('Je Produkt', ['Produkt', 'Menge', 'Einnahmen', 'Gewinn'], a.je_produkt.filter((p) => p.menge).map((p) =>
+      [p.name, p.menge, euro(p.umsatz_cent), ek[p.name] != null ? euro(p.umsatz_cent - p.menge * ek[p.name]) : '–'])));
+    zwei.append(tabelle('Je Kasse', ['Kasse', 'Verkäufe', 'Einnahmen'], a.je_kasse.map((k) => [k.kasse, k.belege, euro(k.umsatz_cent)])));
+    box.append(zwei);
+    box.append(el('p', 'leise', 'Stornos sind eigene Gegenbuchungen; Belege werden nie gelöscht. Gezählt wird nach der Uhrzeit an der Kasse.'));
+  }
+  $('csv').onclick = async () => {
+    try {
+      const rows = await rpc('sf_l_buchungen', { p_firma: firma.id, p_von: $('von').value, p_bis: $('bis').value });
+      csvLaden('schuelerfirma_verkaeufe_' + $('von').value + '_bis_' + $('bis').value + '.csv',
+        ['Datum', 'Uhrzeit', 'Beleg', 'Art', 'Storno von', 'Kasse', 'Pos', 'Produkt', 'Menge', 'Einzelpreis', 'Betrag', 'USt %', 'Abgleich'],
+        rows.map((r) => { const d = new Date(r.zeit);
+          return [d.toLocaleDateString('de-DE'), d.toLocaleTimeString('de-DE'), r.beleg, r.art, r.bezug || '', r.kasse, r.nr, r.name,
+                  r.menge, centText(r.preis_cent), centText(r.betrag_cent), r.ust, new Date(r.eingang).toLocaleString('de-DE')]; }));
+    } catch (e) { alert(e.message); }
+  };
+
+  // =====================================================================
+  // Einstellungen
+  // =====================================================================
+  async function kollegenLaden() {
+    const ul = $('kollegen'); ul.textContent = '';
+    let liste;
+    try { liste = await rpc('sf_l_kollegen', { p_firma: firma.id }); } catch (e) { ul.textContent = e.message; return; }
+    liste.forEach((k) => {
+      const li = el('li', '', k.email + (k.besitzer ? ' (Kassen-Gruppe)' : '') + (k.ich ? ' – du' : ''));
+      if (firma.besitzer && !k.besitzer) {
+        const b = el('button', 'knopf klein', 'Entfernen'); b.type = 'button';
+        b.onclick = async () => { await rpc('sf_l_kollege', { p_firma: firma.id, p_email: k.email, p_an: false }); kollegenLaden(); };
+        li.append(b);
+      }
+      ul.append(li);
+    });
+  }
+  $('kollegeForm').onsubmit = async (e) => {
+    e.preventDefault(); $('kollegeFehler').textContent = '';
+    try {
+      await rpc('sf_l_kollege', { p_firma: firma.id, p_email: $('kollegeMail').value, p_an: true });
+      $('kollegeMail').value = ''; kollegenLaden();
+    } catch (err) { $('kollegeFehler').textContent = err.message; }
+  };
+  $('umbenennenForm').onsubmit = async (e) => {
+    e.preventDefault();
+    try { await rpc('sf_l_firma_umbenennen', { p_firma: firma.id, p_name: $('firmaName').value }); laden(firma.id); }
+    catch (err) { alert(err.message); }
+  };
+
+  laden();
+})();
+
+</script>
+</body>
+</html>
