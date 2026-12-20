@@ -395,6 +395,12 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
 .kassestatus span { flex: 1; min-width: 200px; }
 .kassestatus.offen { background: #fff3d6; color: #7a5200; }
 
+/* Firma löschen */
+#loeschDialog { max-width: 560px; }
+#loeschDialog label { display: grid; gap: 6px; margin-top: 10px; }
+#loeschDialog input { font: inherit; padding: 10px; border-radius: 10px; border: 1px solid var(--lk-linie); }
+.knopfreihe { display: flex; gap: 8px; flex-wrap: wrap; }
+
 .demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}
 .demo-marke{font-size:17px;white-space:nowrap}.demo-marke b{font-size:19px;margin-right:4px}
 .demo-schild{background:var(--lk-akzent);color:#1f2933;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:800;margin-left:6px}
@@ -707,6 +713,26 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
   <div class="dialog-knoepfe">
     <button class="knopf grau" type="button" id="fnAbbrechen">Abbrechen</button>
     <button class="knopf haupt" type="button" id="fnSpeichern">Speichern</button>
+  </div>
+</dialog>
+
+<!-- Seiten-Admin: Firma löschen -->
+<dialog id="loeschDialog" class="dialog">
+  <h2 id="lzTitel">Firma löschen</h2>
+  <p>Gelöscht werden <b>alle Daten</b> der Firma: Produkte, Verkäufe, Einkäufe mit Belegfotos, Tagesabschlüsse, Lager und Zuordnungen der Lehrkräfte.
+     Lerngruppen und Codes der Lehrkräfte bleiben bestehen. <b>Das lässt sich nicht rückgängig machen.</b></p>
+  <p class="leise">Verkäufe und Einkäufe sind Buchhaltungsdaten – bitte vorher sichern:</p>
+  <div class="knopfreihe">
+    <button class="knopf" type="button" id="lzCsv">Buchungsliste (CSV)</button>
+    <button class="knopf" type="button" id="lzJson">Komplette Sicherung (JSON)</button>
+  </div>
+  <p id="lzGesichert" class="leise" role="status"></p>
+  <label>Zur Bestätigung den Namen der Firma eintippen: <b id="lzName"></b>
+    <input id="lzEingabe" autocomplete="off" spellcheck="false"></label>
+  <p id="lzFehler" class="fehler" role="alert"></p>
+  <div class="dialog-knoepfe">
+    <button class="knopf grau" type="button" id="lzAbbrechen">Abbrechen</button>
+    <button class="knopf warn" type="button" id="lzLoeschen" disabled>Endgültig löschen</button>
   </div>
 </dialog>
 
@@ -1219,6 +1245,20 @@ window.SF_DEMO_BILDER = {"☕#f3e2d3":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
       return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ nutzer: l.id, email: l.email, anzeigename: l.anzeigename, rollen: l.rollen, funktionen: l.funktionen || null })), gruppen: db.verknuepft.length,
         belege: db.belege.length, ohne_leitung: !db.lehrkraefte.some((l) => l.rollen.includes('leitung')) }].concat(db.andereFirmen);
+    },
+    sf_a_firma_export: ({ p_firma }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      if (p_firma !== db.firma.id) return { firma: db.andereFirmen.find((f) => f.id === p_firma) || null, verkaeufe: [], einkaeufe: [], tagesabschluesse: [], produkte: [], lagerbuchungen: [] };
+      return JSON.parse(JSON.stringify({ export: new Date().toISOString(), firma: db.firma, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })),
+        gruppen: db.gruppen, produkte: db.produkte, verkaeufe: db.belege, einkaeufe: db.einkaeufe, lagerbuchungen: db.lagerbuchungen, tagesabschluesse: db.abschluesse }));
+    },
+    sf_a_firma_loeschen: ({ p_firma, p_name }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      const f = p_firma === db.firma.id ? db.firma : db.andereFirmen.find((x) => x.id === p_firma);
+      if (!f) throw new Error('Firma nicht gefunden.');
+      if ((p_name || '').trim() !== f.name) throw new Error('Der Name stimmt nicht – zur Sicherheit genau „' + f.name + '“ eintippen.');
+      if (f === db.firma) throw new Error('Willis Café ist die Demo-Firma und bleibt stehen – in der Demo lassen sich nur neu angelegte Firmen löschen.');
+      db.andereFirmen = db.andereFirmen.filter((x) => x !== f); sichern();
     },
     sf_a_firma_anlegen: ({ p_name, p_leitung }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
@@ -1733,10 +1773,64 @@ window.SF_DEMO_BILDER = {"☕#f3e2d3":"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ
         } catch (err) { f2.textContent = err.message; }
       };
       const fk = el('button', 'knopf', 'Funktionen freischalten (' + (f.funktionen || []).length + ' an)'); fk.type = 'button'; fk.onclick = () => funktionenOeffnen(f);
-      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2, fk);
+      const lz = el('button', 'knopf klein gefahr', 'Firma löschen …'); lz.type = 'button'; lz.onclick = () => loeschenOeffnen(f);
+      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2, fk, lz);
       box.append(d);
     });
   }
+  // ---------- Seiten-Admin: Firma löschen (vorher sichern) ----------
+  let lzFirma = null; let lzDaten = null;
+  function loeschenOeffnen(f) {
+    lzFirma = f; lzDaten = null;
+    $('lzTitel').textContent = '„' + f.name + '“ löschen';
+    $('lzName').textContent = f.name; $('lzEingabe').value = ''; $('lzFehler').textContent = ''; $('lzGesichert').textContent = '';
+    $('lzLoeschen').disabled = true;
+    $('loeschDialog').showModal();
+  }
+  async function lzExport() {
+    if (!lzDaten) lzDaten = await rpc('sf_a_firma_export', { p_firma: lzFirma.id });
+    return lzDaten;
+  }
+  const lzDatei = (endung) => 'schuelerfirma-' + lzFirma.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-') + '-' + new Date().toISOString().slice(0, 10) + '.' + endung;
+  $('lzEingabe').oninput = () => { $('lzLoeschen').disabled = $('lzEingabe').value.trim() !== lzFirma.name; };
+  $('lzAbbrechen').onclick = () => $('loeschDialog').close();
+  $('lzJson').onclick = async () => {
+    try {
+      const d = await lzExport();
+      const blob = new Blob([JSON.stringify(d, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = lzDatei('json');
+      document.body.append(a); a.click(); a.remove();
+      $('lzGesichert').textContent = '✓ Komplette Sicherung heruntergeladen.';
+    } catch (e) { $('lzFehler').textContent = e.message; }
+  };
+  // Buchungsliste: jede Geldbewegung eine Zeile (Verkauf/Storno je Position, Einkauf, Tagesabschluss)
+  $('lzCsv').onclick = async () => {
+    try {
+      const d = await lzExport(); const z = [];
+      const c = (x) => x == null ? '' : (x / 100).toFixed(2).replace('.', ',');
+      d.verkaeufe.forEach((v) => (v.positionen.length ? v.positionen : [{}]).forEach((p) =>
+        z.push([String(v.zeit).slice(0, 10), String(v.zeit).slice(11, 19), v.art === 'storno' ? 'Storno' : 'Verkauf', p.name || '', p.menge || '',
+                c(p.preis_cent), c(p.preis_cent != null ? p.preis_cent * p.menge : v.summe_cent)  /* Storno: Menge ist negativ */,
+                v.verkaeufer_name || v.kasse_name || '', v.id])));
+      d.einkaeufe.forEach((e) => z.push([e.datum, '', 'Einkauf' + (e.art ? ' (' + e.art + ')' : ''), [e.laden, e.rechnungsnummer, e.notiz].filter(Boolean).join(' · '), '',
+                                          '', c(-(e.betrag_cent != null ? e.betrag_cent : e.summe_cent)), '', e.id]));
+      d.tagesabschluesse.forEach((t) => z.push([t.datum, '', 'Tagesabschluss', 'Soll ' + c(t.soll_cent) + ' · gezählt ' + c(t.gezaehlt_cent) +
+                                          ' · Differenz ' + c(t.gezaehlt_cent - t.soll_cent) + ' · entnommen ' + c(t.entnommen_cent) + (t.notiz ? ' · ' + t.notiz : ''), '', '', '', '', t.id]));
+      z.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+      csvLaden(lzDatei('csv'), ['Datum', 'Uhrzeit', 'Art', 'Beschreibung', 'Menge', 'Einzelpreis €', 'Betrag €', 'Person', 'Beleg-ID'], z);
+      $('lzGesichert').textContent = '✓ Buchungsliste heruntergeladen.';
+    } catch (e) { $('lzFehler').textContent = e.message; }
+  };
+  $('lzLoeschen').onclick = async () => {
+    $('lzLoeschen').disabled = true; $('lzFehler').textContent = '';
+    try {
+      await rpc('sf_a_firma_loeschen', { p_firma: lzFirma.id, p_name: $('lzEingabe').value.trim() });
+      $('loeschDialog').close(); melden('„' + lzFirma.name + '“ wurde gelöscht.');
+      const war = firma && firma.id === lzFirma.id;
+      adminLaden(); if (war) laden(); else laden(firma && firma.id);
+    } catch (e) { $('lzFehler').textContent = e.message; $('lzLoeschen').disabled = false; }
+  };
+
   // ---------- Seiten-Admin: Funktionen freischalten ----------
   let fnFirma = null; let fnListe = []; let fnNutzer = null; let fnVorgabe = false;
   // f = Firma; l = Lehrkraft (optional: dann eigene Freischaltungen dieser Lehrkraft)
