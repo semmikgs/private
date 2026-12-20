@@ -122,7 +122,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen unter „Heute“ */
 
 /* ---------- Dialoge ---------- */
-.dialog { border: 0; border-radius: 18px; padding: 22px; width: min(560px, 94vw); background: var(--lk-flaeche);
+.dialog { max-height: 94vh; overflow-y: auto; border: 0; border-radius: 18px; padding: 22px; width: min(560px, 94vw); background: var(--lk-flaeche);
   color: var(--lk-text); box-shadow: 0 10px 40px rgba(0,0,0,.3); }
 .dialog::backdrop { background: rgba(0,0,0,.45); }
 .dialog h2 { margin: 0 0 12px; }
@@ -156,6 +156,15 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
 .leiste .wer { font-size: 14px; color: var(--lk-text-leise); white-space: nowrap; }
 .hinweis { background: color-mix(in srgb, var(--lk-akzent) 22%, var(--lk-flaeche)); border-radius: 10px; padding: 10px 12px; }
 @media (max-width: 700px) { .leiste .wer { display: none; } }
+
+#dBuchen.rueck { background: var(--lk-akzent); color: #1f2933; }
+.zeile.rueck.erledigt b::after { content: ' ✓'; }
+
+/* Symbol statt Foto: großes Bild auf Gruppenfarbe, Schrift unten wie beim Foto */
+.kachel.mit-symbol { background: linear-gradient(160deg, color-mix(in srgb, var(--kachel, var(--lk-akzent)) 55%, #fff), var(--kachel, var(--lk-akzent))); }
+.kachel .symbol { position: absolute; left: 0; right: 0; top: 6%; height: 66%; display: grid; place-items: center;
+  font-size: clamp(44px, 48%, 96px); font-size: min(9vw, 86px); line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+.pliste .kachel .symbol, .pvorschau .kachel .symbol { font-size: 58px; }
 
 body { min-height: 100%; }
 .seite { max-width: 1100px; margin: 0 auto; padding: 16px 16px 60px; }
@@ -367,6 +376,12 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
 .as-inhalt .betragzeile { display: flex; align-items: center; gap: 8px; }
 .as-inhalt .betragzeile .einheit { margin: 0; }
 
+.symbolwahl { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 4px; max-height: 170px; overflow-y: auto;
+  padding: 4px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--lk-linie); }
+.symbolknopf { border: 2px solid transparent; border-radius: 10px; background: var(--lk-flaeche); cursor: pointer; min-height: 44px; font-size: 24px; padding: 2px; }
+.symbolknopf small { display: block; font-size: 10px; color: var(--lk-text-leise); }
+.symbolknopf[aria-pressed=true] { border-color: var(--lk-haupt); background: color-mix(in srgb, var(--lk-haupt) 10%, var(--lk-flaeche)); }
+
 .demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}
 .demo-marke{font-size:17px;white-space:nowrap}.demo-marke b{font-size:19px;margin-right:4px}
 .demo-schild{background:var(--lk-akzent);color:#1f2933;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:800;margin-left:6px}
@@ -392,6 +407,10 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
   <!-- Seiten-Admin: Firmen anlegen, Lehrkräfte zuordnen -->
   <section id="admin" class="karte breit admin" hidden>
     <h2 class="mit-hilfe" data-hilfe="funktionen">Schülerfirmen (Seiten-Admin)</h2>
+    <h3>Nutzer verwalten</h3>
+    <p class="leise">Alle Lehrkräfte aller Schülerfirmen. Mit „Funktionen“ schaltest du einzelnen Lehrkräften Stufen und Unterpunkte an oder ab – sonst gilt die Vorgabe der Firma.</p>
+    <div id="adminNutzer" class="scroll"></div>
+    <h3>Firmen</h3>
     <div id="adminListe"></div>
     <form id="adminNeu" class="reihe">
       <label class="flex">Neue Firma <input id="adminName" maxlength="60" required placeholder="z. B. Willis Café"></label>
@@ -592,6 +611,8 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
         <label>Produktgruppe <select id="pGruppe"></select></label>
         <label>Foto <input id="pBild" type="file" accept="image/png,image/jpeg,image/webp,image/heic"></label>
         <button class="knopf klein" type="button" id="pBildWeg">Foto entfernen</button>
+        <p class="feldtitel">Bild, wenn kein Foto da ist <span class="leise" id="pSymbolInfo"></span></p>
+        <div id="pSymbole" class="symbolwahl"></div>
         <label>Seite an der Kasse <select id="pSeite"><option>1</option><option>2</option><option>3</option></select></label>
         <label data-funktion="einkaufsliste">Mindestbestand (leer = keine Warnung) <input id="pMindest" type="number" min="0" max="100000" inputmode="numeric"></label>
         <label data-funktion="ust">Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
@@ -662,6 +683,7 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     <button type="button" class="knopf klein" data-stufe="3">bis Stufe 3</button>
     <button type="button" class="knopf klein" data-stufe="4">alles</button>
   </div>
+  <label class="wahl" id="fnVorgabeZeile" hidden><input type="checkbox" id="fnVorgabe"> Vorgabe der Firma verwenden (Änderungen an der Firma gelten dann automatisch)</label>
   <p id="fnMeldung" class="hinweis" hidden role="status"></p>
   <div id="fnListe" class="fnliste"></div>
   <p id="fnFehler" class="fehler"></p>
@@ -789,11 +811,11 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeichen, 150, 128);
     return c.toDataURL('image/jpeg', 0.8);
   }
-  const DB = 'sf.demo.db.v4';
+  const DB = 'sf.demo.db.v5';
   const LEHRKRAEFTE = [
     { id: 'lk-1', email: 'b.wilke@beispiel.de', anzeigename: 'B. Wilke', rollen: ['leitung'] },
     { id: 'lk-2', email: 's.hansen@beispiel.de', anzeigename: 'S. Hansen', rollen: ['finanzen'] },
-    { id: 'lk-3', email: 't.krueger@beispiel.de', anzeigename: 'T. Krüger', rollen: ['verkauf'] },
+    { id: 'lk-3', email: 't.krueger@beispiel.de', anzeigename: 'T. Krüger', rollen: ['verkauf'], eigeneStufe: 1 },
     { id: 'lk-4', email: 'm.yilmaz@beispiel.de', anzeigename: 'M. Yilmaz', rollen: ['verkauf', 'personal'] },
     { id: 'lk-5', email: 'j.becker@beispiel.de', anzeigename: 'J. Becker', rollen: ['personal'] }];
   const TEAM = ['Mia', 'Ben', 'Lea', 'Noah', 'Emma', 'Finn', 'Sofia', 'Paul', 'Hanna', 'Elias', 'Kasse 1'];
@@ -815,15 +837,16 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     // Name, VK, Emoji, Verlauf, Gruppe, Seite, Mindest, EK, Beliebtheit
     const P = [
       ['Kaffee', 100, '☕', ['#f3e2d3', '#b7835c'], 0, 1, 20, 25, 8], ['Cappuccino', 150, '☕', ['#fff3e6', '#e3b98f'], 0, 1, 20, 35, 6],
-      ['Kakao', 120, '🍫', ['#f1d2bd', '#a86f4a'], 0, 1, 20, 30, 9], ['Tee', 80, null, null, 0, 1, 15, 10, 3],
+      ['Kakao', 120, '🍫', ['#f1d2bd', '#a86f4a'], 0, 1, 20, 30, 9], ['Tee', 80, null, '🍵', 0, 1, 15, 10, 3],
       ['Apfelschorle', 100, '🧃', ['#d8f3c4', '#8fd16a'], 1, 1, 24, 40, 7], ['Wasser', 60, '💧', ['#d3ecff', '#7fbef0'], 1, 1, 24, 20, 6],
       ['Orangensaft', 120, '🍊', ['#ffe7c2', '#f6a840'], 1, 1, 12, 50, 4],
       ['Brezel', 100, '🥨', ['#ffe0a8', '#f2b65a'], 2, 1, 20, 40, 10], ['Käsebrötchen', 180, '🥪', ['#fff1c7', '#e8c56a'], 2, 1, 15, 85, 7],
-      ['Croissant', 120, '🥐', ['#ffeccc', '#eab56a'], 2, 1, 12, 50, 5], ['Laugenstange', 100, null, null, 2, 1, 12, 40, 4],
-      ['Apfel', 40, '🍎', ['#ffe1dc', '#f39a8b'], 3, 2, 15, 18, 4], ['Obstbecher', 150, null, null, 3, 2, 8, 70, 3],
-      ['Muffin', 150, '🧁', ['#ffd6e6', '#f08bb4'], 4, 2, 10, 65, 6], ['Waffel', 100, null, null, 4, 2, 10, 35, 5],
+      ['Croissant', 120, '🥐', ['#ffeccc', '#eab56a'], 2, 1, 12, 50, 5], ['Laugenstange', 100, null, '🥖', 2, 1, 12, 40, 4],
+      ['Apfel', 40, '🍎', ['#ffe1dc', '#f39a8b'], 3, 2, 15, 18, 4], ['Obstbecher', 150, null, '🍇', 3, 2, 8, 70, 3],
+      ['Muffin', 150, '🧁', ['#ffd6e6', '#f08bb4'], 4, 2, 10, 65, 6], ['Waffel', 100, null, '🧇', 4, 2, 10, 35, 5],
       ['Schokocookie', 80, '🍪', ['#f1dcc4', '#c08a55'], 4, 2, 15, 30, 6]];
-    const produkte = P.map((p, i) => ({ id: uuid(), name: p[0], preis_cent: p[1], ust: 0, bild: p[2] ? bild(p[2], p[3]) : null,
+    // Fotos (hier gezeichnet) für die meisten Produkte; einige nur mit eingebautem Symbol
+    const produkte = P.map((p, i) => ({ id: uuid(), name: p[0], preis_cent: p[1], ust: 0, bild: p[2] ? bild(p[2], p[3]) : null, symbol: p[2] ? null : p[3],
       gruppe: G[p[4]].id, seite: p[5], position: i + 1, aktiv: true, mindestbestand: p[6], farbe: null, ek: p[7], beliebt: p[8] }));
     const gruppeTeam = { id: 'lg-team', name: 'Willis Café – Team', mitglieder: TEAM.map((n, i) => ({ id: 'm-' + i, alias: n, position: i + 1, zugang: 'z-' + i, code: CODES[i], aktiv: true })) };
     const gruppeKlasse = { id: 'lg-9b', name: 'Klasse 9b (WPK Wirtschaft)', mitglieder: ['Ali', 'Jana', 'Tom', 'Lina'].map((n, i) => ({ id: 'm9-' + i, alias: n, position: i + 1 })) };
@@ -906,14 +929,15 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     produkte.forEach((p) => { delete p.ek; delete p.beliebt; });
     return { firma: { id: 'demo-willi', name: 'Willis Café' }, lehrkraefte: LEHRKRAEFTE, gruppen: G, produkte, einkaeufe, belege, lagerbuchungen,
       lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], abschluesse,
-      funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(2) : [], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true, funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(1) : [] }] };
+      funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(2) : [],
+      _lk: LEHRKRAEFTE.forEach((l) => { l.funktionen = l.eigeneStufe && window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(l.eigeneStufe) : null; delete l.eigeneStufe; }), andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true, funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(1) : [] }] };
   }
   let db = lies(DB, null);
   if (!db) { db = startdaten(); schreib(DB, db); }
   const sichern = () => { schreib(DB, db); anzeigen(); };
 
   // ---------- Ansicht (Rolle) für die Präsentation ----------
-  const ANSICHTEN = { leitung: ['lk-1', 'Leitung (alle Rechte)'], finanzen: ['lk-2', 'Finanzen'], verkauf: ['lk-3', 'Verkauf'],
+  const ANSICHTEN = { leitung: ['lk-1', 'Leitung (alle Rechte)'], finanzen: ['lk-2', 'Finanzen'], verkauf: ['lk-3', 'Verkauf (nur Stufe 1)'],
     personal: ['lk-5', 'Personal'], admin: ['lk-1', 'Seiten-Admin + Leitung'] };
   const ansicht = lies('sf.demo.ansicht', 'leitung');
   const ichLk = () => db.lehrkraefte.find((l) => l.id === ANSICHTEN[ansicht][0]) || db.lehrkraefte[0];
@@ -1005,7 +1029,13 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',
-      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: db.funktionen }] : [] }),
+      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: ichLk().funktionen || db.funktionen, eigene_funktionen: !!ichLk().funktionen }] : [] }),
+    sf_a_lehrkraft_funktionen: ({ p_firma, p_nutzer, p_funktionen }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      const l = p_firma === db.firma.id ? db.lehrkraefte.find((x) => x.id === p_nutzer) : null;
+      if (!l) throw new Error('In der Demo nur für Willis Café.');
+      l.funktionen = p_funktionen ? p_funktionen.slice() : null; sichern();
+    },
     sf_a_funktionen: ({ p_firma, p_funktionen }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
       if (p_firma === db.firma.id) db.funktionen = p_funktionen; else { const f = db.andereFirmen.find((x) => x.id === p_firma); if (f) f.funktionen = p_funktionen; }
@@ -1036,7 +1066,7 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     sf_l_produkt_speichern: ({ p_daten: d }) => {
       pruefen(['verkauf']);
       if (d.gruppe && !gruppe(d.gruppe)) throw new Error('Produktgruppe nicht gefunden.');
-      const werte = { name: d.name.trim(), preis_cent: d.preis_cent, ust: d.ust || 0, bild: d.bild || null, gruppe: d.gruppe || null,
+      const werte = { name: d.name.trim(), preis_cent: d.preis_cent, ust: d.ust || 0, bild: d.bild || null, symbol: d.symbol || null, gruppe: d.gruppe || null,
         mindestbestand: d.mindestbestand === '' || d.mindestbestand == null ? null : +d.mindestbestand, farbe: d.farbe || null };
       if (!d.id) {
         const p = Object.assign({ id: uuid(), seite: d.seite || 1, aktiv: true, position: Math.max(0, ...db.produkte.map((x) => x.position)) + 1 }, werte);
@@ -1136,7 +1166,7 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     // ----- Seiten-Admin -----
     sf_a_firmen: () => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
-      return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })), gruppen: db.verknuepft.length,
+      return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ nutzer: l.id, email: l.email, anzeigename: l.anzeigename, rollen: l.rollen, funktionen: l.funktionen || null })), gruppen: db.verknuepft.length,
         belege: db.belege.length, ohne_leitung: !db.lehrkraefte.some((l) => l.rollen.includes('leitung')) }].concat(db.andereFirmen);
     },
     sf_a_firma_anlegen: ({ p_name, p_leitung }) => {
@@ -1246,6 +1276,43 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
 
 </script>
 <script>
+/* Schülerfirma – eingebaute Bilder (Symbole) für Produkte ohne Foto.
+ * Jedes Produkt hat immer ein Bild: ein Foto oder ein Symbol. Ohne gewähltes Symbol wird eins
+ * passend zum Namen vorgeschlagen. Gemeinsam genutzt von Kasse und Verwaltung. */
+(function () {
+  'use strict';
+  const GRUPPEN = [
+    ['Getränke', ['☕', '🍵', '🧋', '🥛', '🧃', '🥤', '💧', '🍶', '🧉', '🍹', '🥂', '🍼']],
+    ['Backwaren', ['🥨', '🥐', '🥖', '🍞', '🥯', '🥪', '🌭', '🍔', '🥙', '🌯', '🍕', '🥞']],
+    ['Süßes', ['🧁', '🍰', '🎂', '🍩', '🍪', '🧇', '🍫', '🍬', '🍭', '🍦', '🍨', '🥧']],
+    ['Obst & Gemüse', ['🍎', '🍐', '🍊', '🍌', '🍇', '🍓', '🍉', '🥝', '🍒', '🥕', '🥒', '🥗']],
+    ['Snacks', ['🥜', '🍿', '🧀', '🥚', '🍟', '🥟', '🍙', '🥓', '🍗', '🌮', '🫓', '🧆']],
+    ['Schule & Sonstiges', ['✏️', '🖊️', '🖍️', '📓', '📒', '📏', '📐', '✂️', '🧽', '🎒', '👕', '🎁', '🎟️', '🧴', '🛍️', '⭐']]
+  ];
+  const ALLE = GRUPPEN.flatMap((g) => g[1]);
+  // Stichwörter → Symbol (Reihenfolge = Vorrang)
+  const WOERTER = [
+    ['cappuccino', '☕'], ['latte', '☕'], ['espresso', '☕'], ['kaffee', '☕'], ['tee', '🍵'], ['kakao', '🍫'], ['schoko', '🍫'],
+    ['milch', '🥛'], ['saft', '🧃'], ['schorle', '🧃'], ['limo', '🥤'], ['cola', '🥤'], ['wasser', '💧'], ['smoothie', '🥤'],
+    ['brezel', '🥨'], ['laugen', '🥖'], ['baguette', '🥖'], ['croissant', '🥐'], ['brötchen', '🥪'], ['broetchen', '🥪'], ['sandwich', '🥪'],
+    ['toast', '🍞'], ['brot', '🍞'], ['bagel', '🥯'], ['hot dog', '🌭'], ['würst', '🌭'], ['burger', '🍔'], ['pizza', '🍕'], ['wrap', '🌯'],
+    ['muffin', '🧁'], ['kuchen', '🍰'], ['torte', '🎂'], ['donut', '🍩'], ['cookie', '🍪'], ['keks', '🍪'], ['waffel', '🧇'],
+    ['bonbon', '🍬'], ['lolli', '🍭'], ['speiseeis', '🍦'], ['eiscreme', '🍦'], ['eis am stiel', '🍦'], ['pfannkuchen', '🥞'], ['crepe', '🥞'],
+    ['apfel', '🍎'], ['birne', '🍐'], ['orange', '🍊'], ['banane', '🍌'], ['traube', '🍇'], ['obst', '🍇'], ['erdbeer', '🍓'],
+    ['melone', '🍉'], ['kiwi', '🥝'], ['möhre', '🥕'], ['karotte', '🥕'], ['gurke', '🥒'], ['salat', '🥗'],
+    ['nuss', '🥜'], ['popcorn', '🍿'], ['käse', '🧀'], ['gekochtes ei', '🥚'], ['pommes', '🍟'], ['chips', '🍟'],
+    ['stift', '🖊️'], ['kuli', '🖊️'], ['bleistift', '✏️'], ['buntstift', '🖍️'], ['block', '📓'], ['heft', '📒'], ['lineal', '📏'],
+    ['geodreieck', '📐'], ['schere', '✂️'], ['radier', '🧽'], ['shirt', '👕'], ['pulli', '👕'], ['beutel', '🛍️'], ['tasche', '🎒'],
+    ['gutschein', '🎟️'], ['los', '🎟️'], ['geschenk', '🎁']];
+  function vorschlag(name) {
+    const n = String(name || '').toLowerCase();
+    const t = WOERTER.find(([w]) => n.includes(w));
+    return t ? t[1] : '🛍️';
+  }
+  const symbol = (p) => (p && (p.symbol || vorschlag(p.name))) || '🛍️';
+  window.SfSymbole = { GRUPPEN, ALLE, vorschlag, symbol };
+})();
+
 /* Schülerfirma – Hilfen zu jeder Seite.
  * Jedes Element mit data-hilfe="schluessel" bekommt einen runden „?“-Knopf; er öffnet die Erklärung
  * (Was ist das? Warum? So geht’s, Beispiel). */
@@ -1486,6 +1553,7 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
   let lager = null;        // Ergebnis von sf_l_lager
   let bearbeitet = null;   // Produkt im Dialog
   let bildNeu;             // undefined = unverändert, '' = entfernen, sonst Daten-URL
+  let symbolNeu = '';      // '' = automatisch passend zum Namen
 
   Lehrkram.layout.anwenden(TOOL);
   Lehrkram.kopf($('kopf'), { tool: TOOL, titel: 'Schülerfirma', untertitel: 'Verwaltung', welt: 'schule' });
@@ -1520,11 +1588,12 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
       img.src = url;
     });
   }
-  // Kachel wie an der Kasse: Foto mit Schrift im unteren Viertel, sonst Gruppenfarbe mit Schrift in der Mitte
+  // Kachel wie an der Kasse: immer ein Bild (Foto oder Symbol), Schrift im unteren Viertel
   function kachel(p) {
-    const k = el('div', 'kachel ' + (p.bild ? 'mit-bild' : 'ohne-bild'));
+    const k = el('div', 'kachel mit-bild' + (p.bild ? '' : ' mit-symbol'));
     k.style.setProperty('--kachel', p.farbe || STANDARDFARBE);
     if (p.bild) { const i = el('img'); i.alt = ''; i.src = p.bild; k.append(i); }
+    else { const sy = el('span', 'symbol', SfSymbole.symbol(p)); sy.setAttribute('aria-hidden', 'true'); k.append(sy); }
     const t = el('span', 'text');
     t.append(el('span', 'name', p.name || 'Neues Produkt'), el('span', 'preis', euro(p.preis_cent || 0)));
     k.append(t);
@@ -1588,6 +1657,7 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     try { liste = await rpc('sf_a_firmen'); } catch (e) { box.textContent = e.message; return; }
     box.textContent = '';
     if (!liste.length) box.append(el('p', 'leise', 'Noch keine Schülerfirma.'));
+    nutzerZeichnen(liste);
     liste.forEach((f) => {
       const d = el('div', 'afirma');
       d.append(el('b', '', f.name), el('span', 'leise', ' · ' + f.belege + ' Belege · ' + f.gruppen + ' Team-Gruppe(n)'));
@@ -1615,14 +1685,19 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     });
   }
   // ---------- Seiten-Admin: Funktionen freischalten ----------
-  let fnFirma = null; let fnListe = [];
-  function funktionenOeffnen(f) {
-    fnFirma = f; fnListe = (f.funktionen || []).slice();
-    $('fnTitel').textContent = 'Funktionen für „' + f.name + '“';
+  let fnFirma = null; let fnListe = []; let fnNutzer = null; let fnVorgabe = false;
+  // f = Firma; l = Lehrkraft (optional: dann eigene Freischaltungen dieser Lehrkraft)
+  function funktionenOeffnen(f, l) {
+    fnFirma = f; fnNutzer = l || null;
+    fnVorgabe = !!l && !l.funktionen;
+    fnListe = ((l && l.funktionen) || f.funktionen || []).slice();
+    $('fnTitel').textContent = l ? 'Funktionen für ' + (l.anzeigename || l.email) + ' (' + f.name + ')' : 'Funktionen für „' + f.name + '“ (Vorgabe für alle)';
+    $('fnVorgabeZeile').hidden = !l; $('fnVorgabe').checked = fnVorgabe;
     $('fnMeldung').hidden = true; $('fnFehler').textContent = '';
     funktionenZeichnen();
     $('funktionenDialog').showModal();
   }
+  $('fnVorgabe').onchange = () => { fnVorgabe = $('fnVorgabe').checked; if (fnVorgabe) fnListe = (fnFirma.funktionen || []).slice(); funktionenZeichnen(); };
   function fnMelden(t) { $('fnMeldung').textContent = t; $('fnMeldung').hidden = !t; }
   function funktionenZeichnen() {
     const box = $('fnListe'); box.textContent = '';
@@ -1631,7 +1706,7 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
       const teil = el('fieldset', 'fnstufe'); teil.append(el('legend', '', K.STUFEN[s]));
       K.liste.filter((f) => String(f.stufe) === s).forEach((f) => {
         const lab = el('label', 'fn' + (f.geplant ? ' geplant' : ''));
-        const c = el('input'); c.type = 'checkbox'; c.checked = fnListe.includes(f.id); c.disabled = !!f.geplant;
+        const c = el('input'); c.type = 'checkbox'; c.checked = fnListe.includes(f.id); c.disabled = !!f.geplant || fnVorgabe;
         c.onchange = () => {
           const r = c.checked ? K.einschalten(fnListe, f.id) : K.ausschalten(fnListe, f.id);
           fnListe = r.liste; fnMelden(r.meldung); funktionenZeichnen();
@@ -1644,15 +1719,37 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     });
   }
   document.querySelectorAll('#funktionenDialog [data-stufe]').forEach((b) => {
-    b.onclick = () => { fnListe = SF_FUNKTIONEN.stufe(+b.dataset.stufe); fnMelden('Vorgabe ' + b.textContent + ' gewählt – einzelne Häkchen kannst du danach noch ändern.'); funktionenZeichnen(); };
+    b.onclick = () => { fnVorgabe = false; $('fnVorgabe').checked = false; fnListe = SF_FUNKTIONEN.stufe(+b.dataset.stufe); fnMelden('Vorgabe ' + b.textContent + ' gewählt – einzelne Häkchen kannst du danach noch ändern.'); funktionenZeichnen(); };
   });
   $('fnAbbrechen').onclick = () => $('funktionenDialog').close();
   $('fnSpeichern').onclick = async () => {
     try {
-      await rpc('sf_a_funktionen', { p_firma: fnFirma.id, p_funktionen: fnListe });
+      if (fnNutzer) await rpc('sf_a_lehrkraft_funktionen', { p_firma: fnFirma.id, p_nutzer: fnNutzer.nutzer, p_funktionen: fnVorgabe ? null : fnListe });
+      else await rpc('sf_a_funktionen', { p_firma: fnFirma.id, p_funktionen: fnListe });
       $('funktionenDialog').close(); laden(firma && firma.id);
     } catch (e) { $('fnFehler').textContent = e.message; }
   };
+  function nutzerZeichnen(firmen) {
+    const box = $('adminNutzer'); box.textContent = '';
+    const t = el('table', 'tabelle'); const k = t.createTHead().insertRow();
+    ['Lehrkraft', 'Firma', 'Rollen', 'Freischaltungen', ''].forEach((x) => k.append(el('th', '', x)));
+    k.lastChild.dataset.nichtSortieren = '';
+    const tb = t.createTBody();
+    firmen.forEach((f) => (f.lehrkraefte || []).forEach((l) => {
+      const r = tb.insertRow();
+      r.insertCell().textContent = (l.anzeigename ? l.anzeigename + ' · ' : '') + l.email;
+      r.insertCell().textContent = f.name;
+      r.insertCell().textContent = l.rollen.map((x) => (ROLLEN.find((y) => y[0] === x) || [x, x])[1]).join(', ') || '–';
+      const c = r.insertCell();
+      if (l.funktionen) { c.append(el('span', 'marke', 'eigene: ' + l.funktionen.length + ' an')); c.dataset.wert = l.funktionen.length; }
+      else { c.append(el('span', 'leise', 'Vorgabe der Firma (' + (f.funktionen || []).length + ')')); c.dataset.wert = -1; }
+      const b = el('button', 'knopf klein', 'Funktionen'); b.type = 'button'; b.onclick = () => funktionenOeffnen(f, l);
+      r.insertCell().append(b);
+    }));
+    if (!tb.rows.length) { const c = tb.insertRow().insertCell(); c.colSpan = 5; c.className = 'leise'; c.textContent = 'Noch keine Lehrkräfte.'; }
+    else SfTabelle.sortierbar(t, { spalte: 1, richtung: 'auf' });
+    box.append(t);
+  }
   $('adminNeu').onsubmit = async (e) => {
     e.preventDefault(); $('adminFehler').textContent = '';
     try {
@@ -1806,11 +1903,15 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
   function vorschau() {
     const g = gruppeVon($('pGruppe').value);
     const p = { name: $('pName').value, preis_cent: centAus($('pPreis').value) || 0, farbe: g ? g.farbe : STANDARDFARBE,
-                bild: bildNeu === undefined ? (bearbeitet && bearbeitet.bild) : bildNeu };
+                bild: bildNeu === undefined ? (bearbeitet && bearbeitet.bild) : bildNeu, symbol: symbolNeu };
+    $('pSymbolInfo').textContent = p.bild ? '(gilt, wenn das Foto entfernt wird)' : '';
+    $('pSymbole').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.symbol === symbolNeu)));
+    const auto = $('pSymbole').querySelector('[data-symbol=""] .sy'); if (auto) auto.textContent = SfSymbole.vorschlag(p.name);
     const box = $('pVorschauBox'); box.textContent = ''; box.append(kachel(p));
   }
   function bearbeiten(p) {
-    bearbeitet = p || null; bildNeu = undefined;
+    bearbeitet = p || null; bildNeu = undefined; symbolNeu = (p && p.symbol) || '';
+    symboleZeichnen();
     $('pTitel').textContent = p ? 'Produkt bearbeiten' : 'Neues Produkt';
     $('pName').value = p ? p.name : '';
     $('pPreis').value = p ? centText(p.preis_cent) : '';
@@ -1826,6 +1927,16 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     $('pFehler').textContent = '';
     vorschau();
     $('produktDialog').showModal();
+  }
+  function symboleZeichnen() {
+    const box = $('pSymbole'); box.textContent = '';
+    const knopf = (sym, titel, inhalt) => {
+      const b = el('button', 'symbolknopf'); b.type = 'button'; b.dataset.symbol = sym; b.title = titel; b.setAttribute('aria-label', titel);
+      b.append(inhalt); b.onclick = () => { symbolNeu = sym; vorschau(); }; return b;
+    };
+    const auto = el('span'); auto.append(el('span', 'sy', '🛍️'), el('small', '', 'passend'));
+    box.append(knopf('', 'Automatisch passend zum Namen', auto));
+    SfSymbole.GRUPPEN.forEach(([n, liste]) => liste.forEach((sym) => box.append(knopf(sym, n + ' ' + sym, el('span', 'sy', sym)))));
   }
   $('produktNeu').onclick = () => bearbeiten(null);
   $('pAbbrechen').onclick = () => $('produktDialog').close();
@@ -1844,7 +1955,8 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
       id: bearbeitet ? bearbeitet.id : null, name: $('pName').value.trim(), preis_cent: preis,
       ust: +$('pUst').value, farbe: '', gruppe: $('pGruppe').value, seite: +$('pSeite').value,
       mindestbestand: $('pMindest').value === '' ? '' : +$('pMindest').value,
-      bild: bildNeu === undefined ? ((bearbeitet && bearbeitet.bild) || '') : bildNeu
+      bild: bildNeu === undefined ? ((bearbeitet && bearbeitet.bild) || '') : bildNeu,
+      symbol: symbolNeu
     };
     if (bearbeitet && d.seite !== bearbeitet.seite) d.position = 999;
     try {

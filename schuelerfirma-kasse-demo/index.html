@@ -122,7 +122,7 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
 body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen unter „Heute“ */
 
 /* ---------- Dialoge ---------- */
-.dialog { border: 0; border-radius: 18px; padding: 22px; width: min(560px, 94vw); background: var(--lk-flaeche);
+.dialog { max-height: 94vh; overflow-y: auto; border: 0; border-radius: 18px; padding: 22px; width: min(560px, 94vw); background: var(--lk-flaeche);
   color: var(--lk-text); box-shadow: 0 10px 40px rgba(0,0,0,.3); }
 .dialog::backdrop { background: rgba(0,0,0,.45); }
 .dialog h2 { margin: 0 0 12px; }
@@ -156,6 +156,15 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
 .leiste .wer { font-size: 14px; color: var(--lk-text-leise); white-space: nowrap; }
 .hinweis { background: color-mix(in srgb, var(--lk-akzent) 22%, var(--lk-flaeche)); border-radius: 10px; padding: 10px 12px; }
 @media (max-width: 700px) { .leiste .wer { display: none; } }
+
+#dBuchen.rueck { background: var(--lk-akzent); color: #1f2933; }
+.zeile.rueck.erledigt b::after { content: ' ✓'; }
+
+/* Symbol statt Foto: großes Bild auf Gruppenfarbe, Schrift unten wie beim Foto */
+.kachel.mit-symbol { background: linear-gradient(160deg, color-mix(in srgb, var(--kachel, var(--lk-akzent)) 55%, #fff), var(--kachel, var(--lk-akzent))); }
+.kachel .symbol { position: absolute; left: 0; right: 0; top: 6%; height: 66%; display: grid; place-items: center;
+  font-size: clamp(44px, 48%, 96px); font-size: min(9vw, 86px); line-height: 1; filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); }
+.pliste .kachel .symbol, .pvorschau .kachel .symbol { font-size: 58px; }
 
 .demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}
 .demo-marke{font-size:17px;white-space:nowrap}.demo-marke b{font-size:19px;margin-right:4px}
@@ -215,7 +224,7 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
   <span class="platz"></span>
   <span id="werText" class="wer"></span>
   <button id="abmeldenKnopf" class="knopf klein" type="button">Abmelden</button>
-  <button id="stornoKnopf" class="knopf klein" type="button">Letzten Verkauf stornieren</button>
+  <button id="stornoKnopf" class="knopf klein" type="button">Letzter Verkauf</button>
   <button id="heuteKnopf" class="knopf klein" type="button">Heute</button>
 </footer>
 
@@ -229,17 +238,18 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
   <div class="dialog-knoepfe">
     <button class="knopf grau" type="button" id="dAbbrechen">Zurück</button>
     <button class="knopf grau" type="button" id="dKorrektur">Gegeben löschen</button>
-    <button class="knopf haupt gross" type="button" id="dBuchen">Verkauf buchen</button>
+    <button class="knopf haupt gross" type="button" id="dBuchen">Verkauft!</button>
   </div>
 </dialog>
 
-<!-- Storno -->
+<!-- Letzter Verkauf (ansehen, ggf. stornieren) -->
 <dialog id="stornoDialog" class="dialog">
-  <h2>Letzten Verkauf stornieren?</h2>
+  <h2>Letzter Verkauf</h2>
   <div id="stornoInhalt"></div>
   <div class="dialog-knoepfe">
-    <button class="knopf grau" type="button" id="sAbbrechen">Nein</button>
-    <button class="knopf warn gross" type="button" id="sOk">Ja, stornieren</button>
+    <button class="knopf warn" type="button" id="sOk">Stornieren</button>
+    <span class="platz"></span>
+    <button class="knopf haupt gross" type="button" id="sAbbrechen">Schließen</button>
   </div>
 </dialog>
 
@@ -371,11 +381,11 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeichen, 150, 128);
     return c.toDataURL('image/jpeg', 0.8);
   }
-  const DB = 'sf.demo.db.v4';
+  const DB = 'sf.demo.db.v5';
   const LEHRKRAEFTE = [
     { id: 'lk-1', email: 'b.wilke@beispiel.de', anzeigename: 'B. Wilke', rollen: ['leitung'] },
     { id: 'lk-2', email: 's.hansen@beispiel.de', anzeigename: 'S. Hansen', rollen: ['finanzen'] },
-    { id: 'lk-3', email: 't.krueger@beispiel.de', anzeigename: 'T. Krüger', rollen: ['verkauf'] },
+    { id: 'lk-3', email: 't.krueger@beispiel.de', anzeigename: 'T. Krüger', rollen: ['verkauf'], eigeneStufe: 1 },
     { id: 'lk-4', email: 'm.yilmaz@beispiel.de', anzeigename: 'M. Yilmaz', rollen: ['verkauf', 'personal'] },
     { id: 'lk-5', email: 'j.becker@beispiel.de', anzeigename: 'J. Becker', rollen: ['personal'] }];
   const TEAM = ['Mia', 'Ben', 'Lea', 'Noah', 'Emma', 'Finn', 'Sofia', 'Paul', 'Hanna', 'Elias', 'Kasse 1'];
@@ -397,15 +407,16 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
     // Name, VK, Emoji, Verlauf, Gruppe, Seite, Mindest, EK, Beliebtheit
     const P = [
       ['Kaffee', 100, '☕', ['#f3e2d3', '#b7835c'], 0, 1, 20, 25, 8], ['Cappuccino', 150, '☕', ['#fff3e6', '#e3b98f'], 0, 1, 20, 35, 6],
-      ['Kakao', 120, '🍫', ['#f1d2bd', '#a86f4a'], 0, 1, 20, 30, 9], ['Tee', 80, null, null, 0, 1, 15, 10, 3],
+      ['Kakao', 120, '🍫', ['#f1d2bd', '#a86f4a'], 0, 1, 20, 30, 9], ['Tee', 80, null, '🍵', 0, 1, 15, 10, 3],
       ['Apfelschorle', 100, '🧃', ['#d8f3c4', '#8fd16a'], 1, 1, 24, 40, 7], ['Wasser', 60, '💧', ['#d3ecff', '#7fbef0'], 1, 1, 24, 20, 6],
       ['Orangensaft', 120, '🍊', ['#ffe7c2', '#f6a840'], 1, 1, 12, 50, 4],
       ['Brezel', 100, '🥨', ['#ffe0a8', '#f2b65a'], 2, 1, 20, 40, 10], ['Käsebrötchen', 180, '🥪', ['#fff1c7', '#e8c56a'], 2, 1, 15, 85, 7],
-      ['Croissant', 120, '🥐', ['#ffeccc', '#eab56a'], 2, 1, 12, 50, 5], ['Laugenstange', 100, null, null, 2, 1, 12, 40, 4],
-      ['Apfel', 40, '🍎', ['#ffe1dc', '#f39a8b'], 3, 2, 15, 18, 4], ['Obstbecher', 150, null, null, 3, 2, 8, 70, 3],
-      ['Muffin', 150, '🧁', ['#ffd6e6', '#f08bb4'], 4, 2, 10, 65, 6], ['Waffel', 100, null, null, 4, 2, 10, 35, 5],
+      ['Croissant', 120, '🥐', ['#ffeccc', '#eab56a'], 2, 1, 12, 50, 5], ['Laugenstange', 100, null, '🥖', 2, 1, 12, 40, 4],
+      ['Apfel', 40, '🍎', ['#ffe1dc', '#f39a8b'], 3, 2, 15, 18, 4], ['Obstbecher', 150, null, '🍇', 3, 2, 8, 70, 3],
+      ['Muffin', 150, '🧁', ['#ffd6e6', '#f08bb4'], 4, 2, 10, 65, 6], ['Waffel', 100, null, '🧇', 4, 2, 10, 35, 5],
       ['Schokocookie', 80, '🍪', ['#f1dcc4', '#c08a55'], 4, 2, 15, 30, 6]];
-    const produkte = P.map((p, i) => ({ id: uuid(), name: p[0], preis_cent: p[1], ust: 0, bild: p[2] ? bild(p[2], p[3]) : null,
+    // Fotos (hier gezeichnet) für die meisten Produkte; einige nur mit eingebautem Symbol
+    const produkte = P.map((p, i) => ({ id: uuid(), name: p[0], preis_cent: p[1], ust: 0, bild: p[2] ? bild(p[2], p[3]) : null, symbol: p[2] ? null : p[3],
       gruppe: G[p[4]].id, seite: p[5], position: i + 1, aktiv: true, mindestbestand: p[6], farbe: null, ek: p[7], beliebt: p[8] }));
     const gruppeTeam = { id: 'lg-team', name: 'Willis Café – Team', mitglieder: TEAM.map((n, i) => ({ id: 'm-' + i, alias: n, position: i + 1, zugang: 'z-' + i, code: CODES[i], aktiv: true })) };
     const gruppeKlasse = { id: 'lg-9b', name: 'Klasse 9b (WPK Wirtschaft)', mitglieder: ['Ali', 'Jana', 'Tom', 'Lina'].map((n, i) => ({ id: 'm9-' + i, alias: n, position: i + 1 })) };
@@ -488,14 +499,15 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
     produkte.forEach((p) => { delete p.ek; delete p.beliebt; });
     return { firma: { id: 'demo-willi', name: 'Willis Café' }, lehrkraefte: LEHRKRAEFTE, gruppen: G, produkte, einkaeufe, belege, lagerbuchungen,
       lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], abschluesse,
-      funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(2) : [], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true, funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(1) : [] }] };
+      funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(2) : [],
+      _lk: LEHRKRAEFTE.forEach((l) => { l.funktionen = l.eigeneStufe && window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(l.eigeneStufe) : null; delete l.eigeneStufe; }), andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true, funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(1) : [] }] };
   }
   let db = lies(DB, null);
   if (!db) { db = startdaten(); schreib(DB, db); }
   const sichern = () => { schreib(DB, db); anzeigen(); };
 
   // ---------- Ansicht (Rolle) für die Präsentation ----------
-  const ANSICHTEN = { leitung: ['lk-1', 'Leitung (alle Rechte)'], finanzen: ['lk-2', 'Finanzen'], verkauf: ['lk-3', 'Verkauf'],
+  const ANSICHTEN = { leitung: ['lk-1', 'Leitung (alle Rechte)'], finanzen: ['lk-2', 'Finanzen'], verkauf: ['lk-3', 'Verkauf (nur Stufe 1)'],
     personal: ['lk-5', 'Personal'], admin: ['lk-1', 'Seiten-Admin + Leitung'] };
   const ansicht = lies('sf.demo.ansicht', 'leitung');
   const ichLk = () => db.lehrkraefte.find((l) => l.id === ANSICHTEN[ansicht][0]) || db.lehrkraefte[0];
@@ -587,7 +599,13 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',
-      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: db.funktionen }] : [] }),
+      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: ichLk().funktionen || db.funktionen, eigene_funktionen: !!ichLk().funktionen }] : [] }),
+    sf_a_lehrkraft_funktionen: ({ p_firma, p_nutzer, p_funktionen }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      const l = p_firma === db.firma.id ? db.lehrkraefte.find((x) => x.id === p_nutzer) : null;
+      if (!l) throw new Error('In der Demo nur für Willis Café.');
+      l.funktionen = p_funktionen ? p_funktionen.slice() : null; sichern();
+    },
     sf_a_funktionen: ({ p_firma, p_funktionen }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
       if (p_firma === db.firma.id) db.funktionen = p_funktionen; else { const f = db.andereFirmen.find((x) => x.id === p_firma); if (f) f.funktionen = p_funktionen; }
@@ -618,7 +636,7 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
     sf_l_produkt_speichern: ({ p_daten: d }) => {
       pruefen(['verkauf']);
       if (d.gruppe && !gruppe(d.gruppe)) throw new Error('Produktgruppe nicht gefunden.');
-      const werte = { name: d.name.trim(), preis_cent: d.preis_cent, ust: d.ust || 0, bild: d.bild || null, gruppe: d.gruppe || null,
+      const werte = { name: d.name.trim(), preis_cent: d.preis_cent, ust: d.ust || 0, bild: d.bild || null, symbol: d.symbol || null, gruppe: d.gruppe || null,
         mindestbestand: d.mindestbestand === '' || d.mindestbestand == null ? null : +d.mindestbestand, farbe: d.farbe || null };
       if (!d.id) {
         const p = Object.assign({ id: uuid(), seite: d.seite || 1, aktiv: true, position: Math.max(0, ...db.produkte.map((x) => x.position)) + 1 }, werte);
@@ -718,7 +736,7 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
     // ----- Seiten-Admin -----
     sf_a_firmen: () => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
-      return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })), gruppen: db.verknuepft.length,
+      return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ nutzer: l.id, email: l.email, anzeigename: l.anzeigename, rollen: l.rollen, funktionen: l.funktionen || null })), gruppen: db.verknuepft.length,
         belege: db.belege.length, ohne_leitung: !db.lehrkraefte.some((l) => l.rollen.includes('leitung')) }].concat(db.andereFirmen);
     },
     sf_a_firma_anlegen: ({ p_name, p_leitung }) => {
@@ -828,6 +846,43 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
 
 </script>
 <script>
+/* Schülerfirma – eingebaute Bilder (Symbole) für Produkte ohne Foto.
+ * Jedes Produkt hat immer ein Bild: ein Foto oder ein Symbol. Ohne gewähltes Symbol wird eins
+ * passend zum Namen vorgeschlagen. Gemeinsam genutzt von Kasse und Verwaltung. */
+(function () {
+  'use strict';
+  const GRUPPEN = [
+    ['Getränke', ['☕', '🍵', '🧋', '🥛', '🧃', '🥤', '💧', '🍶', '🧉', '🍹', '🥂', '🍼']],
+    ['Backwaren', ['🥨', '🥐', '🥖', '🍞', '🥯', '🥪', '🌭', '🍔', '🥙', '🌯', '🍕', '🥞']],
+    ['Süßes', ['🧁', '🍰', '🎂', '🍩', '🍪', '🧇', '🍫', '🍬', '🍭', '🍦', '🍨', '🥧']],
+    ['Obst & Gemüse', ['🍎', '🍐', '🍊', '🍌', '🍇', '🍓', '🍉', '🥝', '🍒', '🥕', '🥒', '🥗']],
+    ['Snacks', ['🥜', '🍿', '🧀', '🥚', '🍟', '🥟', '🍙', '🥓', '🍗', '🌮', '🫓', '🧆']],
+    ['Schule & Sonstiges', ['✏️', '🖊️', '🖍️', '📓', '📒', '📏', '📐', '✂️', '🧽', '🎒', '👕', '🎁', '🎟️', '🧴', '🛍️', '⭐']]
+  ];
+  const ALLE = GRUPPEN.flatMap((g) => g[1]);
+  // Stichwörter → Symbol (Reihenfolge = Vorrang)
+  const WOERTER = [
+    ['cappuccino', '☕'], ['latte', '☕'], ['espresso', '☕'], ['kaffee', '☕'], ['tee', '🍵'], ['kakao', '🍫'], ['schoko', '🍫'],
+    ['milch', '🥛'], ['saft', '🧃'], ['schorle', '🧃'], ['limo', '🥤'], ['cola', '🥤'], ['wasser', '💧'], ['smoothie', '🥤'],
+    ['brezel', '🥨'], ['laugen', '🥖'], ['baguette', '🥖'], ['croissant', '🥐'], ['brötchen', '🥪'], ['broetchen', '🥪'], ['sandwich', '🥪'],
+    ['toast', '🍞'], ['brot', '🍞'], ['bagel', '🥯'], ['hot dog', '🌭'], ['würst', '🌭'], ['burger', '🍔'], ['pizza', '🍕'], ['wrap', '🌯'],
+    ['muffin', '🧁'], ['kuchen', '🍰'], ['torte', '🎂'], ['donut', '🍩'], ['cookie', '🍪'], ['keks', '🍪'], ['waffel', '🧇'],
+    ['bonbon', '🍬'], ['lolli', '🍭'], ['speiseeis', '🍦'], ['eiscreme', '🍦'], ['eis am stiel', '🍦'], ['pfannkuchen', '🥞'], ['crepe', '🥞'],
+    ['apfel', '🍎'], ['birne', '🍐'], ['orange', '🍊'], ['banane', '🍌'], ['traube', '🍇'], ['obst', '🍇'], ['erdbeer', '🍓'],
+    ['melone', '🍉'], ['kiwi', '🥝'], ['möhre', '🥕'], ['karotte', '🥕'], ['gurke', '🥒'], ['salat', '🥗'],
+    ['nuss', '🥜'], ['popcorn', '🍿'], ['käse', '🧀'], ['gekochtes ei', '🥚'], ['pommes', '🍟'], ['chips', '🍟'],
+    ['stift', '🖊️'], ['kuli', '🖊️'], ['bleistift', '✏️'], ['buntstift', '🖍️'], ['block', '📓'], ['heft', '📒'], ['lineal', '📏'],
+    ['geodreieck', '📐'], ['schere', '✂️'], ['radier', '🧽'], ['shirt', '👕'], ['pulli', '👕'], ['beutel', '🛍️'], ['tasche', '🎒'],
+    ['gutschein', '🎟️'], ['los', '🎟️'], ['geschenk', '🎁']];
+  function vorschlag(name) {
+    const n = String(name || '').toLowerCase();
+    const t = WOERTER.find(([w]) => n.includes(w));
+    return t ? t[1] : '🛍️';
+  }
+  const symbol = (p) => (p && (p.symbol || vorschlag(p.name))) || '🛍️';
+  window.SfSymbole = { GRUPPEN, ALLE, vorschlag, symbol };
+})();
+
 /* Schülerfirma – Kasse
  *
  * Jede Verkäuferin / jeder Verkäufer meldet sich mit dem eigenen Code an (beliebiges Gerät).
@@ -879,6 +934,7 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
   let bon = [];            // [{ produkt, menge }]
   let seite = 1;
   let gegeben = 0;
+  let rueckBestaetigt = false;   // Rückgeld muss erst als „gegeben“ bestätigt werden
 
   // ---------- Meldungen ----------
   let mTimer;
@@ -929,9 +985,11 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
   function kachel(p, opt) {
     const b = document.createElement(opt && opt.tag || 'button');
     if (b.tagName === 'BUTTON') b.type = 'button';
-    b.className = 'kachel ' + (p.bild ? 'mit-bild' : 'ohne-bild');
+    // immer ein Bild: Foto oder Symbol (SfSymbole) auf der Farbe der Produktgruppe
+    b.className = 'kachel mit-bild' + (p.bild ? '' : ' mit-symbol');
     if (p.farbe) b.style.setProperty('--kachel', p.farbe);
     if (p.bild) { const i = document.createElement('img'); i.alt = ''; i.src = p.bild; i.draggable = false; b.append(i); }
+    else { const sy = document.createElement('span'); sy.className = 'symbol'; sy.setAttribute('aria-hidden', 'true'); sy.textContent = SfSymbole.symbol(p); b.append(sy); }
     const t = document.createElement('span'); t.className = 'text';
     const n = document.createElement('span'); n.className = 'name'; n.textContent = p.name || 'Neues Produkt';
     const pr = document.createElement('span'); pr.className = 'preis'; pr.textContent = euro(p.preis_cent || 0);
@@ -991,16 +1049,16 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
   const SCHEINE = [10, 20, 50, 100, 200, 500, 1000, 2000, 5000];
   function bezahlenOeffnen() {
     if (!bon.length) return;
-    gegeben = 0;
+    gegeben = 0; rueckBestaetigt = false;
     const g = $('geldKnoepfe'); g.textContent = '';
     const passend = document.createElement('button');
     passend.type = 'button'; passend.className = 'knopf haupt'; passend.textContent = 'Passend';
-    passend.onclick = () => { gegeben = summe(); bezahlenZeichnen(); };
+    passend.onclick = () => { gegeben = summe(); rueckBestaetigt = false; bezahlenZeichnen(); };
     g.append(passend);
     SCHEINE.filter((c) => c >= 50 || summe() < 500).slice(0, 7).forEach((c) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'knopf';
       b.textContent = c < 100 ? c + ' ct' : (c / 100) + ' €';
-      b.onclick = () => { gegeben += c; bezahlenZeichnen(); };
+      b.onclick = () => { gegeben += c; rueckBestaetigt = false; bezahlenZeichnen(); };
       g.append(b);
     });
     bezahlenZeichnen();
@@ -1014,7 +1072,17 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
     if (!gegeben) { $('dRueckText').textContent = 'Rückgeld'; $('dRueck').textContent = '–'; r.classList.remove('fehlt'); }
     else if (gegeben < s) { $('dRueckText').textContent = 'Es fehlen'; $('dRueck').textContent = euro(s - gegeben); r.classList.add('fehlt'); }
     else { $('dRueckText').textContent = 'Rückgeld'; $('dRueck').textContent = euro(gegeben - s); r.classList.remove('fehlt'); }
-    $('dBuchen').disabled = !!gegeben && gegeben < s;
+    // Knopf: erst „Rückgeld gegeben“ bestätigen (falls Rückgeld), dann „Verkauft!“
+    const k = $('dBuchen'); const rueck = gegeben > s ? gegeben - s : 0;
+    k.disabled = !!gegeben && gegeben < s;
+    k.classList.toggle('rueck', rueck > 0 && !rueckBestaetigt);
+    k.textContent = gegeben && gegeben < s ? 'Es fehlt noch Geld' : rueck > 0 && !rueckBestaetigt ? euro(rueck) + ' Rückgeld gegeben' : 'Verkauft!';
+    $('dRueck').parentElement.classList.toggle('erledigt', rueck > 0 && rueckBestaetigt);
+  }
+  function bezahlKnopf() {
+    const s = summe(); const rueck = gegeben > s ? gegeben - s : 0;
+    if (rueck > 0 && !rueckBestaetigt) { rueckBestaetigt = true; bezahlenZeichnen(); return; }
+    buchen();
   }
 
   function belegSichern(beleg) {
@@ -1028,6 +1096,7 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
   function buchen() {
     const s = summe();
     if (!bon.length || (gegeben && gegeben < s)) return;
+    if (gegeben > s && !rueckBestaetigt) return;
     const beleg = {
       id: neueId(), art: 'verkauf', zeit: new Date().toISOString(), summe_cent: s, gegeben_cent: gegeben || null,
       verkaeufer: ich(), verkaeufer_name: meinName(),
@@ -1036,31 +1105,37 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
     if (!belegSichern(beleg)) { melden('Speicher voll – bitte Lehrkraft holen!'); return; }
     $('bezahlDialog').close();
     zuruecksetzen();
-    melden('✓ Verkauf gebucht ' + euro(s));
+    melden('✓ Verkauft! ' + euro(s));
     abgleichen();
   }
 
   // ---------- Storno (letzter Verkauf dieses Geräts) ----------
-  function letzterVerkauf() {
+  // Letzten Verkauf dieses Geräts nochmal ansehen (bei Problemen), von dort aus stornieren
+  function letzterBeleg() {
     const belege = lies(K.belege(), []);
-    const storniert = new Set(belege.filter((b) => b.art === 'storno').map((b) => b.bezug));
-    for (let i = belege.length - 1; i >= 0; i--) {
-      const b = belege[i];
-      if (b.art === 'verkauf' && !storniert.has(b.id)) return b;
-    }
+    for (let i = belege.length - 1; i >= 0; i--) if (belege[i].art === 'verkauf') return belege[i];
     return null;
   }
   function stornoOeffnen() {
-    const b = letzterVerkauf();
+    const b = letzterBeleg();
     const inh = $('stornoInhalt'); inh.textContent = '';
-    if (!b) { melden('Kein Verkauf zum Stornieren'); return; }
+    if (!b) { melden('Noch kein Verkauf an diesem Gerät'); return; }
+    const belege = lies(K.belege(), []);
+    const storniert = belege.some((x) => x.art === 'storno' && x.bezug === b.id);
+    const wartet = lies(K.warte(), []).some((x) => x.id === b.id);
     const p = document.createElement('p');
-    p.textContent = new Date(b.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr · ' + euro(b.summe_cent)
-      + (b.verkaeufer_name ? ' · verkauft von ' + b.verkaeufer_name : '');
-    const ul = document.createElement('ul');
-    b.positionen.forEach((x) => { const li = document.createElement('li'); li.textContent = x.menge + '× ' + x.name; ul.append(li); });
-    inh.append(p, ul);
-    $('sOk').onclick = () => {
+    p.textContent = new Date(b.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr'
+      + (b.verkaeufer_name ? ' · verkauft von ' + b.verkaeufer_name : '') + (wartet ? ' · noch nicht hochgeladen' : ' · hochgeladen');
+    const t = document.createElement('table'); t.className = 'tabelle';
+    const zeile = (a1, a2, a3, fett) => { const tr = t.insertRow(); [a1, a2, a3].forEach((v, i) => { const td = tr.insertCell(); td.textContent = v; if (i) td.className = 'z'; if (fett) td.style.fontWeight = '800'; }); };
+    b.positionen.forEach((x) => zeile(x.menge + '× ' + x.name, euro(x.preis_cent), euro(x.menge * x.preis_cent)));
+    zeile('Summe', '', euro(b.summe_cent), true);
+    if (b.gegeben_cent) { zeile('Gegeben', '', euro(b.gegeben_cent)); zeile('Rückgeld', '', euro(Math.max(0, b.gegeben_cent - b.summe_cent)), true); }
+    inh.append(p, t);
+    if (storniert) { const s2 = document.createElement('p'); s2.className = 'fehler'; s2.textContent = 'Dieser Verkauf wurde storniert.'; inh.append(s2); }
+    const ok = $('sOk'); ok.hidden = storniert; ok.textContent = 'Stornieren'; delete ok.dataset.sicher;
+    ok.onclick = () => {
+      if (!ok.dataset.sicher) { ok.dataset.sicher = '1'; ok.textContent = 'Wirklich stornieren? Geld zurückgeben!'; return; }
       const st = { id: neueId(), art: 'storno', bezug: b.id, zeit: new Date().toISOString(), summe_cent: -b.summe_cent, gegeben_cent: null,
                    verkaeufer: ich(), verkaeufer_name: meinName(),
                    positionen: b.positionen.map((x) => Object.assign({}, x, { menge: -x.menge })) };
@@ -1219,8 +1294,8 @@ body:not(.ohne-leiste) .fuss { display: none; }   /* an der Kasse: Links stehen 
   $('zuruecksetzen').onclick = zuruecksetzen;
   $('bezahlen').onclick = bezahlenOeffnen;
   $('dAbbrechen').onclick = () => $('bezahlDialog').close();
-  $('dKorrektur').onclick = () => { gegeben = 0; bezahlenZeichnen(); };
-  $('dBuchen').onclick = buchen;
+  $('dKorrektur').onclick = () => { gegeben = 0; rueckBestaetigt = false; bezahlenZeichnen(); };
+  $('dBuchen').onclick = bezahlKnopf;
   $('sAbbrechen').onclick = () => $('stornoDialog').close();
   $('stornoKnopf').onclick = stornoOeffnen;
   $('heuteKnopf').onclick = heuteOeffnen;
