@@ -382,6 +382,13 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
 .symbolknopf small { display: block; font-size: 10px; color: var(--lk-text-leise); }
 .symbolknopf[aria-pressed=true] { border-color: var(--lk-haupt); background: color-mix(in srgb, var(--lk-haupt) 10%, var(--lk-flaeche)); }
 
+/* Nutzer verwalten: Knöpfe nebeneinander, Entfernen rot */
+td.knoepfe { min-width: 110px; }
+td.knoepfe .knopf { margin: 2px 0; }
+td.knoepfe .knopf + .knopf { margin-left: 4px; }
+.knopf.gefahr { color: #b3261e; border-color: #e7b4ae; }
+.knopf.gefahr:disabled { color: #999; border-color: #ddd; }
+
 .demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}
 .demo-marke{font-size:17px;white-space:nowrap}.demo-marke b{font-size:19px;margin-right:4px}
 .demo-schild{background:var(--lk-akzent);color:#1f2933;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:800;margin-left:6px}
@@ -938,10 +945,11 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
 
   // ---------- Ansicht (Rolle) für die Präsentation ----------
   const ANSICHTEN = { leitung: ['lk-1', 'Leitung (alle Rechte)'], finanzen: ['lk-2', 'Finanzen'], verkauf: ['lk-3', 'Verkauf (nur Stufe 1)'],
-    personal: ['lk-5', 'Personal'], admin: ['lk-1', 'Seiten-Admin + Leitung'] };
+    personal: ['lk-5', 'Personal'], admin: ['admin', 'Seiten-Admin (alle Rechte)'] };
   const ansicht = lies('sf.demo.ansicht', 'leitung');
-  const ichLk = () => db.lehrkraefte.find((l) => l.id === ANSICHTEN[ansicht][0]) || db.lehrkraefte[0];
-  const rollenIch = () => (db.lehrkraefte.find((l) => l.id === ichLk().id) || { rollen: [] }).rollen;
+  const ADMIN = { id: 'admin', email: 'admin@beispiel.de', anzeigename: 'Seiten-Admin', rollen: ['leitung', 'finanzen', 'verkauf', 'personal'], funktionen: null };
+  const ichLk = () => ansicht === 'admin' ? ADMIN : db.lehrkraefte.find((l) => l.id === ANSICHTEN[ansicht][0]) || { id: '-', rollen: [], funktionen: null };
+  const rollenIch = () => ichLk().rollen;
   const NAMEN = { leitung: 'Leitung', finanzen: 'Finanzen', verkauf: 'Verkauf', personal: 'Personal' };
   function pruefen(rollen) {
     const r = rollenIch();
@@ -1029,7 +1037,14 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',
-      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: ichLk().funktionen || db.funktionen, eigene_funktionen: !!ichLk().funktionen }] : [] }),
+      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: ichLk().funktionen || db.funktionen, eigene_funktionen: !!ichLk().funktionen, alle_funktionen: ansicht === 'admin' }] : [] }),
+    sf_a_lehrkraft_entfernen: ({ p_firma, p_nutzer }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      if (p_firma !== db.firma.id) throw new Error('In der Demo nur für Willis Café.');
+      if (!db.lehrkraefte.some((l) => l.id === p_nutzer)) throw new Error('Diese Lehrkraft gehört nicht zur Firma.');
+      if (db.lehrkraefte.length <= 1) throw new Error('Die letzte Lehrkraft der Firma kann nicht entfernt werden.');
+      db.lehrkraefte = db.lehrkraefte.filter((l) => l.id !== p_nutzer); sichern();
+    },
     sf_a_lehrkraft_funktionen: ({ p_firma, p_nutzer, p_funktionen }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
       const l = p_firma === db.firma.id ? db.lehrkraefte.find((x) => x.id === p_nutzer) : null;
@@ -1534,7 +1549,7 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
   const darf = (...r) => !!firma && (firma.rollen.includes('leitung') || r.some((x) => firma.rollen.includes(x)));
   const rolle = (e, r) => { e.dataset.rolle = r; return e; };
   // Freischaltungen (Seiten-Admin): hat('lager') usw.; Elemente mit data-funktion="a b" sind sichtbar, wenn eine davon an ist
-  const hat = (f) => !!firma && (firma.funktionen || []).includes(f);
+  const hat = (f) => !!firma && (firma.alle_funktionen || (firma.funktionen || []).includes(f));
   function sichtbarkeit(wurzel) {
     (wurzel || document).querySelectorAll('[data-funktion]').forEach((e) => e.classList.toggle('aus-fn', !e.dataset.funktion.split(' ').some(hat)));
   }
@@ -1661,7 +1676,7 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
     liste.forEach((f) => {
       const d = el('div', 'afirma');
       d.append(el('b', '', f.name), el('span', 'leise', ' · ' + f.belege + ' Belege · ' + f.gruppen + ' Team-Gruppe(n)'));
-      if (f.ohne_leitung) d.append(el('p', 'fehler', 'Diese Firma hat keine Leitung mehr (z. B. Konto gelöscht) – bitte unten eine Lehrkraft mit Rolle Leitung zuordnen.'));
+      if (f.ohne_leitung) d.append(el('p', 'leise', 'Keine Lehrkraft mit Rolle Leitung – die Leitung liegt beim Seiten-Admin.'));
       const ul = el('ul');
       f.lehrkraefte.forEach((l) => ul.append(el('li', '', l.email + ' – ' + (l.rollen.map((r) => (ROLLEN.find((x) => x[0] === r) || [r, r])[1]).join(', ') || 'keine Rolle'))));
       d.append(ul);
@@ -1744,7 +1759,14 @@ body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~=
       if (l.funktionen) { c.append(el('span', 'marke', 'eigene: ' + l.funktionen.length + ' an')); c.dataset.wert = l.funktionen.length; }
       else { c.append(el('span', 'leise', 'Vorgabe der Firma (' + (f.funktionen || []).length + ')')); c.dataset.wert = -1; }
       const b = el('button', 'knopf klein', 'Funktionen'); b.type = 'button'; b.onclick = () => funktionenOeffnen(f, l);
-      r.insertCell().append(b);
+      const x = el('button', 'knopf klein gefahr', 'Entfernen'); x.type = 'button';
+      if (f.lehrkraefte.length <= 1) { x.disabled = true; x.title = 'Die letzte Lehrkraft der Firma bleibt.'; }
+      x.onclick = async () => {
+        if (!await fragen((l.anzeigename || l.email) + ' aus „' + f.name + '“ entfernen? Rollen, die dann niemand mehr hat, übernimmst du als Admin.')) return;
+        try { await rpc('sf_a_lehrkraft_entfernen', { p_firma: f.id, p_nutzer: l.nutzer }); melden('Entfernt.'); adminLaden(); laden(firma && firma.id); }
+        catch (e) { melden(e.message, true); }
+      };
+      const zelle = r.insertCell(); zelle.className = 'knoepfe'; zelle.append(b, x);
     }));
     if (!tb.rows.length) { const c = tb.insertRow().insertCell(); c.colSpan = 5; c.className = 'leise'; c.textContent = 'Noch keine Lehrkräfte.'; }
     else SfTabelle.sortierbar(t, { spalte: 1, richtung: 'auf' });
