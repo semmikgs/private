@@ -389,6 +389,12 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
 .knopf.gefahr { color: #b3261e; border-color: #e7b4ae; }
 .knopf.gefahr:disabled { color: #999; border-color: #ddd; }
 
+/* Stand der Kassen (Produkte senden) */
+.kassestatus { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; margin: 8px 0;
+  border-radius: 12px; background: #e8f3ea; color: #1d5b2c; }
+.kassestatus span { flex: 1; min-width: 200px; }
+.kassestatus.offen { background: #fff3d6; color: #7a5200; }
+
 .demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}
 .demo-marke{font-size:17px;white-space:nowrap}.demo-marke b{font-size:19px;margin-right:4px}
 .demo-schild{background:var(--lk-akzent);color:#1f2933;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:800;margin-left:6px}
@@ -525,7 +531,11 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
         <h2 class="flex">Produkte</h2>
         <button class="knopf haupt" id="produktNeu" type="button" data-rolle="verkauf">+ Produkt</button>
       </div>
-      <p class="leise">Antippen zum Bearbeiten, Reihenfolge mit ◀ ▶. Die Kassen übernehmen Änderungen sofort beim Öffnen, sonst spätestens nach 2 Minuten (oder mit Tipp auf den Status unten links).</p>
+      <div id="kasseStatus" class="kassestatus" role="status">
+        <span id="kasseStatusText"></span>
+        <button class="knopf haupt" id="kasseSenden" type="button" data-rolle="verkauf">An Kassen senden</button>
+      </div>
+      <p class="leise">Antippen zum Bearbeiten, Reihenfolge mit ◀ ▶. Die Kassen zeigen Änderungen erst, wenn du auf „An Kassen senden“ tippst – so kannst du in Ruhe bearbeiten. Die Kassen holen den neuen Stand beim nächsten Öffnen oder beim nächsten Verkauf.</p>
       <div id="produktSeiten"></div>
       <details id="ausgeblendet" hidden><summary>Ausgeblendete Produkte</summary><div id="ausgeblendetListe" class="pliste"></div></details>
     </section>
@@ -969,6 +979,16 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
   }
   const gruppe = (id) => db.gruppen.find((g) => g.id === id);
   const pjson = (p) => Object.assign({}, p, { farbe: (gruppe(p.gruppe) || {}).farbe || p.farbe || null, bestand: bestand(p.id) });
+  // „An Kassen senden“: Kassen zeigen den zuletzt gesendeten Stand (wie sf_kassendaten_live in setup.sql)
+  function kassendatenLive() {
+    return JSON.parse(JSON.stringify({
+      produkte: db.produkte.filter((p) => p.aktiv).sort(sortP).map((p) => { const x = pjson(p); delete x.bestand; delete x.geaendert; return x; }),
+      gruppen: db.gruppen.slice().sort((a, b) => a.position - b.position) }));
+  }
+  function kasseStand() {
+    if (!db.kasse) { db.kasse = { version: 1, daten: kassendatenLive(), gesendet: new Date().toISOString(), von: 'B. Wilke' }; sichern(); }
+    return db.kasse;
+  }
   const sortP = (a, b) => a.seite - b.seite || a.position - b.position || a.name.localeCompare(b.name);
   const imZeitraum = (zeit, von, bis) => { const t = tag(zeit); return t >= von && t <= bis; };
   const verkaeufer = () => { const out = []; db.lerngruppen.filter((g) => db.verknuepft.includes(g.id)).forEach((g) => g.mitglieder.forEach((m) => { if (m.zugang) out.push(m); })); return out; };
@@ -1009,8 +1029,18 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
       const v = verkaeufer().find((m) => m.zugang === zugang.get().id);
       if (!v || !v.aktiv) throw new Error('Dieser Code gehört zu keiner Schülerfirma oder ist gesperrt.');
       return { firma: db.firma, kasse: { id: v.zugang, name: v.alias }, funktionen: db.funktionen,
-        produkte: db.produkte.filter((p) => p.aktiv).sort(sortP).map(pjson),
-        gruppen: db.gruppen.slice().sort((a, b) => a.position - b.position), stand: new Date().toISOString() };
+        produkte: kasseStand().daten.produkte.map((x) => Object.assign({}, x, { bestand: bestand(x.id) })),
+        gruppen: kasseStand().daten.gruppen, version: kasseStand().version, stand: new Date().toISOString() };
+    },
+    sf_kasse_version: () => kasseStand().version,
+    sf_l_kasse_status: () => {
+      pruefen(); const k = kasseStand();
+      return { version: k.version, gesendet: k.gesendet, von: k.von, offen: JSON.stringify(k.daten) !== JSON.stringify(kassendatenLive()) };
+    },
+    sf_l_kasse_senden: () => {
+      pruefen(['verkauf']); const k = kasseStand();
+      k.daten = kassendatenLive(); k.version += 1; k.gesendet = new Date().toISOString(); k.von = ichLk().anzeigename || ichLk().email; sichern();
+      return k.version;
     },
     sf_kasse_buchen: ({ p_liste }) => {
       const ok = []; const fehler = [];
@@ -1033,7 +1063,7 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
         }
         ok.push(b.id);
       });
-      sichern(); return { ok, fehler };
+      sichern(); return { ok, fehler, version: kasseStand().version };
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',
@@ -1359,7 +1389,7 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
       titel: 'Produkte & Produktgruppen',
       was: 'Alles, was an der Kasse verkauft wird. Jedes Produkt hat einen Preis, am besten ein Foto, und gehört zu einer Gruppe.',
       warum: 'Die Kasse zeigt genau diese Kacheln. Die Farbe der Gruppe hilft den Verkäufer:innen, schnell das Richtige zu finden.',
-      schritte: ['„+ Produkt“: Name, Preis, Gruppe, Foto.', 'Reihenfolge mit ◀ ▶ ändern – so wie es an der Kasse stehen soll.', 'Preisänderungen gelten nur für neue Verkäufe.'],
+      schritte: ['„+ Produkt“: Name, Preis, Gruppe, Foto.', 'Reihenfolge mit ◀ ▶ ändern – so wie es an der Kasse stehen soll.', 'Fertig? „An Kassen senden“ tippen – erst dann sehen die Kassen die Änderungen.', 'Preisänderungen gelten nur für neue Verkäufe.'],
       beispiel: 'Gruppe „Heißgetränke“ (braun) mit Kaffee 1,00 € und Kakao 1,20 €.'
     },
     lager: {
@@ -1803,7 +1833,27 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
     } catch (e) { $('produktSeiten').textContent = e.message; return; }
     gruppenZeichnen();
     produkteZeichnen();
+    kasseStatusLaden();
   }
+
+  // ---------- Änderungen an die Kassen senden ----------
+  async function kasseStatusLaden() {
+    let st;
+    try { st = await rpc('sf_l_kasse_status', { p_firma: firma.id }); } catch (e) { $('kasseStatusText').textContent = e.message; return; }
+    const wann = st.gesendet ? new Date(st.gesendet).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + ' Uhr' : '';
+    $('kasseStatus').classList.toggle('offen', !!st.offen);
+    $('kasseStatusText').textContent = st.offen
+      ? 'Es gibt Änderungen, die die Kassen noch nicht haben.'
+      : 'Die Kassen haben den aktuellen Stand' + (wann ? ' (gesendet ' + wann + (st.von ? ' von ' + st.von : '') + ')' : '') + '.';
+    $('kasseSenden').disabled = !st.offen;
+    return st;
+  }
+  $('kasseSenden').onclick = async () => {
+    $('kasseSenden').disabled = true;
+    try { await rpc('sf_l_kasse_senden', { p_firma: firma.id }); melden('An die Kassen gesendet.'); }
+    catch (e) { melden(e.message, true); }
+    kasseStatusLaden();
+  };
 
   function gruppenZeichnen() {
     const box = $('gruppenListe'); box.textContent = '';
@@ -2453,6 +2503,12 @@ td.knoepfe .knopf + .knopf { margin-left: 4px; }
       if (ohneArt.length) aufgabe(ohneArt.length + ' Einkauf/Einkäufe ohne „Art der Ausgabe“', 'Ansehen', () => reiterZeigen('einkauf'));
       const letzter = eks.map((e) => e.datum).sort().pop();
       if (a30 && a30.belege > 0 && (!letzter || letzter < iso(vor14))) aufgabe('Seit über zwei Wochen wurde kein Einkauf eingetragen – liegen noch Kassenzettel herum?', 'Einkauf eintragen', () => $('sEinkauf').click());
+    }
+    if (hat('produkte') && darf('verkauf')) {
+      try {
+        const st = await rpc('sf_l_kasse_status', { p_firma: firma.id });
+        if (st.offen) aufgabe('Geänderte Produkte sind noch nicht an die Kassen gesendet.', 'Ansehen', () => reiterZeigen('produkte'), 'wichtig');
+      } catch (e) { /* Hinweis ist nur eine Hilfe */ }
     }
     if (lg) {
       const knappe = lg.produkte.filter(knapp);
