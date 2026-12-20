@@ -257,6 +257,116 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
 .rollenwahl { display: flex; gap: 10px; flex-wrap: wrap; }
 .rollenwahl label { flex-direction: row; gap: 4px; align-items: center; font-weight: 400; }
 
+/* ---------- Freischaltungen ---------- */
+.aus-fn { display: none !important; }
+
+/* ---------- Hilfe ---------- */
+.mit-hilfe { display: flex; align-items: center; gap: 10px; }
+.hilfe-knopf { width: 30px; height: 30px; border-radius: 15px; border: 0; cursor: pointer; flex: none; font-weight: 800; font-size: 16px;
+  background: color-mix(in srgb, var(--lk-haupt) 14%, var(--lk-flaeche)); color: var(--lk-haupt); }
+.hilfe-knopf:focus-visible { outline: 3px solid var(--lk-akzent); }
+.hilfe-dialog h3 { margin: 14px 0 4px; font-size: 16px; }
+.hilfe-dialog p, .hilfe-dialog li { line-height: 1.45; }
+.beispiel { background: color-mix(in srgb, var(--lk-akzent) 16%, var(--lk-flaeche)); padding: 10px 12px; border-radius: 10px; }
+
+/* ---------- Start ---------- */
+.startknoepfe { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 10px 0 18px; }
+.startknopf { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 18px; border-radius: 16px; border: 0; cursor: pointer;
+  background: var(--lk-haupt); color: var(--lk-auf-haupt); text-decoration: none; min-height: 96px; justify-content: center; font: inherit; }
+.startknopf b { font-size: 20px; }
+.startknopf span { opacity: .85; font-size: 15px; }
+.startknopf:nth-child(2) { background: #2e7d32; }
+.startknopf:nth-child(3) { background: color-mix(in srgb, var(--lk-text) 80%, var(--lk-haupt)); }
+.startknopf:nth-child(4) { background: var(--lk-akzent); color: #1f2933; }
+.startknopf:active { transform: scale(.98); }
+.aufgaben { list-style: none; padding: 0; margin: 0; }
+.aufgaben li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 14px; margin-bottom: 8px; border-radius: 12px;
+  background: var(--lk-flaeche); box-shadow: inset 4px 0 0 var(--lk-akzent), inset 0 0 0 1px var(--lk-linie); }
+.aufgaben li.wichtig { box-shadow: inset 4px 0 0 var(--warn), inset 0 0 0 1px var(--lk-linie); }
+.aufgaben li.fertig { box-shadow: inset 4px 0 0 var(--ok), inset 0 0 0 1px var(--lk-linie); color: var(--ok); font-weight: 700; }
+
+/* ---------- Einkauf / Marken ---------- */
+.marke { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--lk-haupt) 12%, var(--lk-flaeche)); color: var(--lk-haupt); }
+.marke.fehlt { background: color-mix(in srgb, var(--lk-akzent) 25%, var(--lk-flaeche)); color: #6b4a00; }
+details.karte.flach > summary { cursor: pointer; font-weight: 600; }
+details.karte.flach[open] > summary { margin-bottom: 12px; }
+
+/* ---------- Assistent ---------- */
+.dialog.assistent { width: min(640px, 96vw); }
+.as-kopf { display: flex; justify-content: space-between; font-size: 13px; }
+.as-balken { height: 6px; border-radius: 3px; background: var(--lk-linie); margin: 6px 0 14px; overflow: hidden; }
+.as-balken div { height: 100%; background: var(--lk-haupt); transition: width .2s; }
+.dialog.assistent h2 { font-size: 24px; margin: 0 0 4px; }
+.as-inhalt { min-height: 120px; display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.gross-eingabe { font-size: 22px !important; padding: 12px 14px !important; width: 100%; }
+.gross-eingabe.betrag { font-size: 34px !important; text-align: right; max-width: 260px; }
+.as-inhalt .einheit { font-size: 22px; margin-top: -8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { border: 0; border-radius: 999px; padding: 10px 16px; cursor: pointer; font: inherit; font-weight: 600;
+  background: color-mix(in srgb, var(--lk-haupt) 12%, var(--lk-flaeche)); color: var(--lk-haupt); min-height: 44px; }
+.auswahl { display: grid; gap: 8px; }
+.auswahlknopf { display: flex; flex-direction: column; text-align: left; gap: 2px; padding: 12px 14px; border-radius: 12px; cursor: pointer; font: inherit;
+  border: 2px solid var(--lk-linie); background: var(--lk-flaeche); color: var(--lk-text); }
+.auswahlknopf span { color: var(--lk-text-leise); font-size: 14px; }
+.auswahlknopf.an { border-color: var(--lk-haupt); background: color-mix(in srgb, var(--lk-haupt) 10%, var(--lk-flaeche)); }
+.stueckliste { display: grid; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.stueck { display: grid; grid-template-columns: minmax(0, 1fr) 70px auto 90px auto; gap: 6px; align-items: center; }
+.stueck input { padding: 8px; text-align: right; }
+.rest { font-weight: 700; margin: 6px 0 0; }
+.rest.zuviel { color: var(--warn); }
+.ekvorschau.gross { max-height: 220px; max-width: 100%; object-fit: contain; align-self: flex-start; }
+.zusammenfassung { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; }
+.zusammenfassung dt { color: var(--lk-text-leise); }
+.zusammenfassung dd { margin: 0; font-weight: 700; }
+.zaehler { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.stueckelung { flex-direction: row !important; align-items: center; gap: 6px !important; font-weight: 700; }
+.stueckelung span { min-width: 44px; }
+.stueckelung input { width: 60px; padding: 8px; text-align: right; }
+.zaehlsumme { font-size: 22px; font-weight: 800; margin: 4px 0 0; }
+.ampel { padding: 12px 14px; border-radius: 12px; font-weight: 600; }
+.ampel.gut { background: color-mix(in srgb, var(--ok) 15%, var(--lk-flaeche)); color: var(--ok); }
+.ampel.knapp { background: color-mix(in srgb, var(--lk-akzent) 22%, var(--lk-flaeche)); }
+.ampel.schlecht { background: color-mix(in srgb, var(--warn) 12%, var(--lk-flaeche)); color: var(--warn); }
+.tabelle .gut { color: var(--ok); font-weight: 700; }
+.tabelle .schlecht { color: var(--warn); font-weight: 700; }
+.tabelle .knapp-text { color: #8a5a00; font-weight: 700; }
+
+/* ---------- sortierbare Tabellen ---------- */
+th.sortierbar { cursor: pointer; user-select: none; white-space: nowrap; }
+th.sortierbar::after { content: ' ⇅'; opacity: .35; font-size: 12px; }
+th.sortierbar[aria-sort=ascending]::after { content: ' ▲'; opacity: 1; }
+th.sortierbar[aria-sort=descending]::after { content: ' ▼'; opacity: 1; }
+th.sortierbar:hover { color: var(--lk-haupt); }
+
+/* ---------- Spitzenreiter ---------- */
+.spitzen { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin: 6px 0 14px; }
+.spitze { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 14px; background: var(--lk-flaeche); box-shadow: inset 0 0 0 1px var(--lk-linie); }
+.spitze b { font-size: 20px; }
+.spitze .rang { font-size: 12px; font-weight: 800; text-transform: none; color: #6b4a00; }
+.spitze.platz1 { box-shadow: inset 0 0 0 2px #d4a017; background: color-mix(in srgb, #d4a017 12%, var(--lk-flaeche)); }
+.spitze.platz2 { box-shadow: inset 0 0 0 2px #9aa4ad; }
+.spitze.platz3 { box-shadow: inset 0 0 0 2px #b87333; }
+.indikator { display: flex; align-items: center; gap: 6px; min-width: 120px; }
+.indikator .ib { height: 12px; border-radius: 6px; background: var(--ok); }
+.indikator .ib.neg { background: var(--warn); }
+.indikator .stern { font-size: 12px; font-weight: 800; color: #8a6200; white-space: nowrap; }
+
+/* ---------- Admin: Funktionen ---------- */
+.fnliste { display: grid; gap: 10px; max-height: 48vh; overflow-y: auto; }
+.fnstufe { margin: 0; }
+.fnstufe legend { font-weight: 800; }
+label.fn { flex-direction: row !important; align-items: flex-start; gap: 10px; font-weight: 400; padding: 6px 0; }
+label.fn input { margin-top: 4px; width: 20px; height: 20px; flex: none; }
+.fntext { display: flex; flex-direction: column; gap: 1px; }
+.fntext .braucht { font-size: 12px; color: var(--lk-haupt); }
+label.fn.geplant { opacity: .5; }
+.freigeschaltet { padding-left: 18px; }
+.freigeschaltet li { margin: 4px 0; }
+@media (max-width: 600px) { .stueck { grid-template-columns: minmax(0, 1fr) 60px 70px; } .stueck .leise { display: none; } }
+body.r-leitung .startknopf[data-rolle], body.r-finanzen .startknopf[data-rolle~="finanzen"], body.r-verkauf .startknopf[data-rolle~="verkauf"] { display: flex !important; }
+.as-inhalt .betragzeile { display: flex; align-items: center; gap: 8px; }
+.as-inhalt .betragzeile .einheit { margin: 0; }
+
 .demo-kopf{min-height:56px;display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--lk-haupt);color:var(--lk-auf-haupt);flex-wrap:wrap}
 .demo-marke{font-size:17px;white-space:nowrap}.demo-marke b{font-size:19px;margin-right:4px}
 .demo-schild{background:var(--lk-akzent);color:#1f2933;border-radius:6px;padding:2px 8px;font-size:13px;font-weight:800;margin-left:6px}
@@ -281,7 +391,7 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
 
   <!-- Seiten-Admin: Firmen anlegen, Lehrkräfte zuordnen -->
   <section id="admin" class="karte breit admin" hidden>
-    <h2>Schülerfirmen (Seiten-Admin)</h2>
+    <h2 class="mit-hilfe" data-hilfe="funktionen">Schülerfirmen (Seiten-Admin)</h2>
     <div id="adminListe"></div>
     <form id="adminNeu" class="reihe">
       <label class="flex">Neue Firma <input id="adminName" maxlength="60" required placeholder="z. B. Willis Café"></label>
@@ -295,22 +405,92 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   <section id="firma" hidden>
     <div class="firmenkopf">
       <h1 id="firmaTitel">Schülerfirma</h1>
-      <span id="meineRollen" class="rollen"></span>
+      <span id="meineRollen" class="rollen" data-funktion="rollen"></span>
       <select id="firmaWahl" aria-label="Schülerfirma wählen" hidden></select>
-      <a class="knopf" href="index.html">Zur Kasse</a>
+      <a class="knopf" href="index.html" data-funktion="kasse">Zur Kasse</a>
     </div>
     <nav class="reiter" role="tablist">
-      <button role="tab" data-reiter="produkte" aria-selected="true">Produkte</button>
-      <button role="tab" data-reiter="lager">Lager</button>
-      <button role="tab" data-reiter="einkauf">Einkauf</button>
-      <button role="tab" data-reiter="auswertung">Auswertung</button>
-      <button role="tab" data-reiter="team">Team</button>
+      <button role="tab" data-reiter="start" aria-selected="true">Start</button>
+      <button role="tab" data-reiter="einkauf" data-funktion="einkauf">Einkauf</button>
+      <button role="tab" data-reiter="geld" data-funktion="tagesabschluss">Geld</button>
+      <button role="tab" data-reiter="produkte" data-funktion="produkte">Produkte</button>
+      <button role="tab" data-reiter="lager" data-funktion="lager">Lager</button>
+      <button role="tab" data-reiter="auswertung" data-funktion="uebersicht verkaufszahlen">Auswertung</button>
+      <button role="tab" data-reiter="team" data-funktion="team">Team</button>
       <button role="tab" data-reiter="einstellungen">Einstellungen</button>
     </nav>
 
+    <!-- Start -->
+    <section data-teil="start">
+      <h2 class="mit-hilfe" data-hilfe="start">Hallo! Was möchtest du tun?</h2>
+      <div class="startknoepfe">
+        <button type="button" class="startknopf" id="sEinkauf" data-funktion="einkauf" data-rolle="finanzen verkauf"><b>Einkauf eintragen</b><span>Kassenzettel zur Hand nehmen</span></button>
+        <button type="button" class="startknopf" id="sAbschluss" data-funktion="tagesabschluss" data-rolle="finanzen verkauf"><b>Tagesabschluss machen</b><span>Geld in der Kasse zählen</span></button>
+        <a class="startknopf" href="index.html" data-funktion="kasse"><b>Zur Kasse</b><span>Verkaufen am iPad</span></a>
+        <button type="button" class="startknopf" id="sAuswertung" data-funktion="uebersicht"><b>Wie läuft’s?</b><span>Einnahmen und Ausgaben</span></button>
+      </div>
+      <div id="startZahlen" class="zahlen" data-funktion="uebersicht"></div>
+      <div data-funktion="aufgaben">
+        <h2>Das ist noch zu tun</h2>
+        <ul id="aufgaben" class="aufgaben"></ul>
+      </div>
+    </section>
+
+    <!-- Einkauf -->
+    <section data-teil="einkauf" hidden>
+      <div class="werkzeug">
+        <h2 class="flex mit-hilfe" data-hilfe="einkauf">Einkäufe</h2>
+        <button class="knopf haupt gross" id="ekAssistent" type="button" data-rolle="finanzen verkauf">+ Einkauf eintragen</button>
+      </div>
+      <details id="ekDirekt" class="karte flach" data-rolle="finanzen verkauf">
+        <summary>Ohne Assistent eintragen (Formular)</summary>
+        <form id="einkaufForm">
+          <div class="reihe">
+            <label>Datum <input type="date" id="ekDatum" required></label>
+            <label class="flex">Laden <input id="ekLaden" maxlength="60" placeholder="z. B. Bäckerei Sonnenschein" list="ladenListe"></label>
+            <label>Betrag laut Beleg (€) <input id="ekBetrag" inputmode="decimal" placeholder="48,60"></label>
+          </div>
+          <div class="reihe">
+            <label data-funktion="ausgabe_art">Art der Ausgabe <select id="ekArt"></select></label>
+            <label data-funktion="rechnungsnummer">Bon-/Rechnungsnr. <input id="ekRnr" maxlength="40"></label>
+            <label data-funktion="beleg_foto">Foto vom Kassenzettel <input type="file" id="ekBild" accept="image/*" capture="environment"></label>
+            <img id="ekVorschau" class="ekvorschau" alt="Kassenzettel" hidden>
+          </div>
+          <div class="scroll" data-funktion="einkauf_produkte"><table class="tabelle" id="ekZeilen">
+            <thead><tr><th>Produkt</th><th class="z">Menge</th><th class="z">Preis je Stück</th><th class="z">Summe</th><th></th></tr></thead>
+            <tbody></tbody>
+            <tfoot><tr><td><button class="knopf klein" type="button" id="ekZeileNeu">+ Zeile</button></td><td></td><th class="z">Produkte</th><th class="z" id="ekSumme">0,00 €</th><td></td></tr></tfoot>
+          </table></div>
+          <label>Notiz <input id="ekNotiz" maxlength="300"></label>
+          <p id="ekFehler" class="fehler"></p>
+          <button class="knopf haupt" type="submit">Einkauf speichern</button>
+        </form>
+      </details>
+      <datalist id="ladenListe"></datalist>
+
+      <div class="werkzeug">
+        <h3 class="flex">Bisherige Einkäufe</h3>
+        <label>von <input type="date" id="ekVon"></label>
+        <label>bis <input type="date" id="ekBis"></label>
+        <button class="knopf" type="button" id="ekCsv" data-funktion="export">Einkäufe als CSV</button>
+      </div>
+      <div id="einkaufListe"></div>
+    </section>
+
+    <!-- Geld: Tagesabschlüsse -->
+    <section data-teil="geld" hidden>
+      <div class="werkzeug">
+        <h2 class="flex mit-hilfe" data-hilfe="tagesabschluss">Tagesabschlüsse</h2>
+        <button class="knopf haupt gross" id="taAssistent" type="button" data-rolle="finanzen verkauf">Tagesabschluss machen</button>
+        <button class="knopf" type="button" id="taCsv" data-funktion="export">Als CSV</button>
+      </div>
+      <p class="leise">Soll = Wechselgeld am Morgen + Einnahmen laut Kasse. Gezählt = was wirklich in der Kasse lag. Kleine Differenzen kommen vor – wichtig ist, dass sie notiert werden.</p>
+      <div class="scroll"><table class="tabelle" id="taTabelle"></table></div>
+    </section>
+
     <!-- Produkte und Produktgruppen -->
-    <section data-teil="produkte">
-      <h2>Produktgruppen</h2>
+    <section data-teil="produkte" hidden>
+      <h2 class="mit-hilfe" data-hilfe="produkte">Produktgruppen</h2>
       <p class="leise">Die Farbe der Gruppe ist die Farbe der Kacheln an der Kasse (sichtbar bei Produkten ohne Foto).</p>
       <div id="gruppenListe" class="gruppen"></div>
       <p><button class="knopf" id="gruppeNeu" type="button" data-rolle="verkauf">+ Produktgruppe</button></p>
@@ -327,69 +507,43 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     <!-- Lager -->
     <section data-teil="lager" hidden>
       <div class="werkzeug">
+        <h2 class="flex mit-hilfe" data-hilfe="lager">Lager</h2>
         <label>Verkäufe der letzten
           <select id="lagerTage"><option value="7">7 Tage</option><option value="14" selected>14 Tage</option><option value="30">30 Tage</option><option value="90">90 Tage</option></select></label>
-        <button class="knopf" id="inventurKnopf" type="button" data-rolle="verkauf">Inventur (zählen)</button>
+        <button class="knopf" id="inventurKnopf" type="button" data-rolle="verkauf" data-funktion="inventur">Inventur (zählen)</button>
         <button class="knopf haupt" id="inventurSpeichern" type="button" hidden>Gezählte Mengen speichern</button>
         <button class="knopf grau" id="inventurAbbrechen" type="button" hidden>Abbrechen</button>
       </div>
       <p id="lagerHinweis" class="leise"></p>
       <div class="scroll"><table class="tabelle lager" id="lagerTabelle"></table></div>
 
-      <h2>Einkaufsliste</h2>
-      <p class="leise">Alles, was den Mindestbestand erreicht hat oder leer ist. Vorschlag: so viel, dass es etwa eine Woche (5 Verkaufstage) reicht, mindestens aber das Doppelte des Mindestbestands.</p>
-      <div id="einkaufsliste"></div>
-
-      <details id="korrekturenBox"><summary>Korrekturen der letzten 30 Tage</summary><div id="korrekturen"></div></details>
-    </section>
-
-    <!-- Einkauf -->
-    <section data-teil="einkauf" hidden>
-      <h2 data-rolle="finanzen verkauf">Einkauf erfassen</h2>
-      <form id="einkaufForm" class="karte flach" data-rolle="finanzen verkauf">
-        <div class="reihe">
-          <label>Datum <input type="date" id="ekDatum" required></label>
-          <label class="flex">Laden <input id="ekLaden" maxlength="60" placeholder="z. B. Edeka Schwarmstedt"></label>
-        </div>
-        <div class="scroll"><table class="tabelle" id="ekZeilen">
-          <thead><tr><th>Produkt</th><th class="z">Menge</th><th class="z">Preis je Stück</th><th class="z">Summe</th><th></th></tr></thead>
-          <tbody></tbody>
-          <tfoot><tr><td><button class="knopf klein" type="button" id="ekZeileNeu">+ Zeile</button></td><td></td><th class="z">Gesamt</th><th class="z" id="ekSumme">0,00 €</th><td></td></tr></tfoot>
-        </table></div>
-        <div class="reihe">
-          <label class="flex">Notiz <input id="ekNotiz" maxlength="300"></label>
-          <label>Foto vom Kassenzettel <input type="file" id="ekBild" accept="image/png,image/jpeg,image/webp,image/heic"></label>
-          <img id="ekVorschau" class="ekvorschau" alt="Kassenzettel" hidden>
-        </div>
-        <p id="ekFehler" class="fehler"></p>
-        <button class="knopf haupt" type="submit">Einkauf speichern</button>
-      </form>
-
-      <div class="werkzeug">
-        <h2 class="flex">Bisherige Einkäufe</h2>
-        <label>von <input type="date" id="ekVon"></label>
-        <label>bis <input type="date" id="ekBis"></label>
-        <button class="knopf" type="button" id="ekCsv">Einkäufe als CSV</button>
+      <div data-funktion="einkaufsliste">
+        <h2>Einkaufsliste</h2>
+        <p class="leise">Alles, was den Mindestbestand erreicht hat oder leer ist. Vorschlag: so viel, dass es etwa eine Woche (5 Verkaufstage) reicht, mindestens aber das Doppelte des Mindestbestands.</p>
+        <div id="einkaufsliste"></div>
       </div>
-      <div id="einkaufListe"></div>
+
+      <details id="korrekturenBox" data-funktion="inventur"><summary>Korrekturen der letzten 30 Tage</summary><div id="korrekturen"></div></details>
     </section>
 
     <!-- Auswertung -->
     <section data-teil="auswertung" hidden>
       <div class="werkzeug">
+        <h2 class="flex mit-hilfe" data-hilfe="auswertung">Auswertung</h2>
         <label>von <input type="date" id="von"></label>
         <label>bis <input type="date" id="bis"></label>
         <button class="knopf" type="button" data-zeitraum="heute">Heute</button>
         <button class="knopf" type="button" data-zeitraum="woche">Woche</button>
         <button class="knopf" type="button" data-zeitraum="monat">Monat</button>
         <button class="knopf" type="button" data-zeitraum="jahr">Kalenderjahr</button>
-        <button class="knopf haupt" type="button" id="csv">Verkäufe als CSV</button>
+        <button class="knopf" type="button" id="csv" data-funktion="export">Verkäufe als CSV</button>
       </div>
       <div id="auswertungInhalt"></div>
     </section>
 
     <!-- Team -->
     <section data-teil="team" hidden>
+      <h2 class="mit-hilfe" data-hilfe="team">Team</h2>
       <p>Wer verkauft, meldet sich an einem beliebigen Gerät mit dem <b>eigenen Code</b> an – so ist nachvollziehbar, wer im Einsatz war.
         Für eine gemeinsame Kasse einfach ein Mitglied „Kasse 1“ anlegen und dessen Code am Gerät verwenden.
         Codes erzeugen und drucken: <a href="#kassen">Mein Konto › Gruppen &amp; Teams</a> (Tool „Schülerfirma“).
@@ -404,20 +558,24 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
 
     <!-- Einstellungen -->
     <section data-teil="einstellungen" hidden>
+      <h2 class="mit-hilfe" data-hilfe="einstellungen">Einstellungen</h2>
       <form id="umbenennenForm" class="reihe" data-rolle="leitung">
         <label>Name <input id="firmaName" maxlength="60" required></label>
         <button class="knopf" type="submit">Speichern</button>
       </form>
-      <h2>Lehrkräfte und Rollen</h2>
-      <p class="leise"><b>Leitung</b>: alles, auch Lehrkräfte und Rollen · <b>Finanzen</b>: Einkauf, Auswertung, Export ·
+      <h3>Lehrkräfte<span data-funktion="rollen"> und Rollen</span></h3>
+      <p class="leise" data-funktion="rollen"><b>Leitung</b>: alles, auch Lehrkräfte und Rollen · <b>Finanzen</b>: Einkauf, Geld, Auswertung, Export ·
         <b>Verkauf</b>: Produkte, Gruppen, Lager, Einkauf · <b>Personal</b>: Team und Codes. Ansehen dürfen alle Lehrkräfte der Firma.
         Nur Konten mit @kgsschwarmstedt.de; Rollen ändert die Leitung.</p>
       <div class="scroll"><table class="tabelle" id="lehrkraefte"></table></div>
       <form id="kollegeForm" class="reihe" data-rolle="leitung">
         <label class="flex">E-Mail <input id="kollegeMail" type="email" placeholder="name@kgsschwarmstedt.de" required></label>
-        <button class="knopf" type="submit">Hinzufügen (Rolle Verkauf)</button>
+        <button class="knopf" type="submit">Hinzufügen</button>
       </form>
       <p id="kollegeFehler" class="fehler"></p>
+      <h3>Freigeschaltete Funktionen</h3>
+      <p class="leise">Welche Funktionen ihr nutzt, legt der Seiten-Admin fest. Im Hintergrund werden immer alle Daten gespeichert – wird später mehr freigeschaltet, ist nichts verloren.</p>
+      <ul id="freigeschaltet" class="freigeschaltet"></ul>
     </section>
   </section>
 </main>
@@ -435,8 +593,8 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
         <label>Foto <input id="pBild" type="file" accept="image/png,image/jpeg,image/webp,image/heic"></label>
         <button class="knopf klein" type="button" id="pBildWeg">Foto entfernen</button>
         <label>Seite an der Kasse <select id="pSeite"><option>1</option><option>2</option><option>3</option></select></label>
-        <label>Mindestbestand (leer = keine Warnung) <input id="pMindest" type="number" min="0" max="100000" inputmode="numeric"></label>
-        <label>Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
+        <label data-funktion="einkaufsliste">Mindestbestand (leer = keine Warnung) <input id="pMindest" type="number" min="0" max="100000" inputmode="numeric"></label>
+        <label data-funktion="ust">Umsatzsteuer <select id="pUst"><option value="0">0 % (steuerfrei / Kleinunternehmer)</option><option value="7">7 %</option><option value="19">19 %</option></select></label>
       </div>
     </div>
     <p id="pFehler" class="fehler"></p>
@@ -494,6 +652,25 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   <div class="dialog-knoepfe"><button class="knopf haupt" type="button" id="fotoZu">Schließen</button></div>
 </dialog>
 
+<!-- Funktionen freischalten (Seiten-Admin) -->
+<dialog id="funktionenDialog" class="dialog breit">
+  <h2 id="fnTitel">Funktionen freischalten</h2>
+  <div class="reihe">
+    <span class="leise">Vorgabe:</span>
+    <button type="button" class="knopf klein" data-stufe="1">Stufe 1</button>
+    <button type="button" class="knopf klein" data-stufe="2">bis Stufe 2</button>
+    <button type="button" class="knopf klein" data-stufe="3">bis Stufe 3</button>
+    <button type="button" class="knopf klein" data-stufe="4">alles</button>
+  </div>
+  <p id="fnMeldung" class="hinweis" hidden role="status"></p>
+  <div id="fnListe" class="fnliste"></div>
+  <p id="fnFehler" class="fehler"></p>
+  <div class="dialog-knoepfe">
+    <button class="knopf grau" type="button" id="fnAbbrechen">Abbrechen</button>
+    <button class="knopf haupt" type="button" id="fnSpeichern">Speichern</button>
+  </div>
+</dialog>
+
 <!-- Rückfrage (statt confirm) -->
 <dialog id="frageDialog" class="dialog">
   <p id="frageText"></p>
@@ -506,6 +683,81 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
 
 
 
+<script>
+/* Schülerfirma – Katalog der Funktionen, die der Seiten-Admin je Firma freischaltet.
+ * Im Hintergrund werden immer alle Daten gespeichert; die Freischaltung bestimmt nur, was die
+ * Lehrkräfte sehen und ausfüllen. „braucht“ = Voraussetzungen (werden beim Einschalten mitgeschaltet,
+ * beim Ausschalten werden abhängige Funktionen mit ausgeschaltet – jeweils mit Meldung).
+ * Wird auch von der Demo genutzt. */
+(function () {
+  'use strict';
+  const F = [
+    // Stufe 1 – Einfach
+    { id: 'produkte', stufe: 1, name: 'Produkte & Produktgruppen', text: 'Was verkauft wird – mit Foto, Preis und Farbe.', braucht: [] },
+    { id: 'kasse', stufe: 1, name: 'Kasse', text: 'Verkaufen am iPad; jede:r Verkäufer:in mit eigenem Code.', braucht: ['produkte'] },
+    { id: 'einkauf', stufe: 1, name: 'Einkauf eintragen', text: 'Wann, wo und für wie viel eingekauft wurde.', braucht: [] },
+    { id: 'uebersicht', stufe: 1, name: 'Übersicht „Wie läuft’s?“', text: 'Eingenommen, ausgegeben und was übrig bleibt.', braucht: [] },
+    { id: 'aufgaben', stufe: 1, name: 'Liste „Das ist noch zu tun“', text: 'Erinnert auf der Startseite an fehlende Einträge.', braucht: [] },
+    { id: 'assistent', stufe: 1, name: 'Assistenten', text: 'Führen Schritt für Schritt durch Einkauf und Tagesabschluss.', braucht: [] },
+    // Stufe 2 – Ordentlich
+    { id: 'beleg_foto', stufe: 2, name: 'Foto vom Kassenzettel', text: 'Beim Einkauf den Kassenzettel fotografieren.', braucht: ['einkauf'] },
+    { id: 'beleg_pflicht', stufe: 2, name: 'Foto ist Pflicht', text: 'Ein Einkauf lässt sich nur mit Foto speichern.', braucht: ['beleg_foto'] },
+    { id: 'rechnungsnummer', stufe: 2, name: 'Bon- bzw. Rechnungsnummer', text: 'Nummer vom Beleg eintragen – macht ihn wiederauffindbar.', braucht: ['einkauf'] },
+    { id: 'ausgabe_art', stufe: 2, name: 'Art der Ausgabe', text: 'Ware, Material, Ausstattung, Gebühren oder Sonstiges.', braucht: ['einkauf'] },
+    { id: 'tagesabschluss', stufe: 2, name: 'Tagesabschluss', text: 'Bargeld am Ende des Verkaufstags zählen und mit der Kasse vergleichen.', braucht: ['kasse'] },
+    { id: 'wechselgeld', stufe: 2, name: 'Wechselgeld & Entnahme', text: 'Anfangsbestand der Kasse und Geld, das herausgenommen wird.', braucht: ['tagesabschluss'] },
+    { id: 'verkaufszahlen', stufe: 2, name: 'Verkaufszahlen', text: 'Je Produkt, Tag und Verkäufer:in, sortierbar, mit Spitzenreitern.', braucht: ['kasse'] },
+    // Stufe 3 – Ware
+    { id: 'einkauf_produkte', stufe: 3, name: 'Produkte im Einkauf', text: 'Was genau, wie viele Stück, zu welchem Preis.', braucht: ['einkauf', 'produkte'] },
+    { id: 'lager', stufe: 3, name: 'Lagerbestand', text: 'Bestand = Eingekauft − Verkauft ± Korrekturen.', braucht: ['einkauf_produkte', 'kasse'] },
+    { id: 'einkaufsliste', stufe: 3, name: 'Mindestbestand & Einkaufsliste', text: 'Warnt, wenn etwas knapp wird, mit Mengenvorschlag.', braucht: ['lager'] },
+    { id: 'inventur', stufe: 3, name: 'Inventur & Korrekturen', text: 'Zählen, verdorben, Eigenverbrauch.', braucht: ['lager'] },
+    { id: 'bestand_kasse', stufe: 3, name: 'Bestand an der Kasse', text: '„noch 5“ bzw. „leer?“ auf den Kacheln.', braucht: ['einkaufsliste'] },
+    // Stufe 4 – Abschluss
+    { id: 'ust', stufe: 4, name: 'Umsatzsteuer je Produkt', text: 'Steuersatz 0, 7 oder 19 % hinterlegen.', braucht: ['produkte'] },
+    { id: 'export', stufe: 4, name: 'Export (CSV)', text: 'Verkäufe, Einkäufe und Tagesabschlüsse für Kassenwart oder Steuerberatung.', braucht: [] },
+    { id: 'jahresuebersicht', stufe: 4, name: 'Jahresübersicht', text: 'Einnahmen und Ausgaben nach Monat und Art der Ausgabe.', braucht: ['uebersicht'] },
+    // Personal
+    { id: 'team', stufe: 'P', name: 'Team & Codes', text: 'Verkäufer:innen sehen, Lerngruppen verknüpfen.', braucht: ['kasse'] },
+    { id: 'rollen', stufe: 'P', name: 'Rollen der Lehrkräfte', text: 'Leitung, Finanzen, Verkauf, Personal getrennt sichtbar und vergeben.', braucht: [] },
+    { id: 'schichtplan', stufe: 'P', name: 'Schichtplan', text: 'Wer verkauft wann? (in Arbeit)', braucht: ['team'], geplant: true }
+  ];
+  const STUFEN = { 1: 'Stufe 1 – Einfach', 2: 'Stufe 2 – Ordentlich', 3: 'Stufe 3 – Ware', 4: 'Stufe 4 – Abschluss', P: 'Personal' };
+  const nachId = Object.fromEntries(F.map((f) => [f.id, f]));
+  const name = (id) => (nachId[id] ? nachId[id].name : id);
+
+  // alle Voraussetzungen (rekursiv)
+  function voraussetzungen(id, seen = new Set()) {
+    (nachId[id] ? nachId[id].braucht : []).forEach((b) => { if (!seen.has(b)) { seen.add(b); voraussetzungen(b, seen); } });
+    return seen;
+  }
+  // alle Funktionen, die (rekursiv) auf id aufbauen
+  function abhaengige(id) {
+    return F.filter((f) => f.id !== id && voraussetzungen(f.id).has(id)).map((f) => f.id);
+  }
+  // Einschalten: liefert neue Liste und Meldung über mitgeschaltete Voraussetzungen
+  function einschalten(liste, id) {
+    const neu = new Set(liste); const fehlt = [...voraussetzungen(id)].filter((x) => !neu.has(x));
+    neu.add(id); fehlt.forEach((x) => neu.add(x));
+    return { liste: F.map((f) => f.id).filter((x) => neu.has(x)),
+      meldung: fehlt.length ? '„' + name(id) + '“ braucht ' + fehlt.map((x) => '„' + name(x) + '“').join(', ') + ' – wird mit eingeschaltet.' : '' };
+  }
+  function ausschalten(liste, id) {
+    const neu = new Set(liste); const mit = abhaengige(id).filter((x) => neu.has(x));
+    neu.delete(id); mit.forEach((x) => neu.delete(x));
+    return { liste: F.map((f) => f.id).filter((x) => neu.has(x)),
+      meldung: mit.length ? 'Ohne „' + name(id) + '“ gehen auch ' + mit.map((x) => '„' + name(x) + '“').join(', ') + ' nicht – wird mit ausgeschaltet.' : '' };
+  }
+  // Vorgabe „bis Stufe n“ (Personal: Team und Rollen ab Stufe 1 an, Schichtplan nicht; „Foto ist Pflicht“ nur einzeln)
+  function stufe(n) {
+    let l = F.filter((f) => typeof f.stufe === 'number' && f.stufe <= n && !f.geplant && f.id !== 'beleg_pflicht').map((f) => f.id);
+    l = l.concat(['team', 'rollen']);
+    return F.map((f) => f.id).filter((x) => l.includes(x));
+  }
+  window.SF_FUNKTIONEN = { liste: F, STUFEN, name, voraussetzungen, abhaengige, einschalten, ausschalten, stufe, nachId };
+})();
+
+</script>
 <script>
 /* Demo-Ersatz für /lib/lehrkram.js und den Server (Option "Development").
  * Simuliert Anmeldung, Datenbank-Funktionen (sf_*), Rollen und WLAN-Ausfall komplett im Browser.
@@ -537,7 +789,7 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(zeichen, 150, 128);
     return c.toDataURL('image/jpeg', 0.8);
   }
-  const DB = 'sf.demo.db.v3';
+  const DB = 'sf.demo.db.v4';
   const LEHRKRAEFTE = [
     { id: 'lk-1', email: 'b.wilke@beispiel.de', anzeigename: 'B. Wilke', rollen: ['leitung'] },
     { id: 'lk-2', email: 's.hansen@beispiel.de', anzeigename: 'S. Hansen', rollen: ['finanzen'] },
@@ -547,6 +799,15 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   const TEAM = ['Mia', 'Ben', 'Lea', 'Noah', 'Emma', 'Finn', 'Sofia', 'Paul', 'Hanna', 'Elias', 'Kasse 1'];
   const CODES = ['MIA4KP7Z', 'BEN8RT2Q', 'LEA3WX9M', 'NOAH5JD2', 'EMMA7HV4', 'FINN2ZK8', 'SOFI6QP3', 'PAUL9MW5', 'HANN4TX7', 'ELIA8BR2', 'KASSE1XY'];
 
+  // ein kleines Bild „Kassenzettel“ für die Beispieldaten
+  function kassenzettel() {
+    const c = document.createElement('canvas'); c.width = 240; c.height = 360; const g = c.getContext('2d');
+    g.fillStyle = '#e9e5dc'; g.fillRect(0, 0, 240, 360); g.fillStyle = '#fffdf7'; g.fillRect(30, 15, 180, 330);
+    g.fillStyle = '#333'; g.font = 'bold 15px sans-serif'; g.fillText('KASSENBON', 75, 45); g.font = '11px monospace';
+    for (let i = 0; i < 12; i++) { g.fillText('Artikel ' + (i + 1), 45, 75 + i * 18); g.fillText((Math.random() * 9 + 1).toFixed(2), 160, 75 + i * 18); }
+    g.font = 'bold 13px monospace'; g.fillText('SUMME', 45, 310); g.fillText('48,60', 155, 310);
+    return c.toDataURL('image/jpeg', 0.6);
+  }
   function startdaten() {
     let saat = 11; const zufall = () => (saat = (saat * 9301 + 49297) % 233280) / 233280;
     const G = [['Heißgetränke', '#6d4c41'], ['Kaltgetränke', '#1565c0'], ['Backwaren', '#e0a030'], ['Obst & Snacks', '#2e7d32'], ['Süßes', '#ad1457']]
@@ -601,10 +862,13 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     const verkauftZwischen = (pid, a, b) => belege.filter((v) => v.zeit >= a && v.zeit < b)
       .reduce((s, v) => s + v.positionen.filter((x) => x.produkt === pid).reduce((t, x) => t + x.menge, 0), 0);
     const einkaeufe = [];
-    const einkauf = (datum, laden, pos) => {
+    const zettel = kassenzettel();
+    let nr = 4180;
+    const einkauf = (datum, laden, pos, art, extra) => {
       const ps = pos.filter((x) => x.menge > 0);
-      if (ps.length) einkaeufe.push({ id: uuid(), datum: tag(datum), laden, notiz: '', bild: null, erstellt: new Date(datum).toISOString(),
-        positionen: ps, summe_cent: ps.reduce((s, x) => s + x.menge * x.preis_cent, 0) });
+      const s = ps.reduce((t, x) => t + x.menge * x.preis_cent, 0) + ((extra && extra.rest) || 0);
+      if (ps.length || (extra && extra.rest)) einkaeufe.push({ id: uuid(), datum: tag(datum), laden, notiz: (extra && extra.notiz) || '', bild: zettel, erstellt: new Date(datum).toISOString(),
+        positionen: ps, summe_cent: s, betrag_cent: s, art: art || 'ware', rechnungsnummer: String(nr++), von_email: 's.hansen@beispiel.de' });
     };
     const start = new Date(jetzt); start.setDate(start.getDate() - 29);
     einkauf(start, 'Großmarkt (Startbestand)', produkte.map((p) => ({ produkt: p.id, name: p.name, menge: p.mindestbestand * 3, preis_cent: p.ek })));
@@ -617,13 +881,32 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
       einkauf(mo, 'Bäckerei Sonnenschein', back.map((p) => ({ produkt: p.id, name: p.name, menge: menge(p), preis_cent: p.ek })));
       einkauf(new Date(mo.getTime() + 3600e3), 'Großmarkt', rest.map((p) => ({ produkt: p.id, name: p.name, menge: menge(p), preis_cent: p.ek + (w === 1 && p.name === 'Kaffee' ? 2 : 0) })));
     }
+    // Verbrauchsmaterial und eine Ausgabe ohne Foto/Art (zeigt „Das ist noch zu tun“)
+    const vor20 = new Date(jetzt); vor20.setDate(vor20.getDate() - 20);
+    einkauf(vor20, 'Drogeriemarkt', [], 'material', { rest: 1890, notiz: 'Becher, Servietten, Spülmittel' });
+    const vor3 = new Date(jetzt); vor3.setDate(vor3.getDate() - 3); vor3.setHours(15, 0, 0, 0);
+    einkaufs_ohne(vor3);
+    function einkaufs_ohne(d) { einkaeufe.push({ id: uuid(), datum: tag(d), laden: 'Supermarkt', notiz: '', bild: null, erstellt: d.toISOString(), positionen: [],
+      summe_cent: 1249, betrag_cent: 1249, art: null, rechnungsnummer: '', von_email: 't.krueger@beispiel.de' }); }
+    // Tagesabschlüsse für alle Verkaufstage bis vorgestern
+    const tage = [...new Set(belege.map((b) => tag(b.zeit)))].sort();
+    const abschluesse = []; let bleibt = 3000;
+    tage.slice(0, -2).forEach((t, i) => {
+      const ein = belege.filter((b) => tag(b.zeit) === t).reduce((s, b) => s + b.summe_cent, 0);
+      const diff = i % 7 === 3 ? -50 : i % 11 === 5 ? 20 : 0;
+      const gez = bleibt + ein + diff; const ent = gez - 3000;
+      abschluesse.push({ id: uuid(), datum: t, anfang_cent: bleibt, einnahmen_cent: ein, soll_cent: bleibt + ein, gezaehlt_cent: gez, entnommen_cent: ent,
+        notiz: diff < 0 ? 'vermutlich falsches Rückgeld' : diff > 0 ? 'Trinkgeld?' : '', zaehlung: {}, von: 's.hansen@beispiel.de', erstellt: new Date(t + 'T14:00').toISOString() });
+      bleibt = gez - ent;
+    });
     const vorWoche = new Date(jetzt); vorWoche.setDate(vorWoche.getDate() - 6); vorWoche.setHours(14, 0, 0, 0);
     const lagerbuchungen = [
       { id: uuid(), produkt: produkte[9].id, menge: -3, grund: 'verdorben', notiz: 'vom Vortag, nicht mehr verkauft', zeit: vorWoche.toISOString() },
       { id: uuid(), produkt: produkte[13].id, menge: -2, grund: 'eigenverbrauch', notiz: 'Probe für das neue Rezept', zeit: vorWoche.toISOString() }];
     produkte.forEach((p) => { delete p.ek; delete p.beliebt; });
     return { firma: { id: 'demo-willi', name: 'Willis Café' }, lehrkraefte: LEHRKRAEFTE, gruppen: G, produkte, einkaeufe, belege, lagerbuchungen,
-      lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true }] };
+      lerngruppen: [gruppeTeam, gruppeKlasse], verknuepft: ['lg-team'], abschluesse,
+      funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(2) : [], andereFirmen: [{ id: 'demo-kiosk', name: 'Pausenkiosk Oberstufe', lehrkraefte: [{ email: 'k.meyer@beispiel.de', rollen: ['finanzen'] }], gruppen: 1, belege: 0, ohne_leitung: true, funktionen: window.SF_FUNKTIONEN ? window.SF_FUNKTIONEN.stufe(1) : [] }] };
   }
   let db = lies(DB, null);
   if (!db) { db = startdaten(); schreib(DB, db); }
@@ -693,7 +976,7 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     sf_kasse_start: () => {
       const v = verkaeufer().find((m) => m.zugang === zugang.get().id);
       if (!v || !v.aktiv) throw new Error('Dieser Code gehört zu keiner Schülerfirma oder ist gesperrt.');
-      return { firma: db.firma, kasse: { id: v.zugang, name: v.alias },
+      return { firma: db.firma, kasse: { id: v.zugang, name: v.alias }, funktionen: db.funktionen,
         produkte: db.produkte.filter((p) => p.aktiv).sort(sortP).map(pjson),
         gruppen: db.gruppen.slice().sort((a, b) => a.position - b.position), stand: new Date().toISOString() };
     },
@@ -722,7 +1005,30 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     },
     // ----- Verwaltung -----
     sf_l_start: () => ({ darf: true, admin: ansicht === 'admin',
-      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch() }] : [] }),
+      firmen: rollenIch().length ? [{ id: db.firma.id, name: db.firma.name, rollen: rollenIch(), funktionen: db.funktionen }] : [] }),
+    sf_a_funktionen: ({ p_firma, p_funktionen }) => {
+      if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
+      if (p_firma === db.firma.id) db.funktionen = p_funktionen; else { const f = db.andereFirmen.find((x) => x.id === p_firma); if (f) f.funktionen = p_funktionen; }
+      sichern();
+    },
+    sf_l_tagesabschluss_vorschlag: ({ p_datum }) => {
+      pruefen();
+      const ein = db.belege.filter((b) => tag(b.zeit) === p_datum).reduce((s, b) => s + b.summe_cent, 0);
+      const vorher = db.abschluesse.filter((a) => a.datum < p_datum).sort((a, b) => (a.datum < b.datum ? 1 : -1))[0];
+      const erledigt = new Set(db.abschluesse.map((a) => a.datum));
+      const offen = [...new Set(db.belege.map((b) => tag(b.zeit)))].filter((t) => !erledigt.has(t) && t >= tag(Date.now() - 14 * 864e5)).sort().reverse();
+      return { datum: p_datum, einnahmen_cent: ein, anfang_cent: vorher ? vorher.gezaehlt_cent - vorher.entnommen_cent : 0, offen, vorhanden: erledigt.has(p_datum) };
+    },
+    sf_l_tagesabschluss_speichern: ({ p_daten: d }) => {
+      pruefen(['finanzen', 'verkauf']);
+      if (d.gezaehlt_cent == null || d.gezaehlt_cent < 0) throw new Error('Bitte das gezählte Geld angeben.');
+      const ein = db.belege.filter((b) => tag(b.zeit) === d.datum).reduce((s, b) => s + b.summe_cent, 0);
+      db.abschluesse = db.abschluesse.filter((a) => a.datum !== d.datum);
+      db.abschluesse.push({ id: uuid(), datum: d.datum, anfang_cent: d.anfang_cent || 0, einnahmen_cent: ein, soll_cent: (d.anfang_cent || 0) + ein, gezaehlt_cent: d.gezaehlt_cent,
+        entnommen_cent: d.entnommen_cent || 0, notiz: d.notiz || '', zaehlung: d.zaehlung || {}, von: ichLk().email, erstellt: new Date().toISOString() });
+      sichern();
+    },
+    sf_l_tagesabschluesse: ({ p_von, p_bis }) => { pruefen(); return db.abschluesse.filter((a) => a.datum >= p_von && a.datum <= p_bis).sort((a, b) => (a.datum < b.datum ? 1 : -1)); },
     sf_l_firma_umbenennen: ({ p_name }) => { pruefen(['leitung']); db.firma.name = p_name.trim(); sichern(); },
     sf_l_lehrkraefte: () => { pruefen(); return db.lehrkraefte.map((l) => ({ nutzer: l.id, email: l.email, anzeigename: l.anzeigename, rollen: l.rollen, ich: l.id === ichLk().id })); },
     sf_l_lehrkraft_setzen: ({ p_email, p_rollen }) => { pruefen(['leitung']); lehrkraftSetzen(p_email, p_rollen); },
@@ -761,10 +1067,12 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     sf_l_lager: ({ p_tage }) => { pruefen(); return lagerListe(p_tage || 14); },
     sf_l_einkauf_speichern: ({ p_daten: d }) => {
       pruefen(['finanzen', 'verkauf']);
-      if (!d.positionen || !d.positionen.length) throw new Error('Der Einkauf braucht mindestens ein Produkt.');
-      const pos = d.positionen.map((x) => { const p = db.produkte.find((y) => y.id === x.produkt); if (!p) throw new Error('Produkt nicht gefunden.'); return { produkt: p.id, name: p.name, menge: x.menge, preis_cent: x.preis_cent }; });
+      const pos = (d.positionen || []).map((x) => { const p = db.produkte.find((y) => y.id === x.produkt); if (!p) throw new Error('Produkt nicht gefunden.'); return { produkt: p.id, name: p.name, menge: x.menge, preis_cent: x.preis_cent }; });
+      const ps = pos.reduce((s, x) => s + x.menge * x.preis_cent, 0);
+      const betrag = d.betrag_cent != null && d.betrag_cent !== '' ? +d.betrag_cent : ps;
+      if (!(betrag > 0)) throw new Error('Bitte den Betrag des Einkaufs angeben.');
       const e = { id: uuid(), datum: d.datum || tag(Date.now()), laden: d.laden || '', notiz: d.notiz || '', bild: d.bild || null, erstellt: new Date().toISOString(), positionen: pos,
-        summe_cent: pos.reduce((s, x) => s + x.menge * x.preis_cent, 0) };
+        summe_cent: betrag, betrag_cent: betrag, art: d.art || null, rechnungsnummer: d.rechnungsnummer || '', von_email: ichLk().email };
       db.einkaeufe.push(e); sichern(); return e.id;
     },
     sf_l_einkaeufe: ({ p_von, p_bis }) => { pruefen(); return db.einkaeufe.filter((e) => e.datum >= p_von && e.datum <= p_bis)
@@ -828,12 +1136,12 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     // ----- Seiten-Admin -----
     sf_a_firmen: () => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
-      return [{ id: db.firma.id, name: db.firma.name, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })), gruppen: db.verknuepft.length,
+      return [{ id: db.firma.id, name: db.firma.name, funktionen: db.funktionen, lehrkraefte: db.lehrkraefte.map((l) => ({ email: l.email, rollen: l.rollen })), gruppen: db.verknuepft.length,
         belege: db.belege.length, ohne_leitung: !db.lehrkraefte.some((l) => l.rollen.includes('leitung')) }].concat(db.andereFirmen);
     },
     sf_a_firma_anlegen: ({ p_name, p_leitung }) => {
       if (ansicht !== 'admin') throw new Error('Nur für Seiten-Admins.');
-      db.andereFirmen.push({ id: uuid(), name: p_name.trim(), lehrkraefte: [{ email: p_leitung.trim().toLowerCase(), rollen: ['leitung'] }], gruppen: 0, belege: 0 });
+      db.andereFirmen.push({ id: uuid(), name: p_name.trim(), lehrkraefte: [{ email: p_leitung.trim().toLowerCase(), rollen: ['leitung'] }], gruppen: 0, belege: 0, funktionen: window.SF_FUNKTIONEN.stufe(1) });
       sichern();
     },
     sf_a_lehrkraft: ({ p_firma, p_email, p_rollen }) => {
@@ -938,6 +1246,207 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
 
 </script>
 <script>
+/* Schülerfirma – Hilfen zu jeder Seite.
+ * Jedes Element mit data-hilfe="schluessel" bekommt einen runden „?“-Knopf; er öffnet die Erklärung
+ * (Was ist das? Warum? So geht’s, Beispiel). */
+(function () {
+  'use strict';
+  const H = {
+    start: {
+      titel: 'Startseite',
+      was: 'Hier siehst du auf einen Blick, wie es eurer Schülerfirma geht, und was als Nächstes zu tun ist.',
+      warum: 'Niemand muss sich alles merken: Die Liste „Das ist noch zu tun“ erinnert an fehlende Einträge, zum Beispiel einen Tagesabschluss oder ein fehlendes Foto vom Kassenzettel.',
+      schritte: ['Die großen Knöpfe führen direkt zu den häufigsten Aufgaben.', 'Punkte auf der Liste antippen – du landest an der richtigen Stelle.', 'Ist die Liste leer, ist alles erledigt.'],
+      beispiel: 'Nach der großen Pause: „Tagesabschluss machen“ antippen und dem Assistenten folgen.'
+    },
+    einkauf: {
+      titel: 'Einkauf eintragen',
+      was: 'Jeder Einkauf für die Schülerfirma wird hier eingetragen – auch kleine Beträge, auch wenn jemand privat vorgestreckt hat.',
+      warum: 'Nur so lässt sich später sagen, ob die Firma Gewinn macht. Für Abrechnung und Steuer muss zu jeder Ausgabe ein Beleg (Kassenzettel) vorhanden sein.',
+      schritte: ['„Einkauf eintragen“ antippen – der Assistent fragt nacheinander Datum, Laden und Betrag.', 'Den Kassenzettel danach aufbewahren (Ordner „Schülerfirma“, nach Datum sortiert).', 'Falsch eingetragen? In der Liste löschen und neu eintragen.'],
+      beispiel: 'Am Montag bei der Bäckerei 48,60 € bezahlt: Datum Montag, Laden „Bäckerei“, Betrag 48,60 €.'
+    },
+    tagesabschluss: {
+      titel: 'Tagesabschluss',
+      was: 'Am Ende eines Verkaufstags wird das Bargeld in der Kasse gezählt und mit dem verglichen, was die iPads verkauft haben.',
+      warum: 'So fallen Fehler sofort auf (falsches Rückgeld, vergessener Storno) und nicht erst am Jahresende. Für eine ordentliche Kassenführung muss das Bargeld regelmäßig gezählt werden.',
+      schritte: ['„Tagesabschluss machen“ antippen.', 'Den Tag wählen, dann das Geld zählen – Münzen und Scheine einzeln eintippen oder die Summe.', 'Weicht das Geld ab, kurz notieren, woran es liegen könnte.'],
+      beispiel: 'Morgens 30 € Wechselgeld, verkauft wurde für 86,40 €. In der Kasse sollten also 116,40 € liegen.'
+    },
+    produkte: {
+      titel: 'Produkte & Produktgruppen',
+      was: 'Alles, was an der Kasse verkauft wird. Jedes Produkt hat einen Preis, am besten ein Foto, und gehört zu einer Gruppe.',
+      warum: 'Die Kasse zeigt genau diese Kacheln. Die Farbe der Gruppe hilft den Verkäufer:innen, schnell das Richtige zu finden.',
+      schritte: ['„+ Produkt“: Name, Preis, Gruppe, Foto.', 'Reihenfolge mit ◀ ▶ ändern – so wie es an der Kasse stehen soll.', 'Preisänderungen gelten nur für neue Verkäufe.'],
+      beispiel: 'Gruppe „Heißgetränke“ (braun) mit Kaffee 1,00 € und Kakao 1,20 €.'
+    },
+    lager: {
+      titel: 'Lager',
+      was: 'Zeigt, wie viel von jedem Produkt noch da sein müsste: eingekauft minus verkauft, korrigiert durch Zählungen.',
+      warum: 'So wisst ihr, was nachgekauft werden muss, und merkt, wenn Ware verschwindet oder verdirbt.',
+      schritte: ['Rot/gelb = knapp; die Einkaufsliste schlägt Mengen vor.', 'Ab und zu „Inventur“: wirklich zählen und eintragen.', 'Verdorbenes über „±“ ausbuchen.'],
+      beispiel: '48 Brezeln eingekauft, 41 verkauft → Bestand 7. Gezählt werden 5 → Inventur trägt −2 ein.'
+    },
+    auswertung: {
+      titel: 'Auswertung',
+      was: 'Einnahmen, Ausgaben und Verkaufszahlen für einen frei wählbaren Zeitraum.',
+      warum: 'Damit ihr seht, was sich lohnt: Welche Produkte bringen am meisten Gewinn, an welchen Tagen läuft es gut?',
+      schritte: ['Zeitraum wählen (Heute, Woche, Monat, Jahr).', 'Auf eine Spaltenüberschrift tippen sortiert die Tabelle – noch einmal tippen dreht die Reihenfolge um.', 'Spitzenreiter = Produkte mit dem meisten Gewinn (Verkaufspreis − Einkaufspreis) × Stückzahl.'],
+      beispiel: 'Cappuccino bringt pro Stück 1,15 € Gewinn, Wasser nur 0,40 € – Cappuccino steht weiter oben.'
+    },
+    team: {
+      titel: 'Team',
+      was: 'Die Schüler:innen, die verkaufen. Jede Person hat einen eigenen Code und meldet sich damit an der Kasse an.',
+      warum: 'So ist nachvollziehbar, wer wann verkauft hat – wichtig, wenn Geld fehlt oder etwas schiefgeht.',
+      schritte: ['Unter „Mein Konto › Gruppen & Teams“ eine Gruppe mit den Vornamen anlegen und Codes drucken.', 'Die Gruppe hier verknüpfen.', 'Für eine gemeinsame Kasse ein Mitglied „Kasse 1“ anlegen.'],
+      beispiel: 'Mia meldet sich mit ihrem Code an, verkauft in der Pause und tippt am Ende „Abmelden“.'
+    },
+    einstellungen: {
+      titel: 'Einstellungen',
+      was: 'Name der Firma und welche Lehrkräfte mit welcher Rolle mitarbeiten.',
+      warum: 'Jede Rolle sieht nur die Knöpfe, die sie braucht – das macht es übersichtlich.',
+      schritte: ['Leitung: alles.', 'Finanzen: Einkauf, Geld, Auswertung.', 'Verkauf: Produkte, Lager, Einkauf.', 'Personal: Team und Codes.'],
+      beispiel: 'Frau Hansen kümmert sich ums Geld → Rolle Finanzen.'
+    },
+    funktionen: {
+      titel: 'Funktionen freischalten (Seiten-Admin)',
+      was: 'Hier legst du fest, welche Funktionen die Lehrkräfte dieser Firma sehen. Gespeichert werden im Hintergrund immer alle Daten.',
+      warum: 'Neue Teams starten einfach (Stufe 1) und bekommen mehr, sobald sie sicher sind – ohne dass Daten neu erfasst werden müssen.',
+      schritte: ['Eine Stufe als Vorgabe wählen oder einzelne Häkchen setzen.', 'Braucht eine Funktion eine andere, wird diese mit eingeschaltet (mit Meldung).', 'Speichern – die Lehrkräfte sehen die Änderung beim nächsten Öffnen.'],
+      beispiel: '„Lagerbestand“ einschalten schaltet „Produkte im Einkauf“ mit ein.'
+    }
+  };
+
+  let dialog;
+  function oeffnen(schluessel) {
+    const h = H[schluessel]; if (!h) return;
+    if (!dialog) {
+      dialog = document.createElement('dialog'); dialog.className = 'dialog hilfe-dialog'; dialog.setAttribute('aria-labelledby', 'hilfeTitel');
+      document.body.append(dialog);
+    }
+    dialog.textContent = '';
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+    dialog.append(el('h2', '', h.titel));
+    dialog.lastChild.id = 'hilfeTitel';
+    dialog.append(el('h3', '', 'Was ist das?'), el('p', '', h.was), el('h3', '', 'Warum?'), el('p', '', h.warum), el('h3', '', 'So geht’s'));
+    const ol = el('ol'); h.schritte.forEach((s) => ol.append(el('li', '', s))); dialog.append(ol);
+    if (h.beispiel) { const b = el('p', 'beispiel'); b.append(el('b', '', 'Beispiel: '), document.createTextNode(h.beispiel)); dialog.append(b); }
+    const k = el('div', 'dialog-knoepfe'); const z = el('button', 'knopf haupt', 'Verstanden'); z.type = 'button'; z.onclick = () => dialog.close(); k.append(z);
+    dialog.append(k);
+    dialog.showModal();
+  }
+  function knoepfeSetzen(wurzel) {
+    (wurzel || document).querySelectorAll('[data-hilfe]').forEach((e) => {
+      if (e.querySelector(':scope > .hilfe-knopf')) return;
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'hilfe-knopf'; b.textContent = '?';
+      b.setAttribute('aria-label', 'Hilfe: ' + (H[e.dataset.hilfe] ? H[e.dataset.hilfe].titel : ''));
+      b.onclick = (ev) => { ev.stopPropagation(); oeffnen(e.dataset.hilfe); };
+      e.append(b);
+    });
+  }
+  window.SfHilfe = { oeffnen, knoepfeSetzen, texte: H };
+})();
+
+/* Schülerfirma – sortierbare Tabellen.
+ * SfTabelle.sortierbar(table, { spalte, richtung: 'auf'|'ab' }): Klick auf eine Spaltenüberschrift sortiert
+ * aufsteigend, erneuter Klick absteigend. Zahlen/Daten: Zellen mit data-wert (Zahl); sonst Text (deutsch, A–Z).
+ * Zellen ohne Wert (leer, „–“) stehen immer unten; Zeilen mit Klasse summe-zeile bleiben am Ende. */
+(function () {
+  'use strict';
+  function wert(zelle) {
+    if (!zelle) return null;
+    if (zelle.dataset.wert != null && zelle.dataset.wert !== '') return Number(zelle.dataset.wert);
+    const t = zelle.textContent.trim();
+    return t === '' || t === '–' ? null : t;
+  }
+  function sortierbar(table, start) {
+    const kopf = table.tHead && table.tHead.rows[0]; if (!kopf) return;
+    const sortiere = (th, i, auf) => {
+      [...kopf.cells].forEach((x) => x.removeAttribute('aria-sort'));
+      th.setAttribute('aria-sort', auf ? 'ascending' : 'descending');
+      const tb = table.tBodies[0];
+      const zeilen = [...tb.rows].filter((r) => !r.classList.contains('summe-zeile'));
+      const fest = [...tb.rows].filter((r) => r.classList.contains('summe-zeile'));
+      zeilen.sort((a, b) => {
+        const x = wert(a.cells[i]); const y = wert(b.cells[i]);
+        if (x === null && y === null) return 0; if (x === null) return 1; if (y === null) return -1;
+        const v = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), 'de', { numeric: true });
+        return auf ? v : -v;
+      });
+      zeilen.concat(fest).forEach((r) => tb.append(r));
+    };
+    [...kopf.cells].forEach((th, i) => {
+      if (th.dataset.nichtSortieren != null || !th.textContent.trim()) return;
+      th.classList.add('sortierbar'); th.tabIndex = 0; th.title = 'Zum Sortieren tippen';
+      const klick = () => sortiere(th, i, th.getAttribute('aria-sort') !== 'ascending');
+      th.onclick = klick;
+      th.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); klick(); } };
+      if (start && start.spalte === i) sortiere(th, i, start.richtung !== 'ab');
+    });
+  }
+  window.SfTabelle = { sortierbar };
+})();
+
+/* Schülerfirma – Assistent: führt Schritt für Schritt durch einen Vorgang (eine Frage pro Bildschirm).
+ * SfAssistent.starten({ titel, schritte: [{ titel, hinweis, wenn(d), zeigen(box, d), pruefen(d) → Fehlertext|null }],
+ *                       daten, speichern(d) → Promise<Text für die Erfolgsmeldung> })
+ * Schritte mit wenn(d) === false werden übersprungen. */
+(function () {
+  'use strict';
+  let dlg;
+  const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  function bauen() {
+    dlg = el('dialog', 'dialog assistent'); dlg.setAttribute('aria-labelledby', 'asTitel');
+    dlg.innerHTML = '<div class="as-kopf"><span id="asVorgang" class="leise"></span><span id="asSchritt" class="leise"></span></div>'
+      + '<div class="as-balken"><div id="asFortschritt"></div></div>'
+      + '<h2 id="asTitel"></h2><p id="asHinweis" class="leise"></p><div id="asInhalt" class="as-inhalt"></div><p id="asFehler" class="fehler" role="alert"></p>'
+      + '<div class="dialog-knoepfe"><button type="button" class="knopf grau" id="asAbbrechen">Abbrechen</button><span class="platz"></span>'
+      + '<button type="button" class="knopf" id="asZurueck">Zurück</button><button type="button" class="knopf haupt gross" id="asWeiter">Weiter</button></div>';
+    document.body.append(dlg);
+  }
+  function starten(cfg) {
+    if (!dlg) bauen();
+    const d = cfg.daten || {};
+    const $ = (id) => dlg.querySelector('#' + id);
+    let i = 0;
+    const aktiv = () => cfg.schritte.filter((s) => !s.wenn || s.wenn(d));
+    function zeigen() {
+      const liste = aktiv(); const s = liste[i];
+      $('asVorgang').textContent = cfg.titel;
+      $('asSchritt').textContent = 'Schritt ' + (i + 1) + ' von ' + liste.length;
+      $('asFortschritt').style.width = ((i + 1) / liste.length * 100) + '%';
+      $('asTitel').textContent = s.titel;
+      $('asHinweis').textContent = s.hinweis || ''; $('asHinweis').hidden = !s.hinweis;
+      $('asFehler').textContent = '';
+      const box = $('asInhalt'); box.textContent = '';
+      s.zeigen(box, d, () => weiter());
+      $('asZurueck').hidden = i === 0;
+      $('asWeiter').textContent = i === liste.length - 1 ? (cfg.speichernText || 'Speichern') : 'Weiter';
+      const f = box.querySelector('input, select, textarea, button'); if (f && f.focus) setTimeout(() => f.focus(), 30);
+    }
+    async function weiter() {
+      const liste = aktiv(); const s = liste[i];
+      const fehler = s.pruefen ? s.pruefen(d) : null;
+      if (fehler) { $('asFehler').textContent = fehler; return; }
+      if (i < liste.length - 1) { i++; zeigen(); return; }
+      $('asWeiter').disabled = true;
+      try {
+        const text = await cfg.speichern(d);
+        dlg.close();
+        if (cfg.fertig) cfg.fertig(text);
+      } catch (e) { $('asFehler').textContent = e.message; }
+      finally { $('asWeiter').disabled = false; }
+    }
+    $('asWeiter').onclick = weiter;
+    $('asZurueck').onclick = () => { if (i > 0) { i--; zeigen(); } };
+    $('asAbbrechen').onclick = () => dlg.close();
+    dlg.onkeydown = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'file') { e.preventDefault(); weiter(); } };
+    zeigen();
+    dlg.showModal();
+  }
+  window.SfAssistent = { starten };
+})();
+
 /* Schülerfirma – Verwaltung für Lehrkräfte (nur KGS-Konten)
  * Reiter: Produkte (mit Produktgruppen), Lager, Einkauf, Auswertung, Team, Einstellungen.
  * Rollen: leitung (alles), finanzen, verkauf, personal – Bedienelemente mit data-rolle; der Server prüft zusätzlich. */
@@ -957,6 +1466,18 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   const ROLLEN = [['leitung', 'Leitung'], ['finanzen', 'Finanzen'], ['verkauf', 'Verkauf'], ['personal', 'Personal']];
   const darf = (...r) => !!firma && (firma.rollen.includes('leitung') || r.some((x) => firma.rollen.includes(x)));
   const rolle = (e, r) => { e.dataset.rolle = r; return e; };
+  // Freischaltungen (Seiten-Admin): hat('lager') usw.; Elemente mit data-funktion="a b" sind sichtbar, wenn eine davon an ist
+  const hat = (f) => !!firma && (firma.funktionen || []).includes(f);
+  function sichtbarkeit(wurzel) {
+    (wurzel || document).querySelectorAll('[data-funktion]').forEach((e) => e.classList.toggle('aus-fn', !e.dataset.funktion.split(' ').some(hat)));
+  }
+  let aktuellerReiter = 'start';
+  let mTimer;
+  function melden(text) {
+    let m = document.getElementById('meldung');
+    if (!m) { m = el('div', 'meldung'); m.id = 'meldung'; m.setAttribute('role', 'status'); document.body.append(m); }
+    m.textContent = text; m.classList.add('an'); clearTimeout(mTimer); mTimer = setTimeout(() => m.classList.remove('an'), 2600);
+  }
 
   let start = null;        // { darf, firmen }
   let firma = null;        // gewählte Firma
@@ -1032,6 +1553,7 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     }
     $('admin').hidden = !start.admin;
     if (start.admin) adminLaden();
+    SfHilfe.knoepfeSetzen();
     if (!start.firmen.length) {
       if (start.admin) { $('hinweis').hidden = true; $('firma').hidden = true; return; }
       hinweis([el('h1', '', 'Noch keiner Schülerfirma zugeordnet'),
@@ -1050,10 +1572,12 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     $('firmaTitel').textContent = firma.name;
     $('firmaName').value = firma.name;
     ROLLEN.forEach(([r]) => document.body.classList.toggle('r-' + r, firma.rollen.includes(r)));
+    sichtbarkeit();
+    SfHilfe.knoepfeSetzen();
     const rb = $('meineRollen'); rb.textContent = '';
     ROLLEN.filter(([r]) => firma.rollen.includes(r)).forEach(([, n]) => rb.append(el('span', 'rolle', n)));
     produkte = []; gruppen = []; lager = null;
-    reiterZeigen(location.hash.slice(1) || 'produkte');
+    reiterZeigen(location.hash.slice(1) || 'start');
   }
   $('firmaWahl').onchange = () => laden($('firmaWahl').value);
 
@@ -1085,10 +1609,50 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
           laden(firma && firma.id);
         } catch (err) { f2.textContent = err.message; }
       };
-      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2);
+      const fk = el('button', 'knopf', 'Funktionen freischalten (' + (f.funktionen || []).length + ' an)'); fk.type = 'button'; fk.onclick = () => funktionenOeffnen(f);
+      d.append(form, el('p', 'leise', 'Ohne Häkchen = aus der Firma entfernen.'), f2, fk);
       box.append(d);
     });
   }
+  // ---------- Seiten-Admin: Funktionen freischalten ----------
+  let fnFirma = null; let fnListe = [];
+  function funktionenOeffnen(f) {
+    fnFirma = f; fnListe = (f.funktionen || []).slice();
+    $('fnTitel').textContent = 'Funktionen für „' + f.name + '“';
+    $('fnMeldung').hidden = true; $('fnFehler').textContent = '';
+    funktionenZeichnen();
+    $('funktionenDialog').showModal();
+  }
+  function fnMelden(t) { $('fnMeldung').textContent = t; $('fnMeldung').hidden = !t; }
+  function funktionenZeichnen() {
+    const box = $('fnListe'); box.textContent = '';
+    const K = SF_FUNKTIONEN;
+    Object.keys(K.STUFEN).forEach((s) => {
+      const teil = el('fieldset', 'fnstufe'); teil.append(el('legend', '', K.STUFEN[s]));
+      K.liste.filter((f) => String(f.stufe) === s).forEach((f) => {
+        const lab = el('label', 'fn' + (f.geplant ? ' geplant' : ''));
+        const c = el('input'); c.type = 'checkbox'; c.checked = fnListe.includes(f.id); c.disabled = !!f.geplant;
+        c.onchange = () => {
+          const r = c.checked ? K.einschalten(fnListe, f.id) : K.ausschalten(fnListe, f.id);
+          fnListe = r.liste; fnMelden(r.meldung); funktionenZeichnen();
+        };
+        const t = el('span', 'fntext'); t.append(el('b', '', f.name), el('span', 'leise', f.text));
+        if (f.braucht.length) t.append(el('span', 'braucht', 'braucht: ' + f.braucht.map(K.name).join(', ')));
+        lab.append(c, t); teil.append(lab);
+      });
+      box.append(teil);
+    });
+  }
+  document.querySelectorAll('#funktionenDialog [data-stufe]').forEach((b) => {
+    b.onclick = () => { fnListe = SF_FUNKTIONEN.stufe(+b.dataset.stufe); fnMelden('Vorgabe ' + b.textContent + ' gewählt – einzelne Häkchen kannst du danach noch ändern.'); funktionenZeichnen(); };
+  });
+  $('fnAbbrechen').onclick = () => $('funktionenDialog').close();
+  $('fnSpeichern').onclick = async () => {
+    try {
+      await rpc('sf_a_funktionen', { p_firma: fnFirma.id, p_funktionen: fnListe });
+      $('funktionenDialog').close(); laden(firma && firma.id);
+    } catch (e) { $('fnFehler').textContent = e.message; }
+  };
   $('adminNeu').onsubmit = async (e) => {
     e.preventDefault(); $('adminFehler').textContent = '';
     try {
@@ -1099,9 +1663,11 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   };
 
   // ---------- Reiter ----------
-  const REITER = { produkte: produkteLaden, lager: lagerLaden, einkauf: einkaufReiter, auswertung: auswerten, team: teamLaden, einstellungen: lehrkraefteLaden };
+  const REITER = { start: startLaden, produkte: produkteLaden, lager: lagerLaden, einkauf: einkaufReiter, geld: geldLaden, auswertung: auswerten, team: teamLaden, einstellungen: lehrkraefteLaden };
   function reiterZeigen(name) {
-    if (!REITER[name]) name = 'produkte';
+    const knopf = document.querySelector('.reiter [data-reiter="' + name + '"]');
+    if (!REITER[name] || !knopf || knopf.classList.contains('aus-fn')) name = 'start';
+    aktuellerReiter = name;
     document.querySelectorAll('.reiter button').forEach((b) => b.setAttribute('aria-selected', b.dataset.reiter === name));
     document.querySelectorAll('[data-teil]').forEach((s) => { s.hidden = s.dataset.teil !== name; });
     history.replaceState(null, '', '#' + name);
@@ -1306,8 +1872,8 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: +$('lagerTage').value }); }
     catch (e) { t.textContent = e.message; return; }
     lagerZeichnen();
-    einkaufslisteZeichnen();
-    korrekturenLaden();
+    if (hat('einkaufsliste')) einkaufslisteZeichnen();
+    if (hat('inventur')) korrekturenLaden();
   }
   $('lagerTage').onchange = lagerLaden;
 
@@ -1321,40 +1887,46 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   function lagerZeichnen() {
     const t = $('lagerTabelle'); t.textContent = '';
     $('lagerHinweis').textContent = lager.verkaufstage
-      ? 'In den letzten ' + lager.tage + ' Tagen wurde an ' + lager.verkaufstage + ' Tag(en) verkauft. „Je Tag“ ist der Schnitt dieser Verkaufstage, „reicht“ zählt Verkaufstage.'
+      ? 'In den letzten ' + lager.tage + ' Tagen wurde an ' + lager.verkaufstage + ' Tag(en) verkauft. „Je Tag“ ist der Schnitt dieser Verkaufstage, „reicht“ zählt Verkaufstage. Spaltenüberschrift antippen zum Sortieren.'
       : 'In den letzten ' + lager.tage + ' Tagen wurde nichts verkauft.';
+    const mitMindest = hat('einkaufsliste'); const mitKorrektur = hat('inventur');
     const kopf = t.createTHead().insertRow();
     const spalten = inventur ? ['Produkt', 'Bestand laut Liste', 'Gezählt']
-      : ['Produkt', 'Bestand', 'Mindest', 'Verkauft', 'Je Tag', 'Reicht', 'EK Ø', 'VK', 'Gewinn/Stk.', ''];
+      : ['Produkt', 'Bestand'].concat(mitMindest ? ['Mindest'] : []).concat(['Verkauft', 'Je Tag', 'Reicht', 'EK Ø', 'VK', 'Gewinn/Stk.']).concat(mitKorrektur ? [''] : []);
     spalten.forEach((x, i) => kopf.append(el('th', i ? 'z' : '', x)));
     const tb = t.createTBody();
     lager.produkte.forEach((p) => {
       const r = tb.insertRow();
-      if (!inventur && knapp(p)) r.className = p.bestand <= 0 ? 'leer' : 'knapp';
+      if (!inventur && mitMindest && knapp(p)) r.className = p.bestand <= 0 ? 'leer' : 'knapp';
       const c0 = r.insertCell(); const dot = el('span', 'punkt'); dot.style.background = p.farbe || STANDARDFARBE;
       c0.append(dot, document.createTextNode(p.name));
       if (p.gruppe_name) c0.append(el('span', 'leise', ' · ' + p.gruppe_name));
-      const zelle = (v) => { const c = r.insertCell(); c.className = 'z'; c.textContent = v; return c; };
+      const zelle = (v, w) => { const c = r.insertCell(); c.className = 'z'; c.textContent = v; if (w != null) c.dataset.wert = w; return c; };
       if (inventur) {
-        zelle(p.bestand == null ? '–' : p.bestand);
+        zelle(p.bestand == null ? '–' : p.bestand, p.bestand);
         const c = zelle(''); const i = el('input'); i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; i.dataset.produkt = p.id;
         i.placeholder = p.bestand == null ? '' : String(Math.max(p.bestand, 0)); i.setAttribute('aria-label', 'Gezählt ' + p.name);
         c.append(i);
         return;
       }
-      zelle(p.bestand == null ? '–' : p.bestand);
-      zelle(p.mindestbestand == null ? '' : p.mindestbestand);
-      zelle(p.verkauft);
-      zelle(p.je_tag ? String(p.je_tag).replace('.', ',') : '0');
-      zelle(reichweite(p));
-      zelle(p.ek_cent == null ? '–' : euro(p.ek_cent));
-      zelle(euro(p.preis_cent));
-      zelle(p.ek_cent == null ? '–' : euro(p.preis_cent - p.ek_cent) + (p.preis_cent ? ' (' + Math.round((p.preis_cent - p.ek_cent) / p.preis_cent * 100) + ' %)' : ''));
-      const c = zelle(''); const b = rolle(el('button', 'knopf klein', '±'), 'verkauf'); b.type = 'button'; b.setAttribute('aria-label', 'Bestand von ' + p.name + ' korrigieren');
-      b.onclick = () => korrigieren(p); c.append(b);
+      zelle(p.bestand == null ? '–' : p.bestand, p.bestand);
+      if (mitMindest) zelle(p.mindestbestand == null ? '' : p.mindestbestand, p.mindestbestand);
+      zelle(p.verkauft, p.verkauft);
+      zelle(p.je_tag ? String(p.je_tag).replace('.', ',') : '0', p.je_tag || 0);
+      const rw = p.bestand != null && p.je_tag ? (p.bestand <= 0 ? 0 : p.bestand / p.je_tag) : null;
+      zelle(reichweite(p), rw);
+      zelle(p.ek_cent == null ? '–' : euro(p.ek_cent), p.ek_cent);
+      zelle(euro(p.preis_cent), p.preis_cent);
+      zelle(p.ek_cent == null ? '–' : euro(p.preis_cent - p.ek_cent) + (p.preis_cent ? ' (' + Math.round((p.preis_cent - p.ek_cent) / p.preis_cent * 100) + ' %)' : ''), p.ek_cent == null ? null : p.preis_cent - p.ek_cent);
+      if (mitKorrektur) {
+        const c = zelle(''); const b = rolle(el('button', 'knopf klein', '±'), 'verkauf'); b.type = 'button'; b.setAttribute('aria-label', 'Bestand von ' + p.name + ' korrigieren');
+        b.onclick = () => korrigieren(p); c.append(b);
+      }
     });
     if (!lager.produkte.length) { const c = tb.insertRow().insertCell(); c.colSpan = spalten.length; c.className = 'leise'; c.textContent = 'Noch keine Produkte.'; }
+    else if (!inventur) { kopf.lastChild.dataset.nichtSortieren = ''; SfTabelle.sortierbar(t); }
     $('inventurKnopf').hidden = inventur; $('inventurSpeichern').hidden = !inventur; $('inventurAbbrechen').hidden = !inventur;
+    sichtbarkeit();
   }
   $('inventurKnopf').onclick = () => { inventur = true; lagerZeichnen(); };
   $('inventurAbbrechen').onclick = () => { inventur = false; lagerZeichnen(); };
@@ -1413,8 +1985,10 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
         const p = lager.produkte.find((x) => x.id === c.dataset.produkt);
         return { produkt: p.id, menge: +ul.querySelector('[data-menge="' + p.id + '"]').value || 1, preis_cent: p.letzter_ek_cent || p.ek_cent || '' };
       });
-      reiterZeigen('einkauf');
-      einkaufFormular(zeilen);
+      if (hat('assistent')) {
+        const betrag = zeilen.reduce((s2, z) => s2 + (z.menge || 0) * (z.preis_cent || 0), 0);
+        einkaufAssistent({ art: 'ware', betrag_cent: betrag || null, positionen: zeilen.map((z) => ({ produkt: z.produkt, menge: z.menge, preis_cent: z.preis_cent === '' ? null : z.preis_cent })) });
+      } else { reiterZeigen('einkauf'); einkaufFormular(zeilen); }
     };
     box.append(ul, b);
   }
@@ -1435,14 +2009,23 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   }
 
   // =====================================================================
-  // Einkauf
+  // Einkauf (einfach: Datum, Laden, Betrag – je nach Freischaltung mehr)
   // =====================================================================
+  const ARTEN = [['ware', 'Ware zum Verkaufen', 'Lebensmittel, Getränke, alles was an der Kasse verkauft wird'],
+    ['material', 'Verbrauchsmaterial', 'Becher, Servietten, Spülmittel, Tüten'],
+    ['ausstattung', 'Ausstattung', 'Geräte, Kasse, Regale – Dinge, die lange halten'],
+    ['gebuehr', 'Gebühren', 'Kontoführung, Genehmigungen'],
+    ['sonstiges', 'Sonstiges', 'alles andere']];
+  const artName = (a) => (ARTEN.find((x) => x[0] === a) || [a, 'nicht angegeben'])[1];
   let ekBild = null;
+  let einkaeufe = [];
   async function einkaufReiter() {
-    if (!produkte.length) { try { produkte = await rpc('sf_l_produkte', { p_firma: firma.id }); } catch (e) { /* weiter */ } }
-    if (!lager) { try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (e) { /* weiter */ } }
+    if (!produkte.length && hat('einkauf_produkte')) { try { produkte = await rpc('sf_l_produkte', { p_firma: firma.id }); } catch (e) { /* weiter */ } }
+    if (!lager && hat('einkauf_produkte')) { try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (e) { /* weiter */ } }
+    const sel = $('ekArt'); if (!sel.options.length) { const o0 = el('option', '', '– bitte wählen –'); o0.value = ''; sel.append(o0); ARTEN.forEach(([v, n]) => { const o = el('option', '', n); o.value = v; sel.append(o); }); }
     if (!$('ekZeilen').tBodies[0].rows.length) einkaufFormular([]);
     if (!$('ekVon').value) { const h = new Date(); $('ekVon').value = iso(new Date(h.getFullYear(), 0, 1)); $('ekBis').value = iso(h); }
+    $('ekDirekt').hidden = hat('assistent') ? false : false;
     einkaeufeLaden();
   }
   function ekPreisVorschlag(pid) {
@@ -1451,11 +2034,12 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   }
   function einkaufFormular(zeilen) {
     $('ekDatum').value = iso(new Date());
-    $('ekLaden').value = ''; $('ekNotiz').value = ''; $('ekBild').value = ''; ekBild = null; $('ekVorschau').hidden = true;
-    $('ekFehler').textContent = '';
+    $('ekLaden').value = ''; $('ekNotiz').value = ''; $('ekBetrag').value = ''; $('ekRnr').value = ''; $('ekArt').value = '';
+    $('ekBild').value = ''; ekBild = null; $('ekVorschau').hidden = true; $('ekFehler').textContent = '';
     const tb = $('ekZeilen').tBodies[0]; tb.textContent = '';
-    (zeilen.length ? zeilen : [{}, {}, {}]).forEach(ekZeile);
+    (zeilen.length ? zeilen : [{}, {}]).forEach(ekZeile);
     ekSumme();
+    if (zeilen.length) { $('ekArt').value = 'ware'; $('ekDirekt').open = true; $('ekDirekt').scrollIntoView({ behavior: 'smooth' }); }
   }
   function ekZeile(z) {
     z = z || {};
@@ -1491,6 +2075,7 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
       s += z;
     });
     $('ekSumme').textContent = euro(s);
+    if (s && !$('ekBetrag').value) $('ekBetrag').placeholder = centText(s);
   }
   $('ekZeileNeu').onclick = () => ekZeile({});
   $('ekBild').onchange = async () => {
@@ -1498,41 +2083,164 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     try { ekBild = await bildLesen(f, 1400, 0.7); $('ekVorschau').src = ekBild; $('ekVorschau').hidden = false; }
     catch (e) { $('ekFehler').textContent = e.message; }
   };
+  // gemeinsame Prüfung für Formular und Assistent
+  function einkaufPruefen(d) {
+    if (!d.datum) return 'Bitte das Datum angeben.';
+    if (d.datum > iso(new Date())) return 'Das Datum liegt in der Zukunft.';
+    if (d.betrag_cent == null || d.betrag_cent <= 0) return 'Bitte den Gesamtbetrag vom Kassenzettel eintragen, z. B. 48,60.';
+    if (hat('beleg_pflicht') && !d.bild) return 'Bitte ein Foto vom Kassenzettel machen – das ist bei euch Pflicht.';
+    if (d.positionen && d.positionen.some((p) => !p.produkt || !(p.menge > 0) || p.preis_cent == null)) return 'Jede Produkt-Zeile braucht Produkt, Menge und Preis je Stück.';
+    return null;
+  }
+  async function einkaufSpeichern(d) {
+    await rpc('sf_l_einkauf_speichern', { p_firma: firma.id, p_daten: {
+      datum: d.datum, laden: d.laden || '', notiz: d.notiz || '', bild: d.bild || '', betrag_cent: d.betrag_cent,
+      art: d.art || '', rechnungsnummer: d.rechnungsnummer || '', positionen: d.positionen || [] } });
+    lager = null;
+  }
   $('einkaufForm').onsubmit = async (e) => {
     e.preventDefault(); $('ekFehler').textContent = '';
-    const pos = ekPositionen().filter((p) => p.produkt || p.menge || p.preis_cent);
-    const falsch = pos.find((p) => !p.produkt || !(p.menge > 0) || p.preis_cent == null);
-    if (!pos.length) { $('ekFehler').textContent = 'Bitte mindestens ein Produkt mit Menge und Preis eintragen.'; return; }
-    if (falsch) { $('ekFehler').textContent = 'Jede Zeile braucht Produkt, Menge und Preis je Stück (z. B. 0,45).'; return; }
-    try {
-      await rpc('sf_l_einkauf_speichern', { p_firma: firma.id, p_daten: {
-        datum: $('ekDatum').value, laden: $('ekLaden').value, notiz: $('ekNotiz').value, bild: ekBild || '',
-        positionen: pos.map((p) => ({ produkt: p.produkt, menge: p.menge, preis_cent: p.preis_cent })) } });
-      lager = null;
-      einkaufFormular([]);
-      try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (err) { /* weiter */ }
-      einkaeufeLaden();
-      $('ekFehler').textContent = '';
-      $('ekSumme').textContent = 'gespeichert ✓';
-    } catch (err) { $('ekFehler').textContent = err.message; }
+    const pos = hat('einkauf_produkte') ? ekPositionen().filter((p) => p.produkt || p.menge || p.preis_cent).map((p) => ({ produkt: p.produkt, menge: p.menge, preis_cent: p.preis_cent })) : [];
+    let betrag = centAus($('ekBetrag').value);
+    if (betrag == null && pos.length) betrag = pos.reduce((s, p) => s + (p.menge || 0) * (p.preis_cent || 0), 0);
+    const d = { datum: $('ekDatum').value, laden: $('ekLaden').value.trim(), betrag_cent: betrag, art: hat('ausgabe_art') ? $('ekArt').value : '',
+      rechnungsnummer: hat('rechnungsnummer') ? $('ekRnr').value.trim() : '', bild: hat('beleg_foto') ? ekBild : null, notiz: $('ekNotiz').value.trim(), positionen: pos };
+    const f = einkaufPruefen(d); if (f) { $('ekFehler').textContent = f; return; }
+    try { await einkaufSpeichern(d); einkaufFormular([]); $('ekDirekt').open = false; einkaeufeLaden(); melden('Einkauf gespeichert ✓'); }
+    catch (err) { $('ekFehler').textContent = err.message; }
   };
+
+  // ---------- Assistent „Einkauf eintragen“ ----------
+  function eingabe(box, d, feld, opt) {
+    const i = el('input'); Object.assign(i, opt || {}); i.className = 'gross-eingabe';
+    if (d[feld] != null) i.value = opt && opt.anzeigen ? opt.anzeigen(d[feld]) : d[feld];
+    i.oninput = () => { d[feld] = opt && opt.lesen ? opt.lesen(i.value) : i.value; };
+    box.append(i); return i;
+  }
+  function chips(box, werte, klick) {
+    const w = el('div', 'chips');
+    werte.forEach(([v, n, t]) => { const b = el('button', 'chip'); b.type = 'button'; b.textContent = n; if (t) b.title = t; b.onclick = () => klick(v, b, w); w.append(b); });
+    box.append(w); return w;
+  }
+  async function einkaufAssistent(vorgabe) {
+    if (!einkaeufe.length) { try { einkaeufe = await rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: '2000-01-01', p_bis: iso(new Date()) }); } catch (e) { /* weiter */ } }
+    if (hat('einkauf_produkte')) {
+      if (!produkte.length) { try { produkte = await rpc('sf_l_produkte', { p_firma: firma.id }); } catch (e) { /* weiter */ } }
+      if (!lager) { try { lager = await rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }); } catch (e) { /* weiter */ } }
+    }
+    const laeden = [...new Set(einkaeufe.map((e) => e.laden).filter(Boolean))].slice(0, 6);
+    const d = Object.assign({ datum: iso(new Date()), positionen: [] }, vorgabe || {});
+    SfAssistent.starten({
+      titel: 'Einkauf eintragen', daten: d, speichernText: 'Einkauf speichern',
+      schritte: [
+        { titel: 'Wann hast du eingekauft?', hinweis: 'Das Datum steht oben auf dem Kassenzettel.',
+          zeigen: (box) => {
+            const i = eingabe(box, d, 'datum', { type: 'date', max: iso(new Date()) });
+            const gestern = new Date(); gestern.setDate(gestern.getDate() - 1);
+            chips(box, [[iso(new Date()), 'Heute'], [iso(gestern), 'Gestern']], (v) => { d.datum = v; i.value = v; });
+          }, pruefen: () => (!d.datum ? 'Bitte ein Datum wählen.' : d.datum > iso(new Date()) ? 'Das Datum liegt in der Zukunft.' : null) },
+        { titel: 'Wo hast du eingekauft?', hinweis: 'Name des Ladens – steht ganz oben auf dem Kassenzettel.',
+          zeigen: (box) => { const i = eingabe(box, d, 'laden', { maxLength: 60, placeholder: 'z. B. Bäckerei Sonnenschein' }); if (laeden.length) chips(box, laeden.map((l) => [l, l]), (v) => { d.laden = v; i.value = v; }); },
+          pruefen: () => (!d.laden || !d.laden.trim() ? 'Bitte den Laden eintragen.' : null) },
+        { titel: 'Wie viel hat alles zusammen gekostet?', hinweis: 'Die Endsumme unten auf dem Kassenzettel („Summe“, „Total“, „zu zahlen“).',
+          zeigen: (box) => { const i = eingabe(box, d, 'betrag_cent', { inputMode: 'decimal', placeholder: '0,00', lesen: centAus, anzeigen: centText }); i.classList.add('betrag'); const zl = el('div', 'betragzeile'); i.replaceWith(zl); zl.append(i, el('span', 'einheit', '€')); },
+          pruefen: () => (d.betrag_cent == null || d.betrag_cent <= 0 ? 'Bitte einen Betrag eingeben, z. B. 48,60.' : null) },
+        { titel: 'Was wurde gekauft?', hinweis: 'Das hilft später bei der Abrechnung: Ware wird verkauft, Material wird verbraucht, Ausstattung bleibt lange.', wenn: () => hat('ausgabe_art'),
+          zeigen: (box) => {
+            const w = el('div', 'auswahl');
+            ARTEN.forEach(([v, n, t]) => { const b = el('button', 'auswahlknopf' + (d.art === v ? ' an' : '')); b.type = 'button'; b.append(el('b', '', n), el('span', '', t));
+              b.onclick = () => { d.art = v; w.querySelectorAll('button').forEach((x) => x.classList.toggle('an', x === b)); }; w.append(b); });
+            box.append(w);
+          }, pruefen: () => (!d.art ? 'Bitte eine Art auswählen.' : null) },
+        { titel: 'Bon- oder Rechnungsnummer', hinweis: 'Steht meist oben oder unten auf dem Beleg („Bon-Nr.“, „Beleg“, „Rechnung“). Kein Beleg mit Nummer? Einfach leer lassen.', wenn: () => hat('rechnungsnummer'),
+          zeigen: (box) => { eingabe(box, d, 'rechnungsnummer', { maxLength: 40, placeholder: 'z. B. 4711' }); } },
+        { titel: 'Foto vom Kassenzettel', hinweis: hat('beleg_pflicht') ? 'Pflicht: Fotografiere den Kassenzettel, sodass alles lesbar ist.' : 'Fotografiere den Kassenzettel, sodass alles lesbar ist. Den Zettel trotzdem aufbewahren!', wenn: () => hat('beleg_foto'),
+          zeigen: (box) => {
+            const i = el('input'); i.type = 'file'; i.accept = 'image/*'; i.setAttribute('capture', 'environment'); i.className = 'gross-eingabe';
+            const v = el('img', 'ekvorschau gross'); v.alt = 'Kassenzettel'; v.hidden = !d.bild; if (d.bild) v.src = d.bild;
+            const f = el('p', 'fehler');
+            i.onchange = async () => { const x = i.files[0]; if (!x) return; try { d.bild = await bildLesen(x, 1400, 0.7); v.src = d.bild; v.hidden = false; } catch (e) { f.textContent = e.message; } };
+            box.append(i, v, f);
+          }, pruefen: () => (hat('beleg_pflicht') && !d.bild ? 'Bitte ein Foto machen – bei euch ist das Pflicht.' : null) },
+        { titel: 'Was genau hast du gekauft?', hinweis: 'Nur Ware zum Verkaufen eintragen: Produkt, Stückzahl, Preis je Stück. So weiß das Lager Bescheid. Rest (z. B. Pfand) darf übrig bleiben.',
+          wenn: () => hat('einkauf_produkte') && (!hat('ausgabe_art') || d.art === 'ware'),
+          zeigen: (box) => {
+            const liste = el('div', 'stueckliste');
+            const rest = el('p', 'rest');
+            const neu = () => {
+              let s = 0; d.positionen.forEach((p) => { s += (p.menge || 0) * (p.preis_cent || 0); });
+              const r = (d.betrag_cent || 0) - s;
+              rest.textContent = 'Produkte zusammen: ' + euro(s) + ' · Kassenzettel: ' + euro(d.betrag_cent || 0) + (r ? ' · nicht zugeordnet: ' + euro(r) : ' ✓');
+              rest.className = 'rest' + (r < 0 ? ' zuviel' : '');
+            };
+            produkte.filter((p) => p.aktiv).forEach((p) => {
+              let pos = d.positionen.find((x) => x.produkt === p.id);
+              const z = el('div', 'stueck'); const n = el('span', 'n', p.name);
+              const m = el('input'); m.type = 'number'; m.min = '0'; m.inputMode = 'numeric'; m.placeholder = '0'; m.value = pos ? pos.menge : ''; m.setAttribute('aria-label', 'Stück ' + p.name);
+              const pr = el('input'); pr.inputMode = 'decimal'; pr.placeholder = 'Preis/Stk.'; pr.setAttribute('aria-label', 'Preis je Stück ' + p.name);
+              const vor = pos ? pos.preis_cent : ekPreisVorschlag(p.id); if (vor !== '' && vor != null) pr.value = centText(vor);
+              const upd = () => {
+                const menge = parseInt(m.value, 10) || 0; const preis = centAus(pr.value);
+                d.positionen = d.positionen.filter((x) => x.produkt !== p.id);
+                if (menge > 0) { pos = { produkt: p.id, menge, preis_cent: preis }; d.positionen.push(pos); }
+                neu();
+              };
+              m.oninput = pr.oninput = upd;
+              z.append(n, m, el('span', 'leise', 'Stk. à'), pr, el('span', 'leise', '€'));
+              liste.append(z);
+            });
+            box.append(liste, rest); neu();
+          },
+          pruefen: () => (d.positionen.some((p) => p.preis_cent == null) ? 'Bitte bei jedem Produkt mit Stückzahl auch den Preis je Stück eintragen.' : null) },
+        { titel: 'Alles richtig?', hinweis: 'Prüfe kurz die Angaben. Danach den Kassenzettel in den Ordner „Schülerfirma“ legen.',
+          zeigen: (box) => {
+            const dl = el('dl', 'zusammenfassung');
+            const zeile = (a, b) => { dl.append(el('dt', '', a), el('dd', '', b)); };
+            zeile('Datum', datumDe(d.datum)); zeile('Laden', d.laden); zeile('Betrag', euro(d.betrag_cent || 0));
+            if (hat('ausgabe_art')) zeile('Art', artName(d.art));
+            if (hat('rechnungsnummer')) zeile('Bon-Nr.', d.rechnungsnummer || '–');
+            if (hat('beleg_foto')) zeile('Foto', d.bild ? 'ja' : 'nein');
+            if (d.positionen.length) zeile('Produkte', d.positionen.map((p) => p.menge + '× ' + (produkte.find((x) => x.id === p.produkt) || {}).name).join(', '));
+            box.append(dl);
+            const n = el('label', '', 'Notiz (freiwillig)'); const i = el('input'); i.maxLength = 300; i.value = d.notiz || ''; i.oninput = () => { d.notiz = i.value; }; n.append(i); box.append(n);
+          }, pruefen: () => einkaufPruefen(d) }
+      ],
+      speichern: async (x) => { await einkaufSpeichern(x); return 'gespeichert'; },
+      fertig: () => { melden('Einkauf gespeichert ✓ – Kassenzettel aufbewahren!'); if (aktuellerReiter === 'einkauf') einkaeufeLaden(); else if (aktuellerReiter === 'start') startLaden(); }
+    });
+  }
+  $('ekAssistent').onclick = () => (hat('assistent') ? einkaufAssistent() : ($('ekDirekt').open = true));
+  $('sEinkauf').onclick = () => (hat('assistent') ? einkaufAssistent() : (reiterZeigen('einkauf'), $('ekDirekt').open = true));
+
   $('ekVon').onchange = $('ekBis').onchange = () => einkaeufeLaden();
-  let einkaeufe = [];
   async function einkaeufeLaden() {
     const box = $('einkaufListe'); box.textContent = 'Lade …';
-    try { einkaeufe = await rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: $('ekVon').value, p_bis: $('ekBis').value }); }
+    let liste;
+    try { liste = await rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: $('ekVon').value, p_bis: $('ekBis').value }); }
     catch (e) { box.textContent = e.message; return; }
+    einkaeufe = liste;
+    const dl = $('ladenListe'); dl.textContent = '';
+    [...new Set(liste.map((e) => e.laden).filter(Boolean))].forEach((l) => { const o = el('option'); o.value = l; dl.append(o); });
     box.textContent = '';
-    if (!einkaeufe.length) { box.append(el('p', 'leise', 'Keine Einkäufe in diesem Zeitraum.')); return; }
-    box.append(el('p', '', 'Summe: ' + euro(einkaeufe.reduce((s, x) => s + x.summe_cent, 0)) + ' in ' + einkaeufe.length + ' Einkauf/Einkäufen'));
-    einkaeufe.forEach((x) => {
+    if (!liste.length) { box.append(el('p', 'leise', 'Keine Einkäufe in diesem Zeitraum.')); return; }
+    box.append(el('p', '', 'Summe: ' + euro(liste.reduce((s, x) => s + x.summe_cent, 0)) + ' in ' + liste.length + ' Einkauf/Einkäufen'));
+    liste.forEach((x) => {
       const d = el('div', 'einkauf'); const k = el('div', 'kopf');
-      k.append(el('b', '', datumDe(x.datum)), el('span', '', x.laden || 'ohne Laden'), el('span', 'platz'), el('b', '', euro(x.summe_cent)));
+      k.append(el('b', '', datumDe(x.datum)), el('span', '', x.laden || 'ohne Laden'));
+      if (hat('ausgabe_art')) k.append(el('span', x.art ? 'marke' : 'marke fehlt', artName(x.art)));
+      if (hat('rechnungsnummer') && x.rechnungsnummer) k.append(el('span', 'leise', 'Nr. ' + x.rechnungsnummer));
+      k.append(el('span', 'platz'), el('b', '', euro(x.summe_cent)));
       if (x.hat_bild) { const f = el('button', 'knopf klein', 'Kassenzettel'); f.type = 'button'; f.onclick = () => fotoZeigen(x.id); k.append(f); }
+      else if (hat('beleg_foto')) k.append(el('span', 'marke fehlt', 'ohne Foto'));
       const w = rolle(el('button', 'knopf klein', 'Löschen'), 'finanzen'); w.type = 'button'; w.onclick = () => einkaufLoeschen(x); k.append(w);
-      const ul = el('ul');
-      x.positionen.forEach((p) => ul.append(el('li', '', p.menge + '× ' + p.name + ' à ' + euro(p.preis_cent))));
-      d.append(k, ul);
+      d.append(k);
+      if (hat('einkauf_produkte') && x.positionen.length) {
+        const ul = el('ul');
+        x.positionen.forEach((p) => ul.append(el('li', '', p.menge + '× ' + p.name + ' à ' + euro(p.preis_cent))));
+        const r = x.summe_cent - x.positionen.reduce((s, p) => s + p.menge * p.preis_cent, 0);
+        if (r) ul.append(el('li', '', 'nicht zugeordnet: ' + euro(r)));
+        d.append(ul);
+      }
       if (x.notiz) d.append(el('p', 'leise', x.notiz));
       box.append(d);
     });
@@ -1543,21 +2251,207 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   }
   $('fotoZu').onclick = () => $('fotoDialog').close();
   async function einkaufLoeschen(x) {
-    if (!await fragen('Einkauf vom ' + datumDe(x.datum) + ' (' + euro(x.summe_cent) + ') löschen? Der Bestand verringert sich entsprechend.')) return;
+    if (!await fragen('Einkauf vom ' + datumDe(x.datum) + ' (' + euro(x.summe_cent) + ') löschen?' + (hat('lager') ? ' Der Bestand verringert sich entsprechend.' : ''))) return;
     try { await rpc('sf_l_einkauf_loeschen', { p_firma: firma.id, p_id: x.id }); lager = null; einkaeufeLaden(); }
     catch (e) { alert(e.message); }
   }
   function csvLaden(name, kopf, zeilen) {
     const feld = (v) => { const s = String(v == null ? '' : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const blob = new Blob(['﻿' + [kopf.join(';')].concat(zeilen.map((z) => z.map(feld).join(';'))).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const blob = new Blob(['\ufeff' + [kopf.join(';')].concat(zeilen.map((z) => z.map(feld).join(';'))).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
     document.body.append(a); a.click(); a.remove();
   }
+  // Export: lieber zu viel als zu wenig – jede Zeile vollständig, Positionen und Rest als eigene Zeilen
   $('ekCsv').onclick = () => {
     const z = [];
-    einkaeufe.forEach((x) => x.positionen.forEach((p, i) => z.push([datumDe(x.datum), x.laden, x.id, i + 1, p.name, p.menge, centText(p.preis_cent), centText(p.menge * p.preis_cent), x.notiz])));
+    einkaeufe.forEach((x) => {
+      const basis = [datumDe(x.datum), x.laden, x.rechnungsnummer || '', x.art ? artName(x.art) : 'nicht angegeben', centText(x.summe_cent), x.hat_bild ? 'ja' : 'nein', x.id];
+      let s = 0;
+      x.positionen.forEach((p, i) => { s += p.menge * p.preis_cent; z.push(basis.concat([i + 1, p.name, p.menge, centText(p.preis_cent), centText(p.menge * p.preis_cent), x.notiz, x.von_email || '', x.erstellt ? new Date(x.erstellt).toLocaleString('de-DE') : ''])); });
+      const r = x.summe_cent - s;
+      if (r || !x.positionen.length) z.push(basis.concat([x.positionen.length + 1, x.positionen.length ? 'nicht zugeordnet' : 'gesamt', '', '', centText(r), x.notiz, x.von_email || '', x.erstellt ? new Date(x.erstellt).toLocaleString('de-DE') : '']));
+    });
     csvLaden('schuelerfirma_einkaeufe_' + $('ekVon').value + '_bis_' + $('ekBis').value + '.csv',
-      ['Datum', 'Laden', 'Einkauf', 'Pos', 'Produkt', 'Menge', 'Preis je Stück', 'Betrag', 'Notiz'], z);
+      ['Datum', 'Laden', 'Bon-/Rechnungsnr.', 'Art', 'Betrag Beleg', 'Foto', 'Einkauf-ID', 'Pos', 'Produkt', 'Menge', 'Preis je Stück', 'Betrag Position', 'Notiz', 'Erfasst von', 'Erfasst am'], z);
+  };
+
+  // =====================================================================
+  // Start: große Knöpfe, Kennzahlen, „Das ist noch zu tun“
+  // =====================================================================
+  async function startLaden() {
+    const h = new Date(); const monat = iso(new Date(h.getFullYear(), h.getMonth(), 1));
+    const vor14 = new Date(); vor14.setDate(vor14.getDate() - 14);
+    const vor30 = new Date(); vor30.setDate(vor30.getDate() - 30);
+    const anfragen = [
+      hat('uebersicht') || hat('aufgaben') ? rpc('sf_l_auswertung', { p_firma: firma.id, p_von: iso(vor30) < monat ? iso(vor30) : monat, p_bis: iso(h) }) : null,
+      hat('aufgaben') && hat('einkauf') ? rpc('sf_l_einkaeufe', { p_firma: firma.id, p_von: iso(vor30), p_bis: iso(h) }) : null,
+      hat('aufgaben') && hat('tagesabschluss') ? rpc('sf_l_tagesabschluesse', { p_firma: firma.id, p_von: iso(vor14), p_bis: iso(h) }) : null,
+      hat('aufgaben') && hat('einkaufsliste') ? rpc('sf_l_lager', { p_firma: firma.id, p_tage: 14 }) : null,
+      hat('uebersicht') ? rpc('sf_l_auswertung', { p_firma: firma.id, p_von: monat, p_bis: iso(h) }) : null];
+    let a30, eks, tas, lg, am;
+    try { [a30, eks, tas, lg, am] = await Promise.all(anfragen.map((x) => x || Promise.resolve(null))); }
+    catch (e) { $('aufgaben').textContent = e.message; return; }
+    // Kennzahlen dieses Monats
+    const z = $('startZahlen'); z.textContent = '';
+    if (am) {
+      const ueber = am.umsatz_cent - (am.einkauf_cent || 0);
+      [['Eingenommen (' + h.toLocaleDateString('de-DE', { month: 'long' }) + ')', euro(am.umsatz_cent), ''], ['Ausgegeben', euro(am.einkauf_cent || 0), ''],
+       ['Übrig', euro(ueber), ueber >= 0 ? 'gut' : 'schlecht'], ['Verkäufe', String(am.belege), '']].forEach(([t, w, k]) => {
+        const d = el('div', 'zahl ' + k); d.append(el('span', 'leise', t), el('b', '', w)); z.append(d);
+      });
+    }
+    // Aufgaben
+    const ul = $('aufgaben'); ul.textContent = '';
+    const aufgabe = (text, knopf, aktion, art) => {
+      const li = el('li', art || ''); li.append(el('span', '', text));
+      if (knopf) { const b = el('button', 'knopf klein', knopf); b.type = 'button'; b.onclick = aktion; li.append(b); }
+      ul.append(li);
+    };
+    if (tas && a30) {
+      const erledigt = new Set(tas.map((t) => t.datum));
+      const offen = a30.je_tag.filter((t) => t.tag >= iso(vor14) && t.tag < iso(h) && !erledigt.has(t.tag)).map((t) => t.tag);
+      offen.forEach((t) => aufgabe('Tagesabschluss fehlt für ' + datumDe(t), 'Jetzt machen', () => tagesabschlussAssistent(t), 'wichtig'));
+    }
+    if (eks) {
+      const ohneFoto = hat('beleg_foto') ? eks.filter((e) => !e.hat_bild) : [];
+      if (ohneFoto.length) aufgabe(ohneFoto.length + ' Einkauf/Einkäufe der letzten 30 Tage ohne Foto vom Kassenzettel', 'Ansehen', () => reiterZeigen('einkauf'));
+      const ohneArt = hat('ausgabe_art') ? eks.filter((e) => !e.art) : [];
+      if (ohneArt.length) aufgabe(ohneArt.length + ' Einkauf/Einkäufe ohne „Art der Ausgabe“', 'Ansehen', () => reiterZeigen('einkauf'));
+      const letzter = eks.map((e) => e.datum).sort().pop();
+      if (a30 && a30.belege > 0 && (!letzter || letzter < iso(vor14))) aufgabe('Seit über zwei Wochen wurde kein Einkauf eingetragen – liegen noch Kassenzettel herum?', 'Einkauf eintragen', () => $('sEinkauf').click());
+    }
+    if (lg) {
+      const knappe = lg.produkte.filter(knapp);
+      if (knappe.length) aufgabe('Knapp: ' + knappe.slice(0, 5).map((p) => p.name).join(', ') + (knappe.length > 5 ? ' …' : ''), 'Einkaufsliste', () => reiterZeigen('lager'));
+    }
+    if (!ul.children.length) ul.append(el('li', 'fertig', 'Alles erledigt – gut gemacht!'));
+  }
+  $('sAuswertung').onclick = () => reiterZeigen('auswertung');
+
+  // =====================================================================
+  // Geld: Tagesabschluss
+  // =====================================================================
+  const STUECKELUNG = [5000, 2000, 1000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
+  const stName = (c) => (c >= 100 ? (c / 100) + ' €' : c + ' ct');
+  let abschluesse = [];
+  async function geldLaden() {
+    const t = $('taTabelle'); t.textContent = 'Lade …';
+    const h = new Date(); const v = new Date(); v.setDate(v.getDate() - 90);
+    try { abschluesse = await rpc('sf_l_tagesabschluesse', { p_firma: firma.id, p_von: iso(v), p_bis: iso(h) }); }
+    catch (e) { t.textContent = e.message; return; }
+    t.textContent = '';
+    const kopf = t.createTHead().insertRow();
+    const sp = ['Tag', 'Einnahmen'].concat(hat('wechselgeld') ? ['Wechselgeld'] : []).concat(['Soll', 'Gezählt', 'Differenz'])
+      .concat(hat('wechselgeld') ? ['Entnommen', 'Bleibt'] : []).concat(['Notiz', 'Von']);
+    sp.forEach((x, i) => kopf.append(el('th', i && i < sp.length - 2 ? 'z' : '', x)));
+    const tb = t.createTBody();
+    abschluesse.forEach((a) => {
+      const r = tb.insertRow();
+      const z = (text, w, kl) => { const c = r.insertCell(); c.textContent = text; if (w != null) c.dataset.wert = w; if (kl) c.className = kl; return c; };
+      z(datumDe(a.datum), a.datum.replace(/-/g, ''));
+      z(euro(a.einnahmen_cent), a.einnahmen_cent, 'z');
+      if (hat('wechselgeld')) z(euro(a.anfang_cent), a.anfang_cent, 'z');
+      z(euro(a.soll_cent), a.soll_cent, 'z'); z(euro(a.gezaehlt_cent), a.gezaehlt_cent, 'z');
+      const diff = a.gezaehlt_cent - a.soll_cent;
+      z((diff > 0 ? '+' : '') + euro(diff), diff, 'z ' + (diff === 0 ? 'gut' : Math.abs(diff) <= 200 ? 'knapp-text' : 'schlecht'));
+      if (hat('wechselgeld')) { z(euro(a.entnommen_cent), a.entnommen_cent, 'z'); z(euro(a.gezaehlt_cent - a.entnommen_cent), a.gezaehlt_cent - a.entnommen_cent, 'z'); }
+      z(a.notiz || ''); z(a.von || '');
+    });
+    if (!abschluesse.length) { const c = tb.insertRow().insertCell(); c.colSpan = sp.length; c.className = 'leise'; c.textContent = 'Noch kein Tagesabschluss in den letzten 90 Tagen.'; }
+    SfTabelle.sortierbar(t, { spalte: 0, richtung: 'ab' });
+  }
+  async function tagesabschlussAssistent(tag) {
+    const h = new Date(); const v = new Date(); v.setDate(v.getDate() - 14);
+    let vorschlag;
+    try { vorschlag = await rpc('sf_l_tagesabschluss_vorschlag', { p_firma: firma.id, p_datum: tag || iso(h) }); }
+    catch (e) { alert(e.message); return; }
+    const d = { datum: vorschlag.datum, einnahmen_cent: vorschlag.einnahmen_cent, anfang_cent: hat('wechselgeld') ? vorschlag.anfang_cent : 0,
+      zaehlung: {}, gezaehlt_cent: null, entnommen_cent: 0, notiz: '', offen: vorschlag.offen || [] };
+    const neuLaden = async () => {
+      const x = await rpc('sf_l_tagesabschluss_vorschlag', { p_firma: firma.id, p_datum: d.datum });
+      d.einnahmen_cent = x.einnahmen_cent; if (hat('wechselgeld')) d.anfang_cent = x.anfang_cent; d.vorhanden = x.vorhanden;
+    };
+    d.vorhanden = vorschlag.vorhanden;
+    const soll = () => (d.anfang_cent || 0) + (d.einnahmen_cent || 0);
+    SfAssistent.starten({
+      titel: 'Tagesabschluss', daten: d, speichernText: 'Abschluss speichern',
+      schritte: [
+        { titel: 'Für welchen Tag?', hinweis: 'Meist heute. Fehlt ein Abschluss von einem früheren Tag, kannst du ihn hier nachholen.',
+          zeigen: (box) => {
+            const i = eingabe(box, d, 'datum', { type: 'date', max: iso(h) });
+            const vorschlaege = [[iso(h), 'Heute']].concat(d.offen.filter((t) => t !== iso(h)).slice(0, 5).map((t) => [t, datumDe(t) + ' (fehlt)']));
+            chips(box, vorschlaege, (x) => { d.datum = x; i.value = x; });
+          },
+          pruefen: () => (!d.datum ? 'Bitte einen Tag wählen.' : d.datum > iso(h) ? 'Der Tag liegt in der Zukunft.' : null) },
+        { titel: 'Wechselgeld am Morgen', hinweis: 'Wie viel Geld lag VOR dem Verkauf in der Kasse? Vorgeschlagen ist, was beim letzten Abschluss in der Kasse geblieben ist.', wenn: () => hat('wechselgeld'),
+          zeigen: (box) => {
+            neuLaden().then(() => { i.value = centText(d.anfang_cent || 0); if (d.vorhanden) box.append(el('p', 'hinweis', 'Für diesen Tag gibt es schon einen Abschluss – er wird ersetzt.')); });
+            const i = eingabe(box, d, 'anfang_cent', { inputMode: 'decimal', lesen: (x) => centAus(x) ?? 0, anzeigen: centText }); i.classList.add('betrag'); const zl = el('div', 'betragzeile'); i.replaceWith(zl); zl.append(i, el('span', 'einheit', '€'));
+          } },
+        { titel: 'Zähle das Geld in der Kasse', hinweis: 'Tippe ein, wie viele Münzen und Scheine es von jeder Sorte sind. Oder unten direkt die Summe, wenn schon gezählt.',
+          zeigen: (box) => {
+            if (!hat('wechselgeld')) neuLaden();
+            const g = el('div', 'zaehler'); const summe = el('p', 'zaehlsumme');
+            const direkt = el('input'); direkt.inputMode = 'decimal'; direkt.placeholder = 'oder Summe direkt'; direkt.className = 'gross-eingabe';
+            const neu = () => {
+              const s = STUECKELUNG.reduce((t, c) => t + c * (d.zaehlung[c] || 0), 0);
+              if (s > 0) { d.gezaehlt_cent = s; direkt.value = ''; }
+              summe.textContent = 'Gezählt: ' + euro(d.gezaehlt_cent || 0);
+            };
+            STUECKELUNG.forEach((c) => {
+              const f = el('label', 'stueckelung'); f.append(el('span', '', stName(c)));
+              const i = el('input'); i.type = 'number'; i.min = '0'; i.inputMode = 'numeric'; i.placeholder = '0'; i.value = d.zaehlung[c] || '';
+              i.oninput = () => { d.zaehlung[c] = parseInt(i.value, 10) || 0; neu(); }; f.append(i); g.append(f);
+            });
+            direkt.oninput = () => { d.zaehlung = {}; g.querySelectorAll('input').forEach((x) => { x.value = ''; }); d.gezaehlt_cent = centAus(direkt.value); summe.textContent = 'Gezählt: ' + euro(d.gezaehlt_cent || 0); };
+            if (d.gezaehlt_cent != null && !Object.values(d.zaehlung).some(Boolean)) direkt.value = centText(d.gezaehlt_cent);
+            box.append(g, direkt, summe); neu();
+          },
+          pruefen: () => (d.gezaehlt_cent == null ? 'Bitte das gezählte Geld eintragen (auch 0 ist möglich).' : null) },
+        { titel: 'Stimmt das Geld?', hinweis: '',
+          zeigen: (box) => {
+            const diff = (d.gezaehlt_cent || 0) - soll();
+            const dl = el('dl', 'zusammenfassung');
+            const zeile = (a, b) => { dl.append(el('dt', '', a), el('dd', '', b)); };
+            if (hat('wechselgeld')) zeile('Wechselgeld am Morgen', euro(d.anfang_cent || 0));
+            zeile('Einnahmen laut Kasse', euro(d.einnahmen_cent || 0)); zeile('Sollte in der Kasse sein', euro(soll())); zeile('Gezählt', euro(d.gezaehlt_cent || 0));
+            box.append(dl);
+            const a = el('p', 'ampel ' + (diff === 0 ? 'gut' : Math.abs(diff) <= 200 ? 'knapp' : 'schlecht'));
+            a.textContent = diff === 0 ? 'Passt genau – super!' : (diff > 0 ? euro(diff) + ' zu viel. ' : euro(-diff) + ' zu wenig. ')
+              + (diff === 0 ? '' : Math.abs(diff) <= 200 ? 'Kleine Differenzen kommen vor (Rückgeld). Bitte kurz notieren.' : 'Bitte noch einmal zählen. Häufige Gründe: Storno vergessen, falsches Rückgeld, Geld schon herausgenommen, Verkäufe noch nicht hochgeladen (iPad ohne WLAN).');
+            box.append(a);
+            const n = el('label', '', diff ? 'Was könnte der Grund sein? (bitte ausfüllen)' : 'Notiz (freiwillig)');
+            const i = el('input'); i.maxLength = 300; i.value = d.notiz; i.oninput = () => { d.notiz = i.value; }; n.append(i); box.append(n);
+          },
+          pruefen: () => ((d.gezaehlt_cent || 0) !== soll() && !d.notiz.trim() ? 'Bei einer Differenz bitte kurz notieren, was passiert sein könnte.' : null) },
+        { titel: 'Geld herausnehmen', hinweis: 'Nimmst du Geld aus der Kasse (z. B. in den Tresor oder zur Bank)? Lass genug Wechselgeld für den nächsten Tag drin.', wenn: () => hat('wechselgeld'),
+          zeigen: (box) => {
+            const bleibt = el('p', 'zaehlsumme');
+            const i = eingabe(box, d, 'entnommen_cent', { inputMode: 'decimal', lesen: (x) => centAus(x) ?? 0, anzeigen: centText }); i.classList.add('betrag'); const zl = el('div', 'betragzeile'); i.replaceWith(zl); zl.append(i, el('span', 'einheit', '€'));
+            const neu = () => { bleibt.textContent = 'Bleibt als Wechselgeld in der Kasse: ' + euro((d.gezaehlt_cent || 0) - (d.entnommen_cent || 0)); };
+            i.addEventListener('input', neu);
+            const vorschlag = Math.max(0, (d.gezaehlt_cent || 0) - (d.anfang_cent || 0));
+            chips(box, [[vorschlag, 'Alles außer Wechselgeld (' + euro(vorschlag) + ')'], [0, 'Nichts']], (x) => { d.entnommen_cent = x; i.value = centText(x); neu(); });
+            box.append(bleibt); neu();
+          },
+          pruefen: () => ((d.entnommen_cent || 0) > (d.gezaehlt_cent || 0) ? 'Es kann nicht mehr herausgenommen werden, als in der Kasse ist.' : null) }
+      ],
+      speichern: async () => {
+        await rpc('sf_l_tagesabschluss_speichern', { p_firma: firma.id, p_daten: {
+          datum: d.datum, anfang_cent: d.anfang_cent || 0, gezaehlt_cent: d.gezaehlt_cent, entnommen_cent: d.entnommen_cent || 0,
+          notiz: d.notiz.trim(), zaehlung: d.zaehlung } });
+        return 'ok';
+      },
+      fertig: () => { melden('Tagesabschluss gespeichert ✓'); if (aktuellerReiter === 'geld') geldLaden(); else if (aktuellerReiter === 'start') startLaden(); }
+    });
+  }
+  $('taAssistent').onclick = () => tagesabschlussAssistent();
+  $('sAbschluss').onclick = () => tagesabschlussAssistent();
+  $('taCsv').onclick = () => {
+    csvLaden('schuelerfirma_tagesabschluesse.csv', ['Tag', 'Einnahmen laut Kasse', 'Wechselgeld morgens', 'Soll', 'Gezählt', 'Differenz', 'Entnommen', 'Bleibt in der Kasse', 'Notiz', 'Erfasst von', 'Erfasst am', 'Zählung'],
+      abschluesse.map((a) => [datumDe(a.datum), centText(a.einnahmen_cent), centText(a.anfang_cent), centText(a.soll_cent), centText(a.gezaehlt_cent),
+        centText(a.gezaehlt_cent - a.soll_cent), centText(a.entnommen_cent), centText(a.gezaehlt_cent - a.entnommen_cent), a.notiz || '', a.von || '',
+        a.erstellt ? new Date(a.erstellt).toLocaleString('de-DE') : '', Object.entries(a.zaehlung || {}).filter(([, n]) => n).map(([c, n]) => n + '×' + stName(+c)).join(' ')]));
   };
 
   // =====================================================================
@@ -1589,10 +2483,12 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
         r.insertCell().textContent = m.name;
         r.insertCell().textContent = !m.code ? 'noch kein Code' : (m.aktiv ? 'aktiv' : 'gesperrt');
         r.insertCell().textContent = m.letzter_verkauf ? new Date(m.letzter_verkauf).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
-        const c1 = r.insertCell(); c1.className = 'z'; c1.textContent = m.verkaeufe_30;
-        const c2 = r.insertCell(); c2.className = 'z'; c2.textContent = euro(m.heute_cent);
+        if (m.letzter_verkauf) r.cells[2].dataset.wert = new Date(m.letzter_verkauf).getTime();
+        const c1 = r.insertCell(); c1.className = 'z'; c1.textContent = m.verkaeufe_30; c1.dataset.wert = m.verkaeufe_30;
+        const c2 = r.insertCell(); c2.className = 'z'; c2.textContent = euro(m.heute_cent); c2.dataset.wert = m.heute_cent;
       });
       if (!g.mitglieder.length) { const c = tb.insertRow().insertCell(); c.colSpan = 5; c.className = 'leise'; c.textContent = 'Noch keine Mitglieder.'; }
+      else SfTabelle.sortierbar(tab);
       const sc = el('div', 'scroll'); sc.append(tab); d.append(sc);
       box.append(d);
     });
@@ -1612,7 +2508,7 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   };
 
   // =====================================================================
-  // Auswertung
+  // Auswertung: „Wie läuft’s?“ (Übersicht) und Verkaufszahlen (sortierbar, Spitzenreiter)
   // =====================================================================
   function zeitraum(art) {
     const h = new Date(); let v = new Date(h);
@@ -1624,6 +2520,19 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   }
   document.querySelectorAll('[data-zeitraum]').forEach((b) => { b.onclick = () => zeitraum(b.dataset.zeitraum); });
   $('von').onchange = $('bis').onchange = () => auswerten();
+  // Tabelle mit sortierbaren Spalten: spalten = [{ titel, zahl }], zeilen = [[{ text, wert, kl, knoten }]]
+  function sortTabelle(spalten, zeilen, start, leer) {
+    const t = el('table', 'tabelle'); const k = t.createTHead().insertRow();
+    spalten.forEach((s) => k.append(el('th', s.zahl ? 'z' : '', s.titel)));
+    const tb = t.createTBody();
+    zeilen.forEach((r) => { const tr = tb.insertRow(); r.forEach((c, i) => {
+      const td = tr.insertCell(); if (c.knoten) td.append(c.knoten); else td.textContent = c.text != null ? c.text : '';
+      if (c.wert != null) td.dataset.wert = c.wert; td.className = (spalten[i].zahl ? 'z ' : '') + (c.kl || '');
+    }); });
+    if (!zeilen.length) { const c = tb.insertRow().insertCell(); c.colSpan = spalten.length; c.className = 'leise'; c.textContent = leer || 'keine Daten'; }
+    else SfTabelle.sortierbar(t, start);
+    const s = el('div', 'scroll'); s.append(t); return s;
+  }
   async function auswerten() {
     if (!$('von').value) { const h = new Date(); $('von').value = iso(new Date(h.getFullYear(), h.getMonth(), 1)); $('bis').value = iso(h); }
     const box = $('auswertungInhalt'); box.textContent = 'Lade …';
@@ -1634,46 +2543,82 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     } catch (e) { box.textContent = e.message; return; }
     box.textContent = '';
     const ek = {}; lg.produkte.forEach((p) => { ek[p.name] = p.ek_cent; });
-    const rohgewinn = a.je_produkt.reduce((s, p) => s + (ek[p.name] != null ? p.umsatz_cent - p.menge * ek[p.name] : 0), 0);
     const ueberschuss = a.umsatz_cent - (a.einkauf_cent || 0);
-    const z = el('div', 'zahlen');
-    [['Einnahmen', euro(a.umsatz_cent), ''], ['Einkäufe', euro(a.einkauf_cent || 0), ''],
-     ['Einnahmen − Einkäufe', euro(ueberschuss), ueberschuss >= 0 ? 'gut' : 'schlecht'],
-     ['Gewinn auf Verkauftes', euro(rohgewinn), rohgewinn >= 0 ? 'gut' : 'schlecht'],
-     ['Verkäufe', a.belege, ''], ['Ø je Verkauf', a.belege ? euro(Math.round(a.umsatz_cent / a.belege)) : '–', ''],
-     ['Stornos', a.stornos + ' (' + euro(a.storno_cent) + ')', '']].forEach(([t, w, k]) => {
-      const d = el('div', 'zahl ' + k); d.append(el('span', 'leise', t), el('b', '', String(w))); z.append(d);
-    });
-    box.append(z);
-    box.append(el('p', 'leise', '„Einnahmen − Einkäufe“ ist der Kassen-Überschuss im Zeitraum (Grundlage für die Steuer). „Gewinn auf Verkauftes“ rechnet je verkauftem Stück Verkaufspreis minus durchschnittlichen Einkaufspreis (nur Produkte mit erfasstem Einkauf).'));
 
-    if (a.je_tag.length) {
-      box.append(el('h3', '', 'Einnahmen je Tag'));
-      const max = Math.max(...a.je_tag.map((t) => t.umsatz_cent), 1);
-      const b = el('div', 'balken');
-      a.je_tag.forEach((t) => {
-        const r = el('div', 'zeile2');
-        const bar = el('div', 'b'); bar.style.width = Math.max(0, t.umsatz_cent / max * 100) + '%';
-        const w = el('div'); w.append(bar);
-        r.append(el('span', '', new Date(t.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })), w, el('span', 'z', euro(t.umsatz_cent)));
-        b.append(r);
+    if (hat('uebersicht')) {
+      box.append(el('h3', '', 'Wie läuft’s?'));
+      const z = el('div', 'zahlen');
+      [['Eingenommen', euro(a.umsatz_cent), ''], ['Ausgegeben (Einkäufe)', euro(a.einkauf_cent || 0), ''],
+       ['Übrig', euro(ueberschuss), ueberschuss >= 0 ? 'gut' : 'schlecht'], ['Verkäufe', a.belege, ''],
+       ['Ø je Verkauf', a.belege ? euro(Math.round(a.umsatz_cent / a.belege)) : '–', ''], ['Stornos', a.stornos + ' (' + euro(a.storno_cent) + ')', '']].forEach(([t, w, k]) => {
+        const d = el('div', 'zahl ' + k); d.append(el('span', 'leise', t), el('b', '', String(w))); z.append(d);
       });
-      box.append(b);
+      box.append(z);
+      box.append(el('p', 'leise', '„Übrig“ = Einnahmen minus alle Einkäufe im Zeitraum (Geld, das tatsächlich übrig ist). Ware, die noch im Lager liegt, ist darin schon als Ausgabe enthalten.'));
+      if (a.je_tag.length > 1) {
+        box.append(el('h3', '', 'Einnahmen je Tag'));
+        const max = Math.max(...a.je_tag.map((t) => t.umsatz_cent), 1);
+        const b = el('div', 'balken');
+        a.je_tag.forEach((t) => {
+          const r = el('div', 'zeile2'); const bar = el('div', 'b'); bar.style.width = Math.max(0, t.umsatz_cent / max * 100) + '%';
+          const w = el('div'); w.append(bar);
+          r.append(el('span', '', new Date(t.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })), w, el('span', 'z', euro(t.umsatz_cent)));
+          b.append(r);
+        });
+        box.append(b);
+      }
     }
-    const tabelle = (titel, kopf, zeilen) => {
-      const w = el('div'); w.append(el('h3', '', titel));
-      const t = el('table', 'tabelle'); const k = t.createTHead().insertRow();
-      kopf.forEach((x, i) => k.append(el('th', i ? 'z' : '', x)));
-      const tb = t.createTBody();
-      zeilen.forEach((r) => { const tr = tb.insertRow(); r.forEach((x, i) => { const c = tr.insertCell(); c.textContent = x; if (i) c.className = 'z'; }); });
-      if (!zeilen.length) { const c = tb.insertRow().insertCell(); c.colSpan = kopf.length; c.textContent = 'keine Verkäufe'; c.className = 'leise'; }
-      const s = el('div', 'scroll'); s.append(t); w.append(s); return w;
-    };
-    const zwei = el('div', 'zwei');
-    zwei.append(tabelle('Je Produkt', ['Produkt', 'Menge', 'Einnahmen', 'Gewinn'], a.je_produkt.filter((p) => p.menge).map((p) =>
-      [p.name, p.menge, euro(p.umsatz_cent), ek[p.name] != null ? euro(p.umsatz_cent - p.menge * ek[p.name]) : '–'])));
-    zwei.append(tabelle('Je Verkäufer:in', ['Name', 'Verkäufe', 'Einnahmen'], a.je_kasse.map((k) => [k.kasse, k.belege, euro(k.umsatz_cent)])));
-    box.append(zwei);
+
+    if (hat('verkaufszahlen')) {
+      // Spitzenreiter: Gewinn = (Verkaufspreis − Einkaufspreis Ø) × verkaufte Stück
+      const prod = a.je_produkt.filter((p) => p.menge).map((p) => {
+        const e = ek[p.name];
+        const gewinn = e != null ? p.umsatz_cent - p.menge * e : null;
+        return Object.assign({}, p, { ek: e, gewinn, stueck: e != null && p.menge ? Math.round(gewinn / p.menge) : null });
+      });
+      const mitGewinn = prod.filter((p) => p.gewinn != null).sort((x, y) => y.gewinn - x.gewinn);
+      const maxG = Math.max(1, ...mitGewinn.map((p) => p.gewinn));
+      const platz = {}; mitGewinn.slice(0, 3).forEach((p, i) => { if (p.gewinn > 0) platz[p.name] = i + 1; });
+      const kopf = el('div', 'werkzeug'); kopf.append(el('h3', 'flex', 'Verkaufszahlen je Produkt'), el('span', 'leise', 'Spaltenüberschrift antippen zum Sortieren'));
+      box.append(kopf);
+      if (mitGewinn.length) {
+        const sp = el('div', 'spitzen');
+        mitGewinn.slice(0, 3).filter((p) => p.gewinn > 0).forEach((p, i) => {
+          const k = el('div', 'spitze platz' + (i + 1));
+          k.append(el('span', 'rang', (i + 1) + '. Platz'), el('b', '', p.name), el('span', '', euro(p.gewinn) + ' Gewinn'),
+            el('span', 'leise', p.menge + ' Stück × ' + euro(p.stueck) + ' je Stück'));
+          sp.append(k);
+        });
+        box.append(sp);
+      }
+      const indikator = (p) => {
+        if (p.gewinn == null) return null;
+        const w = el('div', 'indikator'); const b = el('div', 'ib' + (p.gewinn < 0 ? ' neg' : '')); b.style.width = Math.max(2, Math.abs(p.gewinn) / maxG * 100) + '%';
+        w.append(b); if (platz[p.name]) w.append(el('span', 'stern', '★ ' + platz[p.name])); return w;
+      };
+      box.append(sortTabelle(
+        [{ titel: 'Produkt' }, { titel: 'Stück', zahl: true }, { titel: 'Einnahmen', zahl: true }, { titel: 'VK Ø', zahl: true }, { titel: 'EK Ø', zahl: true },
+         { titel: 'Gewinn/Stück', zahl: true }, { titel: 'Gewinn', zahl: true }, { titel: 'Spitzenreiter' }],
+        prod.map((p) => [{ text: p.name }, { text: p.menge, wert: p.menge }, { text: euro(p.umsatz_cent), wert: p.umsatz_cent },
+          { text: euro(Math.round(p.umsatz_cent / p.menge)), wert: Math.round(p.umsatz_cent / p.menge) },
+          { text: p.ek != null ? euro(p.ek) : '–', wert: p.ek }, { text: p.stueck != null ? euro(p.stueck) : '–', wert: p.stueck },
+          { text: p.gewinn != null ? euro(p.gewinn) : '–', wert: p.gewinn, kl: p.gewinn != null && p.gewinn < 0 ? 'schlecht' : '' },
+          { knoten: indikator(p), wert: p.gewinn }]),
+        { spalte: 6, richtung: 'ab' }, 'keine Verkäufe im Zeitraum'));
+      box.append(el('p', 'leise', 'Spitzenreiter = die drei Produkte mit dem meisten Gewinn (Verkaufspreis − durchschnittlicher Einkaufspreis) × Stückzahl. Der Balken zeigt den Gewinn im Vergleich zum besten Produkt.'
+        + (prod.some((p) => p.gewinn == null) ? ' „–“: für dieses Produkt ist noch kein Einkaufspreis bekannt' + (hat('einkauf_produkte') ? '.' : ' (dafür muss „Produkte im Einkauf“ freigeschaltet sein).') : '')));
+      const zwei = el('div', 'zwei');
+      const w1 = el('div'); w1.append(el('h3', '', 'Je Tag'), sortTabelle([{ titel: 'Tag' }, { titel: 'Verkäufe', zahl: true }, { titel: 'Einnahmen', zahl: true }],
+        a.je_tag.map((t) => [{ text: new Date(t.tag + 'T12:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' }), wert: +t.tag.replace(/-/g, '') },
+          { text: t.belege, wert: t.belege }, { text: euro(t.umsatz_cent), wert: t.umsatz_cent }]), { spalte: 0, richtung: 'ab' }, 'keine Verkäufe'));
+      const w2 = el('div'); w2.append(el('h3', '', 'Je Verkäufer:in'), sortTabelle([{ titel: 'Name' }, { titel: 'Verkäufe', zahl: true }, { titel: 'Einnahmen', zahl: true }],
+        a.je_kasse.map((k) => [{ text: k.kasse }, { text: k.belege, wert: k.belege }, { text: euro(k.umsatz_cent), wert: k.umsatz_cent }]), { spalte: 2, richtung: 'ab' }, 'keine Verkäufe'));
+      zwei.append(w1, w2); box.append(zwei);
+    }
+    if (hat('jahresuebersicht')) {
+      box.append(el('h3', '', 'Jahresübersicht'));
+      box.append(el('p', 'leise', 'Kommt als Nächstes: Einnahmen und Ausgaben je Monat und nach Art der Ausgabe – als Grundlage für Kassenwart bzw. Steuerberatung.'));
+    }
     box.append(el('p', 'leise', 'Stornos sind eigene Gegenbuchungen; Belege werden nie gelöscht. Gezählt wird nach der Uhrzeit an der Kasse.'));
   }
   $('csv').onclick = async () => {
@@ -1690,7 +2635,16 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   // =====================================================================
   // Einstellungen
   // =====================================================================
+  function freigeschaltetZeigen() {
+    const ul = $('freigeschaltet'); ul.textContent = '';
+    Object.keys(SF_FUNKTIONEN.STUFEN).forEach((s) => {
+      const an = SF_FUNKTIONEN.liste.filter((f) => String(f.stufe) === s && hat(f.id));
+      if (an.length) ul.append(el('li', '', SF_FUNKTIONEN.STUFEN[s] + ': ' + an.map((f) => f.name).join(', ')));
+    });
+    if (!ul.children.length) ul.append(el('li', 'leise', 'Noch nichts freigeschaltet.'));
+  }
   async function lehrkraefteLaden() {
+    freigeschaltetZeigen();
     const t = $('lehrkraefte'); t.textContent = ''; $('kollegeFehler').textContent = '';
     let liste;
     try { liste = await rpc('sf_l_lehrkraefte', { p_firma: firma.id }); } catch (e) { t.textContent = e.message; return; }
@@ -1698,6 +2652,7 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
     ['Lehrkraft'].concat(ROLLEN.map((r) => r[1])).concat(['']).forEach((x, i) => k.append(el('th', i ? 'z' : '', x)));
     const tb = t.createTBody();
     const leitung = darf('leitung');
+    if (!hat('rollen')) [...k.cells].slice(1).forEach((c) => c.classList.add('aus-fn'));
     liste.forEach((l) => {
       const r = tb.insertRow();
       r.insertCell().textContent = (l.anzeigename ? l.anzeigename + ' · ' : '') + l.email + (l.ich ? ' (du)' : '');
@@ -1707,7 +2662,8 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
         i.setAttribute('aria-label', n + ' für ' + l.email); c.append(i); return i;
       });
       const c = r.insertCell();
-      if (leitung) {
+      if (!hat('rollen')) [...r.cells].slice(1).forEach((x) => x.classList.add('aus-fn'));
+      if (leitung && hat('rollen')) {
         const sp = el('button', 'knopf klein', 'Speichern'); sp.type = 'button';
         sp.onclick = async () => {
           const rollen = boxen.filter((i) => i.checked).map((i) => i.value);
@@ -1722,7 +2678,7 @@ body.r-finanzen form.karte[data-rolle~="finanzen"], body.r-verkauf form.karte[da
   $('kollegeForm').onsubmit = async (e) => {
     e.preventDefault(); $('kollegeFehler').textContent = '';
     try {
-      await rpc('sf_l_lehrkraft_setzen', { p_firma: firma.id, p_email: $('kollegeMail').value, p_rollen: ['verkauf'] });
+      await rpc('sf_l_lehrkraft_setzen', { p_firma: firma.id, p_email: $('kollegeMail').value, p_rollen: hat('rollen') ? ['verkauf'] : ['leitung'] });
       $('kollegeMail').value = ''; lehrkraefteLaden();
     } catch (err) { $('kollegeFehler').textContent = err.message; }
   };
