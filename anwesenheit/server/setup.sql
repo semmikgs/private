@@ -316,6 +316,9 @@ begin
     lg := nullif(p->>'lerngruppe', '')::uuid;
     if lg is not null then
       if not kern.meine_gruppe(lg) then raise exception 'Diese Gruppe gehört nicht zu deinem Konto.'; end if;
+      if (select bereich from kern.lerngruppe where id = lg) is distinct from 'handball' then
+        raise exception 'Bitte eine Gruppe aus dem Bereich Handball wählen.';
+      end if;
       if exists (select 1 from anw_gruppe where lerngruppe = lg) then raise exception 'Diese Gruppe wird in der Anwesenheit schon genutzt.'; end if;
       n := coalesce(n, (select name from kern.lerngruppe where id = lg));
     end if;
@@ -418,12 +421,19 @@ language plpgsql security definer set search_path = public as $$
 declare e jsonb;
 begin
   if not anw_darf(p_gruppe, true) then raise exception 'Keine Berechtigung.'; end if;
+  -- Verknüpfen/Lösen nur der Trainer, der die Gruppe angelegt hat (Co-Trainer nicht)
+  if not exists (select 1 from anw_gruppe where id = p_gruppe and (besitzer = auth.uid() or kern.ist_admin())) then
+    raise exception 'Spieler und Namen verwaltet der Trainer unter Gruppen & Teams.';
+  end if;
   if p_lerngruppe is null then
     update anw_gruppe set lerngruppe = null where id = p_gruppe;
     update anw_spieler set mitglied = null where gruppe = p_gruppe;
     return;
   end if;
   if not kern.meine_gruppe(p_lerngruppe) then raise exception 'Diese Gruppe gehört nicht zu deinem Konto.'; end if;
+  if (select bereich from kern.lerngruppe where id = p_lerngruppe) is distinct from 'handball' then
+    raise exception 'Bitte eine Gruppe aus dem Bereich Handball wählen.';
+  end if;
   if exists (select 1 from anw_gruppe where lerngruppe = p_lerngruppe and id <> p_gruppe) then
     raise exception 'Diese Gruppe wird in der Anwesenheit schon genutzt.';
   end if;

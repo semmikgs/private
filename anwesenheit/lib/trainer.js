@@ -141,9 +141,12 @@ $('#b-gruppe').addEventListener('click', () => {
 // ---------- Gemeinsame Gruppen (Konto › Gruppen & Teams) ----------
 const GRUPPEN_URL = '/konto/?zurueck=' + encodeURIComponent(location.pathname) + '#gruppen';
 async function kontoGruppen() {
-  try { return await L.lerngruppen({ bereiche: ['handball', 'schule'] }); }
+  try { return await L.lerngruppen({ bereiche: ['handball'] }); }          // nur Handball-Gruppen (Klassen nicht)
   catch (e) { toast('Gruppen & Teams nicht erreichbar: ' + e.message); return []; }
 }
+// Spielerliste (Gruppen & Teams) verwaltet nur der Trainer, der die Gruppe angelegt hat – Co-Trainer nicht
+const istTrainer = () => !!(gruppe() && gruppe().eigene);
+const NUR_TRAINER = 'Spieler und Namen verwaltet der Trainer unter Gruppen &amp; Teams.';
 const belegt = () => new Set(ich.gruppen.map(g => g.lerngruppe).filter(Boolean));
 const zeileZerlegen = z => { const m = z.match(/^(.*?)[\s,;]+(\d{1,3})$/); return { alias: (m ? m[1] : z).trim(), nummer: m ? m[2] : '' }; };
 // Trikotnummern nach dem Anlegen über die Mitglied-ID setzen (Nummer gehört der Anwesenheit, Name der Konto-Gruppe)
@@ -163,7 +166,7 @@ async function vNeu() {
   $('#app').innerHTML = `<div class="card" style="max-width:620px;margin:10px auto"><h2>${ich.gruppen.length ? 'Gruppe hinzufügen' : 'Willkommen! Welche Mannschaft willst du führen?'}</h2>
     <p class="muted">Mannschaften und Spieler kommen aus <b>Gruppen &amp; Teams</b> deines Kontos – dieselben wie im Kader von trainerwerk und in anderen Tools.</p>
     ${frei.length ? `<div class="wk">Aus Gruppen &amp; Teams übernehmen</div>${frei.map(g => `<button class="gkarte" data-lg="${g.id}"><span class="ic" style="font-size:22px">👥</span>
-        <span class="grow"><b>${esc(g.name)}</b><small>${g.mitglieder.length} Spieler · ${g.bereich === 'schule' ? 'Schule' : 'Handball'}</small></span><b>Übernehmen ›</b></button>`).join('')}` : ''}
+        <span class="grow"><b>${esc(g.name)}</b><small>${g.mitglieder.length} Spieler</small></span><b>Übernehmen ›</b></button>`).join('')}` : ''}
     <div class="wk">Neue Mannschaft anlegen</div>
     <form id="f-neu"><input name="n" placeholder="z. B. mJD – männliche D-Jugend" required style="width:100%;margin-bottom:8px">
       <textarea name="t" placeholder="Spieler, einer pro Zeile, optional mit Nummer:&#10;Ben 7&#10;Luca&#10;Mats K."></textarea>
@@ -488,11 +491,11 @@ function vSpieler() {
   const lg = D.lerngruppe;
   if (lg) h += `<div class="card" style="border-left:4px solid var(--lk-haupt,var(--red))"><b>👥 ${esc(lg.name)}</b> <span class="muted">aus Gruppen &amp; Teams</span>
     <p class="muted" style="margin:4px 0 8px">Namen und Spielerliste kommen aus deinem Konto und gelten auch in anderen Tools (z. B. Kader). Neue Spieler hier eintragen oder unter Gruppen &amp; Teams.</p>
-    <a class="btn sm" href="${GRUPPEN_URL}">Gruppen &amp; Teams öffnen ›</a></div>`;
-  else if (rw()) h += `<div class="card" style="background:#fff4e5;border-color:#f5c27a"><b>Noch nicht mit Gruppen &amp; Teams verknüpft</b>
+    ${istTrainer() ? `<a class="btn sm" href="${GRUPPEN_URL}">Gruppen &amp; Teams öffnen ›</a>` : `<b>${NUR_TRAINER}</b>`}</div>`;
+  else if (rw() && istTrainer()) h += `<div class="card" style="background:#fff4e5;border-color:#f5c27a"><b>Noch nicht mit Gruppen &amp; Teams verknüpft</b>
     <p class="muted" style="margin:4px 0 8px">Diese Gruppe hat eigene Spieler. Verknüpfe sie mit deinem Konto, dann nutzen Kader, Anwesenheit und andere Tools dieselbe Mannschaft.</p>
     <button class="btn sm pri" data-go="gruppe">Jetzt verknüpfen ›</button></div>`;
-  if (rw()) h += `<div class="card"><b>Spieler hinzufügen</b><p class="muted" style="margin:2px 0 8px">Ein Spieler pro Zeile, optional mit Trikotnummer: <i>Ben 7</i>. Nur Vorname bzw. Spitzname – so sehen ihn auch die anderen Eltern.</p>
+  if (rw() && (!lg || istTrainer())) h += `<div class="card"><b>Spieler hinzufügen</b><p class="muted" style="margin:2px 0 8px">Ein Spieler pro Zeile, optional mit Trikotnummer: <i>Ben 7</i>. Nur Vorname bzw. Spitzname – so sehen ihn auch die anderen Eltern.</p>
     <form id="f-sp"><textarea name="t" placeholder="Ben 7&#10;Luca&#10;Mats K."></textarea><div class="row" style="margin-top:8px"><button class="btn pri">Anlegen + Codes erzeugen</button></div></form></div>`;
   const aktiv = sp.filter(s => s.aktiv), nie = aktiv.filter(s => !s.zuletzt), ohneCode = aktiv.filter(s => !s.code);
   h += `<div class="card"><div class="row" style="margin-bottom:6px"><b class="grow">${aktiv.length} aktive Spieler</b>${rw() && aktiv.length ? `<button class="btn sm" id="b-alle-qr">QR-Karten für alle</button>${ohneCode.length ? `<button class="btn sm pri" id="b-ohne-qr">Codes für neue Spieler (${ohneCode.length})</button>` : ''}${nie.length && nie.length < aktiv.length ? `<button class="btn sm" id="b-nie-qr">nur noch nicht angemeldete (${nie.length})</button>` : ''}` : ''}</div>
@@ -555,7 +558,8 @@ async function spielerAktion(a, s, b) {
   $('#sp-x').onclick = zu;
   if (s.mitglied) {                                      // Name gehört der Konto-Gruppe, Löschen nur dort
     $('#sp-del').hidden = true;
-    $('#f-sp-ed').querySelector('.hinweis').textContent = 'Der Name gilt in allen Tools (Gruppen & Teams). Inaktiv: Spieler verschwindet hier aus Listen und Zählung, Code funktioniert nicht mehr. Ganz entfernen: unter Gruppen & Teams.';
+    if (!istTrainer()) { const a = $('#f-sp-ed').a; a.readOnly = true; a.title = 'Spieler und Namen verwaltet der Trainer unter Gruppen & Teams.'; }
+    $('#f-sp-ed').querySelector('.hinweis').textContent = (istTrainer() ? '' : 'Spieler und Namen verwaltet der Trainer unter Gruppen & Teams. ') + 'Der Name gilt in allen Tools (Gruppen & Teams). Inaktiv: Spieler verschwindet hier aus Listen und Zählung, Code funktioniert nicht mehr. Ganz entfernen: unter Gruppen & Teams.';
   }
   $('#f-sp-ed').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => {
     const name = e.target.a.value.trim();
@@ -821,9 +825,9 @@ function vGruppe() {
       <div class="row" style="margin-top:12px"><button class="btn pri">Speichern</button></div></form></div>
     <div class="card" id="k-verkn"><h2>Gruppen &amp; Teams</h2>${D && D.lerngruppe
       ? `<p class="muted">Verknüpft mit <b>${esc(D.lerngruppe.name)}</b>. Spieler und Namen kommen von dort und gelten in allen Tools.</p>
-         <div class="row"><a class="btn sm" href="${GRUPPEN_URL}">Gruppen &amp; Teams öffnen ›</a><button class="btn sm del" id="b-loesen">Verknüpfung lösen</button></div>`
-      : `<p class="muted">Noch nicht verknüpft. Danach nutzen Anwesenheit, Kader und andere Tools dieselbe Mannschaft. Codes und Statistik bleiben erhalten.</p>
-         <div id="verkn-wahl" class="muted">lädt …</div>`}</div>
+         ${istTrainer() ? `<div class="row"><a class="btn sm" href="${GRUPPEN_URL}">Gruppen &amp; Teams öffnen ›</a><button class="btn sm del" id="b-loesen">Verknüpfung lösen</button></div>` : `<p><b>${NUR_TRAINER}</b></p>`}`
+      : istTrainer() ? `<p class="muted">Noch nicht verknüpft. Danach nutzen Anwesenheit, Kader und andere Tools dieselbe Mannschaft. Codes und Statistik bleiben erhalten. Nur Gruppen aus dem Bereich Handball.</p>
+         <div id="verkn-wahl" class="muted">lädt …</div>` : `<p class="muted">Noch nicht verknüpft.</p><p><b>${NUR_TRAINER}</b></p>`}</div>
     <div class="card"><h2>Co-Trainer</h2><p class="muted">Co-Trainer können alles in dieser Gruppe bearbeiten. Sie brauchen ein freigeschaltetes lehrkram-Konto.</p>
       ${g.cotrainer.map(m => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(m)}</span>${g.eigene || ich.admin ? `<button class="btn sm del" data-co="${esc(m)}">entfernen</button>` : ''}</div>`).join('') || '<p class="muted">Keine.</p>'}
       ${g.eigene || ich.admin ? '<form class="row" id="f-co" style="margin-top:8px"><input type="email" name="m" class="grow" placeholder="E-Mail des Co-Trainers" required><button class="btn">Hinzufügen</button></form>' : ''}</div>
