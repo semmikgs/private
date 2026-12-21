@@ -8,5 +8,5 @@
     "server/setup.sql",
     "server/002_verein.sql"
   ],
-  "hinweis": "Neu 002_verein.sql (braucht Plattform 008, nach setup.sql einspielen): Spartenleitung sieht nur noch Gruppen aus dem eigenen Verein (Admin alles), Elternseite bekommt Name/Farben/Layout-Logo des Trainer-Vereins über anw_eltern_layout."
+  "hinweis": "setup.sql: Gruppen können mit „Gruppen & Teams“ des Kontos verknüpft werden (neue Spalten anw_gruppe.lerngruppe und anw_spieler.mitglied, Verweis auf kern), Spieler werden von dort abgeglichen (anw_sync), neu anw_t_verknuepfen; keine Daten werden gelöscht."
 }

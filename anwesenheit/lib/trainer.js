@@ -138,15 +138,77 @@ $('#b-gruppe').addEventListener('click', () => {
 // ============================================================
 //  Neue Gruppe
 // ============================================================
-function vNeu() {
+// ---------- Gemeinsame Gruppen (Konto › Gruppen & Teams) ----------
+const GRUPPEN_URL = '/konto/?zurueck=' + encodeURIComponent(location.pathname) + '#gruppen';
+async function kontoGruppen() {
+  try { return await L.lerngruppen({ bereiche: ['handball', 'schule'] }); }
+  catch (e) { toast('Gruppen & Teams nicht erreichbar: ' + e.message); return []; }
+}
+const belegt = () => new Set(ich.gruppen.map(g => g.lerngruppe).filter(Boolean));
+const zeileZerlegen = z => { const m = z.match(/^(.*?)[\s,;]+(\d{1,3})$/); return { alias: (m ? m[1] : z).trim(), nummer: m ? m[2] : '' }; };
+// Trikotnummern nach dem Anlegen über die Mitglied-ID setzen (Nummer gehört der Anwesenheit, Name der Konto-Gruppe)
+async function nummernSetzen(paare) {
+  if (!paare.some(x => x.nummer)) return;
+  const d = await rpc('anw_t_daten', { p_gruppe: gid, p_von: '2000-01-01', p_bis: '2000-01-01' });
+  for (const x of paare.filter(x => x.nummer)) {
+    const sp = d.spieler.find(s => s.mitglied === x.mitglied);
+    if (sp) await rpc('anw_t_spieler', { p: { id: sp.id, anzeige: sp.anzeige, nummer: x.nummer } });
+  }
+}
+
+async function vNeu() {
   if (!ich.trainer) { $('#app').innerHTML = '<div class="card leer">Du siehst als Spartenleitung alle Gruppen. Zum Anlegen eigener Gruppen brauchst du die Freigabe für Handball.</div>'; return; }
-  $('#app').innerHTML = `<div class="card" style="max-width:520px;margin:10px auto"><h2>${ich.gruppen.length ? 'Neue Gruppe' : 'Willkommen! Lege deine erste Trainingsgruppe an'}</h2>
-    <form id="f-neu" class="row"><input name="n" class="grow" placeholder="z. B. mJD – männliche D-Jugend" required><button class="btn pri">Anlegen</button></form>
-    <p class="hinweis">Danach: Trainingszeiten eintragen (Reiter „Gruppe“), Spieler anlegen und QR-Karten an die Eltern geben.</p></div>`;
+  $('#app').innerHTML = '<div class="leer">lädt Gruppen & Teams …</div>';
+  const frei = (await kontoGruppen()).filter(g => !belegt().has(g.id));
+  $('#app').innerHTML = `<div class="card" style="max-width:620px;margin:10px auto"><h2>${ich.gruppen.length ? 'Gruppe hinzufügen' : 'Willkommen! Welche Mannschaft willst du führen?'}</h2>
+    <p class="muted">Mannschaften und Spieler kommen aus <b>Gruppen &amp; Teams</b> deines Kontos – dieselben wie im Kader von trainerwerk und in anderen Tools.</p>
+    ${frei.length ? `<div class="wk">Aus Gruppen &amp; Teams übernehmen</div>${frei.map(g => `<button class="gkarte" data-lg="${g.id}"><span class="ic" style="font-size:22px">👥</span>
+        <span class="grow"><b>${esc(g.name)}</b><small>${g.mitglieder.length} Spieler · ${g.bereich === 'schule' ? 'Schule' : 'Handball'}</small></span><b>Übernehmen ›</b></button>`).join('')}` : ''}
+    <div class="wk">Neue Mannschaft anlegen</div>
+    <form id="f-neu"><input name="n" placeholder="z. B. mJD – männliche D-Jugend" required style="width:100%;margin-bottom:8px">
+      <textarea name="t" placeholder="Spieler, einer pro Zeile, optional mit Nummer:&#10;Ben 7&#10;Luca&#10;Mats K."></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn pri">Anlegen</button><a class="btn" href="${GRUPPEN_URL}">Gruppen &amp; Teams verwalten ›</a></div></form>
+    <p class="hinweis">Die neue Mannschaft erscheint auch unter Konto › Gruppen &amp; Teams. Danach: Trainingszeiten (☰ → Gruppe), QR-Karten für die Eltern (Spieler).</p></div>`;
+  const fertig = async (neu) => { gid = neu; localStorage.setItem('anw_t_gruppe', gid); tab = 'gruppe'; await start(); };
+  $('#app').querySelectorAll('[data-lg]').forEach(b => b.onclick = () => knopf(b, async () => {
+    await fertig(await rpc('anw_t_gruppe', { p: { lerngruppe: b.dataset.lg, frist_std: 2, zeiten: [] } }));
+    toast('Übernommen – jetzt Trainingszeiten eintragen und QR-Karten drucken');
+  }));
   $('#f-neu').addEventListener('submit', e => { e.preventDefault(); knopf(e.submitter, async () => {
-    gid = await rpc('anw_t_gruppe', { p: { name: e.target.n.value, frist_std: 2, zeiten: [] } });
-    localStorage.setItem('anw_t_gruppe', gid); tab = 'gruppe'; await start(); toast('Gruppe angelegt – jetzt Trainingszeiten eintragen');
+    const liste = e.target.t.value.split('\n').map(z => z.trim()).filter(Boolean).map(zeileZerlegen);
+    const lg = await L.lerngruppeAnlegen(e.target.n.value.trim(), 'handball', liste.map(x => ({ alias: x.alias })));
+    await fertig(await rpc('anw_t_gruppe', { p: { lerngruppe: lg.id, frist_std: 2, zeiten: [] } }));
+    const m = [...(lg.mitglieder || [])].sort((a, b) => a.position - b.position);
+    await nummernSetzen(liste.map((x, i) => ({ mitglied: m[i] && m[i].id, nummer: x.nummer })));
+    await laden(); toast('Mannschaft angelegt – jetzt Trainingszeiten eintragen');
   }); });
+}
+// Bestehende Gruppe verknüpfen: vorhandene Konto-Gruppe wählen (Zuordnung über gleiche Namen) oder neue anlegen
+async function verknuepfenAnzeigen() {
+  const box = $('#verkn-wahl'), frei = (await kontoGruppen()).filter(x => !belegt().has(x.id));
+  const sp = D.spieler.filter(s => s.aktiv);
+  box.innerHTML = `${frei.map(x => { const n = sp.filter(s => x.mitglieder.some(m => (m.alias || '').trim().toLowerCase() === s.anzeige.trim().toLowerCase())).length;
+      return `<button class="gkarte" data-vk="${x.id}"><span class="grow"><b>${esc(x.name)}</b><small>${x.mitglieder.length} Mitglieder · ${n} von ${sp.length} Spielern gleichen Namens</small></span><b>Verknüpfen ›</b></button>`; }).join('')}
+    <button class="gkarte" data-vk="+"><span class="grow"><b>Als neue Gruppe „${esc(gruppe().name)}“ anlegen</b><small>${sp.length} Spieler werden übernommen</small></span><b>Anlegen ›</b></button>`;
+  box.querySelectorAll('[data-vk]').forEach(b => b.onclick = () => knopf(b, async () => {
+    let lg;
+    if (b.dataset.vk === '+') lg = await L.lerngruppeAnlegen(gruppe().name, 'handball', []);
+    else lg = frei.find(x => x.id === b.dataset.vk);
+    const mit = [...(lg.mitglieder || [])], frei2 = new Set(mit.map(m => m.id)), zuordnung = [], fehlen = [];
+    for (const s of sp) {
+      const m = mit.find(m => frei2.has(m.id) && (m.alias || '').trim().toLowerCase() === s.anzeige.trim().toLowerCase());
+      if (m) { frei2.delete(m.id); zuordnung.push({ s: s.id, m: m.id }); } else fehlen.push(s);
+    }
+    if (b.dataset.vk !== '+' && !confirm(`Mit „${lg.name}“ verknüpfen?\n${zuordnung.length} Spieler gleichen Namens werden zugeordnet` +
+        (fehlen.length ? `, ${fehlen.length} werden dort neu eingetragen (${fehlen.map(s => s.anzeige).join(', ')})` : '') +
+        (frei2.size ? `, ${frei2.size} Mitglieder kommen hier neu dazu (noch ohne Code).` : '.'))) return;
+    if (fehlen.length) {
+      const neu = [...await L.mitgliederHinzufuegen(lg.id, fehlen.map(s => ({ alias: s.anzeige })))].sort((a, b) => a.position - b.position);
+      fehlen.forEach((s, i) => { if (neu[i]) zuordnung.push({ s: s.id, m: neu[i].id }); });
+    }
+    await rpc('anw_t_verknuepfen', { p_gruppe: gid, p_lerngruppe: lg.id, p_zuordnung: zuordnung });
+    await start(); toast('Verknüpft mit „' + lg.name + '“');
+  }));
 }
 
 // ============================================================
@@ -423,22 +485,37 @@ function vSpieler() {
       <table class="list">${neueCodes.map((c, i) => `<tr><td><b>${esc(c.anzeige)}</b></td><td class="c"><span class="c">${c.code}</span></td><td class="r"><button class="btn sm" data-teil="${i}">Teilen</button></td></tr>`).join('')}</table>
       <div class="row" style="margin-top:10px"><button class="btn pri" id="b-druck">QR-Karten drucken</button><button class="btn" id="b-codes-x">Fertig</button></div></div>`;
   }
+  const lg = D.lerngruppe;
+  if (lg) h += `<div class="card" style="border-left:4px solid var(--lk-haupt,var(--red))"><b>👥 ${esc(lg.name)}</b> <span class="muted">aus Gruppen &amp; Teams</span>
+    <p class="muted" style="margin:4px 0 8px">Namen und Spielerliste kommen aus deinem Konto und gelten auch in anderen Tools (z. B. Kader). Neue Spieler hier eintragen oder unter Gruppen &amp; Teams.</p>
+    <a class="btn sm" href="${GRUPPEN_URL}">Gruppen &amp; Teams öffnen ›</a></div>`;
+  else if (rw()) h += `<div class="card" style="background:#fff4e5;border-color:#f5c27a"><b>Noch nicht mit Gruppen &amp; Teams verknüpft</b>
+    <p class="muted" style="margin:4px 0 8px">Diese Gruppe hat eigene Spieler. Verknüpfe sie mit deinem Konto, dann nutzen Kader, Anwesenheit und andere Tools dieselbe Mannschaft.</p>
+    <button class="btn sm pri" data-go="gruppe">Jetzt verknüpfen ›</button></div>`;
   if (rw()) h += `<div class="card"><b>Spieler hinzufügen</b><p class="muted" style="margin:2px 0 8px">Ein Spieler pro Zeile, optional mit Trikotnummer: <i>Ben 7</i>. Nur Vorname bzw. Spitzname – so sehen ihn auch die anderen Eltern.</p>
     <form id="f-sp"><textarea name="t" placeholder="Ben 7&#10;Luca&#10;Mats K."></textarea><div class="row" style="margin-top:8px"><button class="btn pri">Anlegen + Codes erzeugen</button></div></form></div>`;
-  const aktiv = sp.filter(s => s.aktiv), nie = aktiv.filter(s => !s.zuletzt);
-  h += `<div class="card"><div class="row" style="margin-bottom:6px"><b class="grow">${aktiv.length} aktive Spieler</b>${rw() && aktiv.length ? `<button class="btn sm" id="b-alle-qr">QR-Karten für alle</button>${nie.length && nie.length < aktiv.length ? `<button class="btn sm" id="b-nie-qr">nur noch nicht angemeldete (${nie.length})</button>` : ''}` : ''}</div>
+  const aktiv = sp.filter(s => s.aktiv), nie = aktiv.filter(s => !s.zuletzt), ohneCode = aktiv.filter(s => !s.code);
+  h += `<div class="card"><div class="row" style="margin-bottom:6px"><b class="grow">${aktiv.length} aktive Spieler</b>${rw() && aktiv.length ? `<button class="btn sm" id="b-alle-qr">QR-Karten für alle</button>${ohneCode.length ? `<button class="btn sm pri" id="b-ohne-qr">Codes für neue Spieler (${ohneCode.length})</button>` : ''}${nie.length && nie.length < aktiv.length ? `<button class="btn sm" id="b-nie-qr">nur noch nicht angemeldete (${nie.length})</button>` : ''}` : ''}</div>
     <table class="list"><tr><th>Nr</th><th>Name</th><th>Eltern angemeldet</th><th></th></tr>
     ${sp.map(s => `<tr style="${s.aktiv ? '' : 'opacity:.5'}"><td>${esc(s.nummer || '')}</td><td><b>${esc(s.anzeige)}</b>${s.aktiv ? '' : ' (inaktiv)'}</td>
-      <td>${s.zuletzt ? '<span class="pill ok">✓ ' + dm(s.zuletzt) + '</span>' : '<span class="pill warn">noch nicht</span>'}</td>
+      <td>${s.zuletzt ? '<span class="pill ok">✓ ' + dm(s.zuletzt) + '</span>' : s.code ? '<span class="pill warn">noch nicht</span>' : '<span class="pill no">kein Code</span>'}</td>
       <td class="r">${rw() ? `<button class="btn sm" data-sp="code" data-id="${s.id}">Neuer Code</button> <button class="btn sm" data-sp="edit" data-id="${s.id}">…</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">Noch keine Spieler.</td></tr>'}</table></div>`;
   $('#app').innerHTML = h;
   if ($('#f-sp')) $('#f-sp').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => {
     const zeilen = e.target.t.value.split('\n').map(z => z.trim()).filter(Boolean); if (!zeilen.length) return;
     const neu = [];
-    for (const z of zeilen) {
-      const m = z.match(/^(.*?)[\s,;]+(\d{1,3})$/), anzeige = m ? m[1].trim() : z, nummer = m ? m[2] : '';
-      const r = await rpc('anw_t_spieler', { p: { gruppe: gid, anzeige, nummer } });
-      neu.push({ id: r.id, anzeige, code: r.code });
+    if (lg) {                                           // verknüpft: in der Konto-Gruppe anlegen, dann Codes erzeugen
+      const liste = zeilen.map(zeileZerlegen);
+      const m = [...await L.mitgliederHinzufuegen(lg.id, liste.map(x => ({ alias: x.alias })))].sort((a, b) => a.position - b.position);
+      await nummernSetzen(liste.map((x, i) => ({ mitglied: m[i] && m[i].id, nummer: x.nummer })));
+      const d = await rpc('anw_t_daten', { p_gruppe: gid, p_von: '2000-01-01', p_bis: '2000-01-01' });
+      const ids = d.spieler.filter(s => m.some(x => x.id === s.mitglied)).map(s => s.id);
+      const r = ids.length ? await rpc('anw_t_neue_codes', { p_ids: ids }) : [];
+      r.forEach(x => neu.push({ id: x.id, anzeige: (d.spieler.find(s => s.id === x.id) || {}).anzeige, code: x.code }));
+    } else for (const z of zeilen) {
+      const x = zeileZerlegen(z);
+      const r = await rpc('anw_t_spieler', { p: { gruppe: gid, anzeige: x.alias, nummer: x.nummer } });
+      neu.push({ id: r.id, anzeige: x.alias, code: r.code });
     }
     neueCodes = neu; await laden(); toast(neu.length + ' Spieler angelegt');
   }); };
@@ -457,6 +534,11 @@ function vSpieler() {
   };
   if ($('#b-alle-qr')) $('#b-alle-qr').onclick = e => massen(aktiv, e.target);
   if ($('#b-nie-qr')) $('#b-nie-qr').onclick = e => massen(nie, e.target);
+  if ($('#b-ohne-qr')) $('#b-ohne-qr').onclick = e => knopf(e.target, async () => {
+    const r = await rpc('anw_t_neue_codes', { p_ids: ohneCode.map(s => s.id) }), m = new Map(r.map(x => [x.id, x.code]));
+    neueCodes = ohneCode.map(s => ({ id: s.id, anzeige: s.anzeige, code: m.get(s.id) })); vSpieler();
+  });
+  $('#app').querySelectorAll('[data-go]').forEach(b => b.onclick = () => gehe(b.dataset.go));
   $('#app').querySelectorAll('[data-sp]').forEach(b => b.onclick = () => spielerAktion(b.dataset.sp, sp.find(s => s.id === b.dataset.id), b));
 }
 async function spielerAktion(a, s, b) {
@@ -471,7 +553,16 @@ async function spielerAktion(a, s, b) {
   $('#dlg-info').showModal();
   const zu = () => $('#dlg-info').close();
   $('#sp-x').onclick = zu;
-  $('#f-sp-ed').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => { await rpc('anw_t_spieler', { p: { id: s.id, anzeige: e.target.a.value, nummer: e.target.n.value } }); zu(); await laden(); }); };
+  if (s.mitglied) {                                      // Name gehört der Konto-Gruppe, Löschen nur dort
+    $('#sp-del').hidden = true;
+    $('#f-sp-ed').querySelector('.hinweis').textContent = 'Der Name gilt in allen Tools (Gruppen & Teams). Inaktiv: Spieler verschwindet hier aus Listen und Zählung, Code funktioniert nicht mehr. Ganz entfernen: unter Gruppen & Teams.';
+  }
+  $('#f-sp-ed').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => {
+    const name = e.target.a.value.trim();
+    if (s.mitglied && name && name !== s.anzeige) await L.mitgliedAendern(s.mitglied, { alias: name });
+    await rpc('anw_t_spieler', { p: { id: s.id, anzeige: s.mitglied ? s.anzeige : name, nummer: e.target.n.value } });
+    zu(); await laden();
+  }); };
   $('#sp-akt').onclick = e => knopf(e.target, async () => { await rpc('anw_t_spieler', { p: { id: s.id, aktiv: !s.aktiv } }); zu(); await laden(); });
   $('#sp-del').onclick = e => knopf(e.target, async () => { if (!confirm(`${s.anzeige} mit allen Zu-/Absagen endgültig löschen?`)) return; await rpc('anw_t_spieler_loeschen', { p_id: s.id }); zu(); await laden(); toast('Gelöscht'); });
 }
@@ -728,6 +819,11 @@ function vGruppe() {
       <div style="margin:12px 0 4px" class="muted">Regelmäßige Trainingszeiten</div>
       <table class="zeiten">${[1, 2, 3, 4, 5, 6, 7].map(zeile).join('')}</table>
       <div class="row" style="margin-top:12px"><button class="btn pri">Speichern</button></div></form></div>
+    <div class="card" id="k-verkn"><h2>Gruppen &amp; Teams</h2>${D && D.lerngruppe
+      ? `<p class="muted">Verknüpft mit <b>${esc(D.lerngruppe.name)}</b>. Spieler und Namen kommen von dort und gelten in allen Tools.</p>
+         <div class="row"><a class="btn sm" href="${GRUPPEN_URL}">Gruppen &amp; Teams öffnen ›</a><button class="btn sm del" id="b-loesen">Verknüpfung lösen</button></div>`
+      : `<p class="muted">Noch nicht verknüpft. Danach nutzen Anwesenheit, Kader und andere Tools dieselbe Mannschaft. Codes und Statistik bleiben erhalten.</p>
+         <div id="verkn-wahl" class="muted">lädt …</div>`}</div>
     <div class="card"><h2>Co-Trainer</h2><p class="muted">Co-Trainer können alles in dieser Gruppe bearbeiten. Sie brauchen ein freigeschaltetes lehrkram-Konto.</p>
       ${g.cotrainer.map(m => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="grow">${esc(m)}</span>${g.eigene || ich.admin ? `<button class="btn sm del" data-co="${esc(m)}">entfernen</button>` : ''}</div>`).join('') || '<p class="muted">Keine.</p>'}
       ${g.eigene || ich.admin ? '<form class="row" id="f-co" style="margin-top:8px"><input type="email" name="m" class="grow" placeholder="E-Mail des Co-Trainers" required><button class="btn">Hinzufügen</button></form>' : ''}</div>
@@ -738,6 +834,11 @@ function vGruppe() {
     const zeiten = [1, 2, 3, 4, 5, 6, 7].filter(i => f['t' + i].checked).map(i => ({ tag: i, beginn: f['b' + i].value, ende: f['e' + i].value, ort: f['o' + i].value.trim() }));
     await rpc('anw_t_gruppe', { p: { id: gid, name: f.n.value, frist_std: +f.f.value, modus: f.m.value, zeiten } }); await start(); toast('Gespeichert');
   }); };
+  if ($('#b-loesen')) $('#b-loesen').onclick = e => knopf(e.target, async () => {
+    if (!confirm('Verknüpfung mit Gruppen & Teams lösen? Die Spieler bleiben hier, werden aber nicht mehr abgeglichen.')) return;
+    await rpc('anw_t_verknuepfen', { p_gruppe: gid, p_lerngruppe: null, p_zuordnung: [] }); await start(); toast('Verknüpfung gelöst');
+  });
+  if ($('#verkn-wahl')) verknuepfenAnzeigen();
   if ($('#f-co')) $('#f-co').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => { await rpc('anw_t_cotrainer', { p_gruppe: gid, p_email: e.target.m.value, p_an: true }); await start(); toast('Co-Trainer eingetragen'); }); };
   $('#app').querySelectorAll('[data-co]').forEach(b => b.onclick = () => knopf(b, async () => { await rpc('anw_t_cotrainer', { p_gruppe: gid, p_email: b.dataset.co, p_an: false }); await start(); }));
   $('#b-link').onclick = () => teilen(`Zu- und Absagen für ${g.name} (${A.verein.kurz}): ${ELTERN_URL}\nDen persönlichen Code/QR für euer Kind bekommt ihr von mir.`);

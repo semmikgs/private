@@ -85,6 +85,13 @@ alter table public.anw_gruppe add column if not exists modus text not null defau
 alter table public.anw_termin add column if not exists modus text      -- null = Standard der Gruppe
   check (modus in ('anwesend', 'abwesend'));
 
+-- Verknüpfung mit den gemeinsamen Gruppen der Plattform (Konto › Gruppen & Teams):
+-- Die Gruppe hängt an einer kern.lerngruppe, jeder Spieler an einem kern.mitglied (Alias kommt von dort).
+alter table public.anw_gruppe  add column if not exists lerngruppe uuid references kern.lerngruppe on delete set null;
+alter table public.anw_spieler add column if not exists mitglied   uuid references kern.mitglied   on delete set null;
+create unique index if not exists anw_gruppe_lerngruppe on public.anw_gruppe (lerngruppe) where lerngruppe is not null;
+create unique index if not exists anw_spieler_mitglied on public.anw_spieler (gruppe, mitglied) where mitglied is not null;
+
 alter table public.anw_gruppe    enable row level security;
 alter table public.anw_cotrainer enable row level security;
 alter table public.anw_sparte    enable row level security;
@@ -176,11 +183,34 @@ $$;
 -- ============================================================
 --  Eltern (mit Code, ohne Konto)
 -- ============================================================
+-- Spieler einer verknüpften Gruppe an die Konto-Gruppe angleichen:
+-- neue Mitglieder → neue Spieler (ohne Code), Alias → Anzeigename, entfernte/verschobene Mitglieder → inaktiv
+create or replace function public.anw_sync(g uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare lg uuid;
+begin
+  select lerngruppe into lg from anw_gruppe where id = g;
+  if lg is null then return; end if;
+  update anw_spieler s set aktiv = false, mitglied = null
+    from kern.mitglied m where s.gruppe = g and s.mitglied = m.id and m.gruppe <> lg;
+  insert into anw_spieler (gruppe, anzeige, mitglied)
+  select g, left(coalesce(nullif(trim(m.alias), ''), 'Spieler ' || m.position), 40), m.id
+    from kern.mitglied m
+   where m.gruppe = lg and not exists (select 1 from anw_spieler s where s.gruppe = g and s.mitglied = m.id);
+  update anw_spieler s set anzeige = left(trim(m.alias), 40)
+    from kern.mitglied m
+   where s.gruppe = g and s.mitglied = m.id and nullif(trim(m.alias), '') is not null and s.anzeige <> left(trim(m.alias), 40);
+  update anw_spieler set aktiv = false where gruppe = g and mitglied is null and aktiv;
+end $$;
+
 create or replace function public.anw_eltern(p_code text, p_bis date default null) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare sp anw_spieler; gr anw_gruppe; saison date; erg jsonb;
 begin
-  update anw_spieler set zuletzt = now() where code_hash = anw_hash(p_code) and aktiv returning * into sp;
+  select * into sp from anw_spieler where code_hash = anw_hash(p_code) and aktiv;
+  if sp.id is null then raise exception 'Code ungültig'; end if;
+  perform anw_sync(sp.gruppe);                                   -- Namen/Mannschaft aus der Konto-Gruppe aktuell halten
+  update anw_spieler set zuletzt = now() where id = sp.id and aktiv returning * into sp;
   if sp.id is null then raise exception 'Code ungültig'; end if;
   select * into gr from anw_gruppe where id = sp.gruppe;
   saison := make_date(extract(year from current_date)::int - case when extract(month from current_date) < 8 then 1 else 0 end, 8, 1);
@@ -267,6 +297,7 @@ begin
     'gruppen', coalesce((
       select jsonb_agg(jsonb_build_object(
           'id', g.id, 'name', g.name, 'frist_std', g.frist_std, 'zeiten', g.zeiten, 'modus', g.modus,
+          'lerngruppe', g.lerngruppe,
           'eigene', g.besitzer = auth.uid(), 'schreiben', anw_darf(g.id, true),
           'trainer', (select email from auth.users where id = g.besitzer),
           'cotrainer', coalesce((select jsonb_agg(u.email order by u.email) from anw_cotrainer c
@@ -278,14 +309,21 @@ end $$;
 
 create or replace function public.anw_t_gruppe(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
-declare gid uuid := nullif(p->>'id', '')::uuid; n text := nullif(trim(coalesce(p->>'name', '')), '');
+declare gid uuid := nullif(p->>'id', '')::uuid; n text := nullif(trim(coalesce(p->>'name', '')), ''); lg uuid;
 begin
   if gid is null then
     if not anw_ist_trainer() then raise exception 'Keine Freigabe für Handball.'; end if;
+    lg := nullif(p->>'lerngruppe', '')::uuid;
+    if lg is not null then
+      if not kern.meine_gruppe(lg) then raise exception 'Diese Gruppe gehört nicht zu deinem Konto.'; end if;
+      if exists (select 1 from anw_gruppe where lerngruppe = lg) then raise exception 'Diese Gruppe wird in der Anwesenheit schon genutzt.'; end if;
+      n := coalesce(n, (select name from kern.lerngruppe where id = lg));
+    end if;
     if n is null then raise exception 'Bitte einen Namen angeben.'; end if;
-    insert into anw_gruppe (besitzer, name, frist_std, zeiten, modus)
-    values (auth.uid(), n, coalesce((p->>'frist_std')::int, 2), coalesce(p->'zeiten', '[]'), coalesce(p->>'modus', 'abwesend'))
+    insert into anw_gruppe (besitzer, name, frist_std, zeiten, modus, lerngruppe)
+    values (auth.uid(), n, coalesce((p->>'frist_std')::int, 2), coalesce(p->'zeiten', '[]'), coalesce(p->>'modus', 'abwesend'), lg)
     returning id into gid;
+    perform anw_sync(gid);
   else
     if not anw_darf(gid, true) then raise exception 'Keine Berechtigung.'; end if;
     update anw_gruppe set
@@ -324,10 +362,14 @@ create or replace function public.anw_t_daten(p_gruppe uuid, p_von date, p_bis d
 language plpgsql security definer set search_path = public as $$
 begin
   if not anw_darf(p_gruppe, false) then raise exception 'Keine Berechtigung.'; end if;
+  perform anw_sync(p_gruppe);
   return jsonb_build_object(
     'jetzt', now(),
+    'lerngruppe', (select jsonb_build_object('id', l.id, 'name', l.name, 'bereich', l.bereich)
+                   from anw_gruppe g join kern.lerngruppe l on l.id = g.lerngruppe where g.id = p_gruppe),
     'spieler', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'anzeige', s.anzeige, 'nummer', s.nummer,
-                 'aktiv', s.aktiv, 'zuletzt', s.zuletzt, 'erstellt', s.erstellt, 'code', s.code_hash is not null) order by s.aktiv desc, s.anzeige)
+                 'aktiv', s.aktiv, 'zuletzt', s.zuletzt, 'erstellt', s.erstellt, 'code', s.code_hash is not null,
+                 'mitglied', s.mitglied) order by s.aktiv desc, s.anzeige)
                from anw_spieler s where s.gruppe = p_gruppe), '[]'),
     'termine', coalesce((select jsonb_agg(anw_termin_json(t) order by t.datum, t.beginn nulls first)
                from anw_termin t where t.gruppe = p_gruppe and t.datum between p_von and p_bis), '[]'),
@@ -345,6 +387,9 @@ begin
   if sid is null then
     g := (p->>'gruppe')::uuid;
     if not anw_darf(g, true) then raise exception 'Keine Berechtigung.'; end if;
+    if (select lerngruppe from anw_gruppe where id = g) is not null then
+      raise exception 'Diese Gruppe ist mit „Gruppen & Teams“ verknüpft – neue Spieler bitte dort anlegen.';
+    end if;
     if n is null then raise exception 'Bitte einen Namen angeben.'; end if;
     c := anw_neuer_code();
     insert into anw_spieler (gruppe, anzeige, nummer, code_hash)
@@ -353,6 +398,10 @@ begin
   end if;
   select gruppe into g from anw_spieler where id = sid;
   if g is null or not anw_darf(g, true) then raise exception 'Keine Berechtigung.'; end if;
+  if (select mitglied from anw_spieler where id = sid) is not null and nullif(trim(coalesce(p->>'anzeige', '')), '') is not null
+     and (select anzeige from anw_spieler where id = sid) <> left(trim(p->>'anzeige'), 40) then
+    raise exception 'Der Name kommt aus der Konto-Gruppe – bitte dort ändern.';
+  end if;
   update anw_spieler set
     anzeige = coalesce(left(n, 40), anzeige),
     nummer  = case when p ? 'nummer' then nullif(trim(coalesce(p->>'nummer', '')), '') else nummer end,
@@ -362,6 +411,32 @@ begin
 end $$;
 
 -- Neue Codes (einzeln oder für mehrere Spieler, z. B. zum Drucken der QR-Karten)
+-- Bestehende Gruppe mit einer Konto-Gruppe verknüpfen (oder lösen: p_lerngruppe null).
+-- p_zuordnung: [{s: spieler, m: mitglied}] – Spieler, die schon Mitglied der Konto-Gruppe sind (Rest legt die Seite vorher an).
+create or replace function public.anw_t_verknuepfen(p_gruppe uuid, p_lerngruppe uuid, p_zuordnung jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare e jsonb;
+begin
+  if not anw_darf(p_gruppe, true) then raise exception 'Keine Berechtigung.'; end if;
+  if p_lerngruppe is null then
+    update anw_gruppe set lerngruppe = null where id = p_gruppe;
+    update anw_spieler set mitglied = null where gruppe = p_gruppe;
+    return;
+  end if;
+  if not kern.meine_gruppe(p_lerngruppe) then raise exception 'Diese Gruppe gehört nicht zu deinem Konto.'; end if;
+  if exists (select 1 from anw_gruppe where lerngruppe = p_lerngruppe and id <> p_gruppe) then
+    raise exception 'Diese Gruppe wird in der Anwesenheit schon genutzt.';
+  end if;
+  update anw_spieler set mitglied = null where gruppe = p_gruppe;
+  for e in select * from jsonb_array_elements(coalesce(p_zuordnung, '[]')) loop
+    update anw_spieler s set mitglied = (e->>'m')::uuid
+     where s.id = (e->>'s')::uuid and s.gruppe = p_gruppe
+       and exists (select 1 from kern.mitglied m where m.id = (e->>'m')::uuid and m.gruppe = p_lerngruppe);
+  end loop;
+  update anw_gruppe set lerngruppe = p_lerngruppe where id = p_gruppe;
+  perform anw_sync(p_gruppe);
+end $$;
+
 create or replace function public.anw_t_neue_codes(p_ids uuid[]) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare r record; c text; erg jsonb := '[]';
@@ -379,6 +454,9 @@ create or replace function public.anw_t_spieler_loeschen(p_id uuid) returns void
 language plpgsql security definer set search_path = public as $$
 begin
   if not anw_darf((select gruppe from anw_spieler where id = p_id), true) then raise exception 'Keine Berechtigung.'; end if;
+  if (select mitglied from anw_spieler where id = p_id) is not null then
+    raise exception 'Der Spieler steht in der Konto-Gruppe – bitte inaktiv setzen oder unter Gruppen & Teams entfernen.';
+  end if;
   delete from anw_spieler where id = p_id;
 end $$;
 
@@ -523,7 +601,8 @@ revoke all on function
   public.anw_hash(text), public.anw_neuer_code(), public.anw_beginn(public.anw_termin), public.anw_frist(public.anw_termin),
   public.anw_modus(public.anw_termin), public.anw_eff_antwort(public.anw_termin, public.anw_teilnahme),
   public.anw_eff_da(public.anw_termin, public.anw_teilnahme), public.anw_ist_trainer(), public.anw_ist_sparte(), public.anw_darf(uuid, boolean), public.anw_termin_json(public.anw_termin),
-  public.anw_eltern(text, date), public.anw_eltern_antwort(text, uuid, text, text, text),
+  public.anw_eltern(text, date), public.anw_eltern_antwort(text, uuid, text, text, text), public.anw_sync(uuid),
+  public.anw_t_verknuepfen(uuid, uuid, jsonb),
   public.anw_t_start(), public.anw_t_gruppe(jsonb), public.anw_t_gruppe_loeschen(uuid), public.anw_t_cotrainer(uuid, text, boolean),
   public.anw_t_daten(uuid, date, date), public.anw_t_spieler(jsonb), public.anw_t_neue_codes(uuid[]),
   public.anw_t_spieler_loeschen(uuid), public.anw_t_termine(uuid, jsonb), public.anw_t_termine_loeschen(uuid[]),
@@ -533,6 +612,7 @@ from public, anon, authenticated;
 grant execute on function public.anw_eltern(text, date), public.anw_eltern_antwort(text, uuid, text, text, text)
   to anon, authenticated;
 grant execute on function
+  public.anw_t_verknuepfen(uuid, uuid, jsonb),
   public.anw_t_start(), public.anw_t_gruppe(jsonb), public.anw_t_gruppe_loeschen(uuid), public.anw_t_cotrainer(uuid, text, boolean),
   public.anw_t_daten(uuid, date, date), public.anw_t_spieler(jsonb), public.anw_t_neue_codes(uuid[]),
   public.anw_t_spieler_loeschen(uuid), public.anw_t_termine(uuid, jsonb), public.anw_t_termine_loeschen(uuid[]),

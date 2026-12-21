@@ -12,6 +12,13 @@ Die Spartenleitung sieht alle Gruppen.
 | `index.html` | Eltern | Code bzw. QR-Link `?code=ANW-XXXX-XXXX`, mehrere Kinder pro Gerät |
 | `trainer.html` | Trainer, Co-Trainer, Spartenleitung, Admin | lehrkram-Konto (über `/lib/lehrkram.js`) |
 
+## Gruppen & Teams (gemeinsame Gruppen der Plattform)
+Eine Gruppe der Anwesenheit hängt an einer Gruppe aus Konto › Gruppen & Teams (`anw_gruppe.lerngruppe`), jeder Spieler an
+einem Mitglied (`anw_spieler.mitglied`). Namen und Spielerliste kommen von dort und gelten auch im Kader von trainerwerk;
+Trikotnummer, Codes, Zu-/Absagen und Statistik bleiben in der Anwesenheit. Abgleich bei jedem Öffnen (`anw_sync`): neue
+Mitglieder → neue Spieler ohne Code, Namensänderungen übernehmen, entfernte Mitglieder → inaktiv. Alte Gruppen lassen sich unter
+☰ → Gruppe verknüpfen (Zuordnung über gleiche Namen, fehlende werden in der Konto-Gruppe ergänzt).
+
 ## Funktionen
 - **Eltern:** kommende Termine (Liste + Kalender), „Dabei“/„Absage“ mit optionalem Grund und Nachricht an den Trainer,
   sehen Vornamen + Zu-/Absage der eigenen Gruppe (keine Gründe), Saisonbilanz des eigenen Kindes.
