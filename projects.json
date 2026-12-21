@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-14T15:02:58+00:00",
+  "generated": "2026-12-20T23:02:54+00:00",
   "projects": [
     {
       "folder": "abrechnung",
@@ -107,6 +107,23 @@
         "admin.html"
       ],
       "updated": "2026-12-12T13:39:27+01:00"
+    },
+    {
+      "folder": "schuelerfirma-kasse-demo",
+      "title": "Willis Café – Schülerfirma (Demo)",
+      "description": "Präsentations-Demo der Schülerfirma „Willis Café“: iPad-Kasse mit Verkäufer-Codes (Namen antippen), Offline-Betrieb und Wechsel am Gerät; Verwaltung mit Rollen (Leitung, Finanzen, Verkauf, Personal, Seiten-Admin), Produktgruppen, Lager, Einkauf, Team und Auswertung mit Beispieldaten der letzten vier Wochen. Daten nur in diesem Browser.",
+      "icon": "🧾",
+      "tags": [
+        "Schülerfirma",
+        "Kasse",
+        "Lager",
+        "Demo"
+      ],
+      "hasIndex": true,
+      "files": [
+        "verwaltung.html"
+      ],
+      "updated": "2026-12-21T00:02:42+01:00"
     },
     {
       "folder": "systemwerk",
