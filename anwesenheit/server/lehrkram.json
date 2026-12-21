@@ -8,5 +8,5 @@
     "server/setup.sql",
     "server/002_verein.sql"
   ],
-  "hinweis": "setup.sql: Gruppen können mit „Gruppen & Teams“ des Kontos verknüpft werden – nur Gruppen aus dem Bereich Handball (neue Spalten anw_gruppe.lerngruppe und anw_spieler.mitglied, Verweis auf kern), Spieler werden von dort abgeglichen (anw_sync), neu anw_t_verknuepfen; keine Daten werden gelöscht."
+  "hinweis": "setup.sql: nuLiga-Spiele – Gruppen können mit einer nuLiga-Mannschaft verbunden werden (neue Spalten anw_gruppe.nuliga_staffel/nuliga_team, anw_termin.nuliga_schluessel/nuliga_stand/geaendert); die Anwesenheit liest nur die vorhandenen Abrufdaten aus tw_nuliga_staffel (kein eigener Abruf), schlägt Spiele vor und meldet Verlegungen; keine Daten werden gelöscht."
 }

@@ -119,7 +119,7 @@ function terminKarte(t, gross) {
   return `<div class="card" id="t-${t.id}" data-t="${t.id}" ${gross ? 'style="border-left:4px solid var(--red)"' : ''}>
     ${gross ? '<div class="muted" style="font-weight:700;margin-bottom:6px">Nächster Termin</div>' : ''}
     <div class="term ${t.abgesagt ? 'aus' : ''}">${datumBox(t)}<div class="info">
-      <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}${t.art === 'spiel' && t.heim != null ? `<span class="pill ${t.heim ? 'ok' : 'warn'}">${t.heim ? 'Heim' : 'Auswärts'}</span>` : ''}</div>
+      <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}${t.geaendert && Date.now() - Date.parse(t.geaendert) < 21 * 864e5 ? '<span class="pill warn" title="Zeit/Ort laut nuLiga geändert">verlegt</span>' : ''}${t.art === 'spiel' && t.heim != null ? `<span class="pill ${t.heim ? 'ok' : 'warn'}">${t.heim ? 'Heim' : 'Auswärts'}</span>` : ''}</div>
       <div class="titel">${esc(titel(t))}</div>
       <div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
       ${t.notiz ? `<div class="sub">📝 ${esc(t.notiz)}</div>` : ''}
@@ -196,7 +196,7 @@ function tagInhalt(datum) {
   $('#tag-in').innerHTML = ts.map(t => {
     const st = status(t), m = t.meine || {}, a = effA(t, m.antwort || null), zu = t.abgesagt || st.vorbei;
     return `<div class="tag-t" data-tt="${t.id}">
-      <div class="row" style="gap:6px"><b class="grow">${esc(titel(t))}</b>${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}</div>
+      <div class="row" style="gap:6px"><b class="grow">${esc(titel(t))}</b>${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}${t.geaendert && Date.now() - Date.parse(t.geaendert) < 21 * 864e5 ? '<span class="pill warn" title="Zeit/Ort laut nuLiga geändert">verlegt</span>' : ''}</div>
       <div class="sub muted">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
       ${zu ? `<div class="hinweis">${t.abgesagt ? 'Dieser Termin fällt aus.' : 'Termin hat schon begonnen.'}</div>` : `
       <div class="antw"><button class="ja ${a === 'ja' ? 'on' : ''}" data-ta="ja" ${st.nachFrist && a !== 'ja' ? 'disabled' : ''}>✓ Dabei${!m.antwort && auto(t) ? ' (auto)' : ''}</button>

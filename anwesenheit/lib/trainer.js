@@ -103,6 +103,7 @@ $('#b-menu').addEventListener('click', () => {
   const d = sheet(`<h3 style="margin-bottom:4px">Menü</h3><p class="muted" style="margin:0 0 6px">${esc(ich.email)}${ich.sparte ? ' · Spartenleitung' : ''}${ich.admin ? ' · Admin' : ''}</p>
     <div class="mlist">
       ${g ? p('gruppe', '⚙️', 'Gruppe & Einstellungen', 'Name, Trainingszeiten, Modus, Frist, Co-Trainer') : ''}
+      ${g && rw() ? p('saison', '🗓️', 'Saison einrichten', 'Trainings, Ferien und Spiele in einem Rutsch') : ''}
       ${g ? p('pdf', '📄', 'Monatsliste (PDF)', A.istMtv ? 'Anwesenheitsliste im MTV-Layout' : 'Anwesenheitsliste zum Drucken') : ''}
       ${g ? p('teilen', '🔗', 'Eltern-Link teilen', '') : ''}
       ${ich.sparte ? p('sparte', '📊', 'Spartenübersicht', 'alle Gruppen') : ''}
@@ -113,6 +114,7 @@ $('#b-menu').addEventListener('click', () => {
   $('#sheet-in').querySelectorAll('[data-m]').forEach(b => b.onclick = () => {
     const m = b.dataset.m; d.close();
     if (m === 'pdf') monatsDialog();
+    else if (m === 'saison') saisonAssistent();
     else if (m === 'teilen') teilen(`Zu- und Absagen für ${g.name} (${A.verein.kurz}): ${ELTERN_URL}\nDen persönlichen Code/QR für euer Kind bekommt ihr von mir.`);
     else if (m !== 'zu') gehe(m);
   });
@@ -215,6 +217,152 @@ async function verknuepfenAnzeigen() {
 }
 
 // ============================================================
+//  nuLiga: Spiele vorschlagen, Verlegungen melden (liest nur vorhandene Abrufdaten – kein eigener Abruf)
+// ============================================================
+const NL_LINK = l => (/^https:\/\/[a-z0-9.-]+\.liga\.nu\//.test(l || '') ? l : '');
+const deDatum = x => (x ? K.wd(String(x).slice(0, 10)) + ' ' + String(x).slice(8, 10) + '.' + String(x).slice(5, 7) + '.' : '');
+let NL = null;   // letzter Stand von anw_t_nuliga
+async function nuligaLaden() {
+  try { NL = await rpc('anw_t_nuliga', { p_gruppe: gid }); } catch (e) { NL = null; }
+  return NL;
+}
+function nlZeile(x, auswahl) {
+  const w = x.heim ? 'Heim gegen' : 'Auswärts bei';
+  const wann = `${deDatum(x.datum)} ${esc(x.zeit || '')}`;
+  if (x.status === 'neu') return `<label class="nl-z"><input type="checkbox" data-nl-neu="${esc(x.schluessel)}" ${auswahl ? 'checked' : ''}>
+      <span><b>${wann}</b> · ${w} ${esc(x.gegner || '?')}<small>${esc(x.ort || '')}</small></span></label>`;
+  const alt = x.alt ? `${deDatum(x.alt.datum)} ${esc(x.alt.zeit || '')}${x.alt.ort && x.alt.ort !== x.ort ? ' · ' + esc(x.alt.ort) : ''}` : '';
+  return `<div class="nl-z warn"><span><b>${w} ${esc(x.gegner || '?')}</b>
+      <small>${x.status === 'fehlt' ? `${wann} – steht nicht mehr in nuLiga (abgesetzt?)` : `bisher ${alt} → nuLiga: ${wann}${x.ort ? ' · ' + esc(x.ort) : ''}`}</small>
+      <span class="row" style="margin-top:6px">${x.status === 'geaendert' ? `<button class="btn sm pri" data-nl-ok="${esc(x.schluessel)}">Übernehmen</button>` : ''}
+        <button class="btn sm" data-nl-ign="${esc(x.termin)}">${x.status === 'fehlt' ? 'Verknüpfung lösen' : 'Ignorieren'}</button>
+        ${x.status === 'fehlt' ? `<button class="btn sm" data-open="${esc(x.termin)}">Termin öffnen</button>` : ''}
+        ${NL_LINK(NL && NL.link) ? `<a class="btn sm" href="${esc(NL.link)}" target="_blank" rel="noopener">auf nuLiga prüfen ↗</a>` : ''}</span></span></div>`;
+}
+async function nuligaBox(box) {
+  if (!box) return;
+  const d = await nuligaLaden();
+  if (!d || !d.verbunden) {
+    box.innerHTML = rw() ? `<div class="card"><b>Spiele aus nuLiga</b><p class="muted" style="margin:4px 0 8px">Mit nuLiga verbinden, dann stehen die Spiele hier zum Übernehmen bereit und Verlegungen werden gemeldet.</p><button class="btn sm" data-go="gruppe">Mit nuLiga verbinden ›</button></div>` : '';
+    box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => gehe('gruppe')); return;
+  }
+  const neu = d.spiele.filter(x => x.status === 'neu'), warn = d.spiele.filter(x => x.status === 'geaendert' || x.status === 'fehlt');
+  const ok = d.spiele.filter(x => x.status === 'ok').length;
+  box.innerHTML = `<div class="card" id="nl-karte"><div class="row"><b class="grow">Spiele aus nuLiga · ${esc(d.team || '')}</b>
+      <span class="muted">Stand ${d.stand ? new Date(d.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–'}</span></div>
+    ${warn.length ? `<div class="wk" style="color:#b45309">Änderungen prüfen (${warn.length})</div>${warn.map(x => nlZeile(x)).join('')}` : ''}
+    ${neu.length ? `<div class="wk">Noch nicht übernommen (${neu.length})</div>${neu.map(x => nlZeile(x, true)).join('')}
+       ${rw() ? '<div class="row" style="margin-top:8px"><button class="btn pri sm" id="nl-ueb">Ausgewählte als Spiele übernehmen</button><button class="btn sm" id="nl-alle">alle an/aus</button></div>' : ''}` : ''}
+    ${!neu.length && !warn.length ? `<p class="muted">Alle ${ok} kommenden Spiele sind übernommen und aktuell. ✓</p>` : (ok ? `<p class="hinweis">${ok} Spiel(e) bereits übernommen und aktuell.</p>` : '')}
+    <p class="hinweis">Die Daten kommen aus dem gewohnten sparsamen nuLiga-Abruf (etwa täglich). Kurzfristige Verlegungen bitte auf nuLiga prüfen.</p></div>`;
+  if (!rw()) box.querySelectorAll('button[data-nl-ok],button[data-nl-ign],input[data-nl-neu]').forEach(b => b.disabled = true);
+  const nach = async (fn, txt) => { await knopf(null, async () => { await fn(); await laden(); toast(txt); }); };
+  if ($('#nl-ueb')) $('#nl-ueb').onclick = () => {
+    const sel = [...box.querySelectorAll('[data-nl-neu]:checked')].map(c => c.dataset.nlNeu);
+    if (!sel.length) return toast('Nichts ausgewählt');
+    nach(() => rpc('anw_t_nuliga_uebernehmen', { p_gruppe: gid, p_schluessel: sel }), sel.length + ' Spiel(e) übernommen');
+  };
+  if ($('#nl-alle')) $('#nl-alle').onclick = () => { const c = [...box.querySelectorAll('[data-nl-neu]')], an = !c.every(x => x.checked); c.forEach(x => x.checked = an); };
+  box.querySelectorAll('[data-nl-ok]').forEach(b => b.onclick = () => nach(() => rpc('anw_t_nuliga_uebernehmen', { p_gruppe: gid, p_schluessel: [b.dataset.nlOk] }), 'Verlegung übernommen – Eltern sehen „verlegt“'));
+  box.querySelectorAll('[data-nl-ign]').forEach(b => b.onclick = () => nach(() => rpc('anw_t_nuliga_ignorieren', { p_termin: b.dataset.nlIgn }), 'Gemerkt'));
+}
+async function nuligaStart() {
+  const box = $('#nl-start'); if (!box || !gruppe() || !gruppe().nuliga_staffel) return;
+  const d = await nuligaLaden(); if (!d || !d.verbunden || $('#nl-start') !== box) return;
+  const warn = d.spiele.filter(x => x.status === 'geaendert' || x.status === 'fehlt'), neu = d.spiele.filter(x => x.status === 'neu');
+  if (!warn.length && !(neu.length && rw())) return;
+  box.innerHTML = `<div class="card" style="${warn.length ? 'background:#fff4e5;border-color:#f5c27a' : ''};cursor:pointer" id="nl-s">
+    <b>${warn.length ? `⚠ nuLiga meldet ${warn.length} Änderung(en)` : `${neu.length} Spiel(e) aus nuLiga noch nicht übernommen`}</b>
+    <div class="muted">${warn.length ? warn.map(x => `${x.heim ? 'vs.' : '@'} ${esc(x.gegner || '?')}`).join(', ') + ' – prüfen und bestätigen ›' : 'im Kalender ansehen und übernehmen ›'}</div></div>`;
+  $('#nl-s').onclick = () => gehe('kalender');
+}
+async function nuligaWahl(box) {
+  const g = gruppe(); if (!box) return;
+  if (g.nuliga_staffel) {
+    const d = await nuligaLaden();
+    box.innerHTML = `<p>Verbunden mit <b>${esc(g.nuliga_team)}</b>${d && NL_LINK(d.link) ? ` · <a href="${esc(d.link)}" target="_blank" rel="noopener">nuLiga-Seite ↗</a>` : ''}.</p>
+      <p class="muted">Spiele stehen unter „Kalender“ zum Übernehmen bereit; Verlegungen erscheinen dort, auf der Startseite und in trainerwerk.</p>
+      ${rw() ? '<button class="btn sm del" id="nl-trennen">Verbindung trennen</button>' : ''}`;
+    if ($('#nl-trennen')) $('#nl-trennen').onclick = e => knopf(e.target, async () => {
+      if (!confirm('Verbindung zu nuLiga trennen? Übernommene Spiele bleiben als Termine erhalten.')) return;
+      await rpc('anw_t_nuliga_setzen', { p_gruppe: gid, p_staffel: null, p_team: null }); await start(); toast('Getrennt');
+    });
+    return;
+  }
+  if (!rw()) { box.textContent = 'Nicht verbunden.'; return; }
+  const wahl = [];
+  try {                                                   // Mannschaft aus trainerwerk (eigene Einrichtung)
+    const v = await L.speicher('trainerwerk').laden('verein', 'standard');
+    if (v && v.nuligaId && v.nuligaTeam) wahl.push({ staffel: v.nuligaId, team: v.nuligaTeam, name: 'aus trainerwerk' + (v.mannschaft ? ': ' + v.mannschaft : '') });
+  } catch (e) {}
+  try { (await rpc('anw_t_nuliga_quellen')).forEach(q => { if (!wahl.some(w => w.staffel === q.staffel && w.team === q.team)) wahl.push({ staffel: q.staffel, team: q.team, name: q.name + (q.liga ? ' · ' + q.liga : '') }); }); } catch (e) {}
+  box.innerHTML = wahl.length ? `<p class="muted">Welche nuLiga-Mannschaft gehört zu „${esc(g.name)}“? Es wird nichts zusätzlich abgerufen.</p>
+      ${wahl.map((w, i) => `<button class="gkarte" data-nl="${i}"><span class="grow"><b>${esc(w.team)}</b><small>${esc(w.name)}</small></span><b>Verbinden ›</b></button>`).join('')}`
+    : `<p class="muted">Keine nuLiga-Mannschaft gefunden. Trage sie zuerst in <a href="/handball/trainerwerk/einrichtung/">trainerwerk › Einrichtung</a> ein (nuLiga-Link und Teamname) – danach erscheint sie hier.</p>`;
+  box.querySelectorAll('[data-nl]').forEach(b => b.onclick = () => knopf(b, async () => {
+    const w = wahl[+b.dataset.nl];
+    await rpc('anw_t_nuliga_setzen', { p_gruppe: gid, p_staffel: w.staffel, p_team: w.team }); await start(); toast('Mit nuLiga verbunden');
+  }));
+}
+
+// ---------- Saison-Assistent: Trainingszeiten → Trainings bis Saisonende → Spiele (nuLiga oder Liste) ----------
+async function saisonAssistent() {
+  const g = gruppe(), zs = g.zeiten || [], heute = K.today();
+  const bis = (+heute.slice(0, 4) + (+heute.slice(5, 7) >= 7 ? 1 : 0)) + '-06-30';
+  const nl = g.nuliga_staffel ? await nuligaLaden() : null;
+  const neu = nl && nl.verbunden ? nl.spiele.filter(x => x.status === 'neu') : [];
+  $('#info-in').innerHTML = `<h3>Saison einrichten · ${esc(g.name)}</h3>
+    <div class="wk">1 · Trainingszeiten</div>
+    <p>${zs.length ? zs.map(z => WT[z.tag] + ' ' + z.beginn + '–' + z.ende + (z.ort ? ' · ' + esc(z.ort) : '')).join('<br>') : '<span class="muted">Noch keine eingetragen.</span>'}</p>
+    <button class="btn sm" id="sa-zeiten">Zeiten ${zs.length ? 'ändern' : 'eintragen'} ›</button>
+    <div class="wk">2 · Trainings eintragen</div>
+    ${zs.length ? `<form class="row" id="sa-serie"><label class="muted">von <input type="date" name="von" value="${heute}"></label><label class="muted">bis <input type="date" name="bis" value="${bis}"></label><button class="btn sm pri">Vorschau ›</button></form>
+      <p class="hinweis">Ferien und Feiertage (Niedersachsen) werden ausgelassen, vorhandene Trainings nicht doppelt angelegt.</p>` : '<p class="muted">Erst Trainingszeiten eintragen.</p>'}
+    <div class="wk">3 · Spiele</div>
+    ${nl && nl.verbunden ? (neu.length ? `<p>${neu.length} Spiel(e) aus nuLiga noch nicht übernommen.</p><button class="btn sm pri" id="sa-nl">Alle ${neu.length} übernehmen</button>` : '<p class="muted">Alle Spiele aus nuLiga sind übernommen. ✓</p>')
+      : `<p class="muted">Nicht mit nuLiga verbunden – <a href="#" id="sa-verb">verbinden</a> oder Spiele hier einfügen (eine Zeile pro Spiel, z. B. aus dem nuLiga-Spielplan kopiert):</p>
+         <textarea id="sa-liste" placeholder="Sa 17.01.2027 10:00 MTV Schwarmstedt – TSV Walsrode&#10;So 25.01.2027 14:30 HSG Heidmark – MTV Schwarmstedt"></textarea>
+         <div class="row" style="margin-top:6px"><input id="sa-team" placeholder="Eigener Teamname (für Heim/Auswärts)" value="${esc(g.nuliga_team || '')}" class="grow"><button class="btn sm" id="sa-pruefen">Prüfen ›</button></div><div id="sa-vorschau"></div>`}
+    <div class="row" style="margin-top:14px"><button class="btn" id="sa-zu">Fertig</button></div>`;
+  const dlg = $('#dlg-info'); if (!dlg.open) dlg.showModal();
+  $('#sa-zu').onclick = () => dlg.close();
+  $('#sa-zeiten').onclick = () => { dlg.close(); gehe('gruppe'); };
+  if ($('#sa-serie')) $('#sa-serie').onsubmit = e => { e.preventDefault(); dlg.close(); serieVorschau(e.target.von.value, e.target.bis.value); };
+  if ($('#sa-verb')) $('#sa-verb').onclick = e => { e.preventDefault(); dlg.close(); gehe('gruppe'); };
+  if ($('#sa-nl')) $('#sa-nl').onclick = e => knopf(e.target, async () => {
+    await rpc('anw_t_nuliga_uebernehmen', { p_gruppe: gid, p_schluessel: neu.map(x => x.schluessel) }); await laden(); toast(neu.length + ' Spiel(e) übernommen'); saisonAssistent();
+  });
+  if ($('#sa-pruefen')) $('#sa-pruefen').onclick = () => {
+    const team = $('#sa-team').value.trim().toLowerCase();
+    const spiele = listeLesen($('#sa-liste').value, team);
+    $('#sa-vorschau').innerHTML = spiele.length ? `<div style="max-height:30vh;overflow:auto;margin-top:8px">${spiele.map(x => `<div class="nl-z"><span><b>${deDatum(x.datum)} ${x.beginn || ''}</b> · ${x.heim === true ? 'Heim gegen' : x.heim === false ? 'Auswärts bei' : 'Spiel'} ${esc(x.titel || '?')}</span></div>`).join('')}</div>
+      <button class="btn sm pri" id="sa-anlegen" style="margin-top:8px">${spiele.length} Spiel(e) anlegen</button>` : '<p class="hinweis warn">Keine Zeile mit Datum (TT.MM.JJJJ) gefunden.</p>';
+    if ($('#sa-anlegen')) $('#sa-anlegen').onclick = e => knopf(e.target, async () => {
+      await rpc('anw_t_termine', { p_gruppe: gid, p_termine: spiele.map(x => Object.assign({ art: 'spiel' }, x)) }); await laden(); toast(spiele.length + ' Spiel(e) angelegt'); dlg.close();
+    });
+  };
+}
+// Eingefügte Spielliste lesen: Datum (TT.MM.JJ[JJ]), optional Uhrzeit, Rest = „Heim – Gast“ oder Gegner
+function listeLesen(text, team) {
+  const out = [];
+  for (const z of String(text || '').split('\n')) {
+    const m = z.match(/(\d{1,2})\.(\d{1,2})\.(\d{2,4})/); if (!m) continue;
+    const j = m[3].length === 2 ? '20' + m[3] : m[3], datum = `${j}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+    if (isNaN(Date.parse(datum))) continue;
+    const zm = z.slice(m.index + m[0].length).match(/(\d{1,2}):(\d{2})/);
+    let rest = z.slice(m.index + m[0].length).replace(/(\d{1,2}):(\d{2})\s*(Uhr)?/, '').replace(/\s+/g, ' ').trim();
+    let heim = null, titel = rest;
+    const teile = rest.split(/\s+[–—-]\s+|\s*\t\s*/).map(x => x.trim()).filter(Boolean);
+    if (teile.length >= 2 && team) {
+      if (teile[0].toLowerCase().includes(team)) { heim = true; titel = teile[1]; }
+      else if (teile[1].toLowerCase().includes(team)) { heim = false; titel = teile[0]; }
+    }
+    out.push({ datum, beginn: zm ? zm[1].padStart(2, '0') + ':' + zm[2] : '', titel: titel.slice(0, 80), heim });
+  }
+  return out;
+}
+
+// ============================================================
 //  Termine
 // ============================================================
 // Wirksamer Stand eines Spielers bei einem Termin (Modus 'anwesend': ohne Rückmeldung = dabei bzw. nach Beginn = da)
@@ -233,7 +381,7 @@ function zaehle(t) {
 function terminZeile(t) {
   const z = zaehle(t), alt = vorbei(t);
   return `<div class="card" data-open="${t.id}" style="cursor:pointer;padding:12px"><div class="term ${t.abgesagt ? 'aus' : ''}">${datumBox(t)}<div class="info">
-    <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}${t.modus === 'anwesend' ? '<span class="pill ok" title="alle automatisch anwesend">auto ✓</span>' : ''}</div>
+    <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}${t.geaendert && Date.now() - Date.parse(t.geaendert) < 21 * 864e5 ? '<span class="pill warn" title="Zeit/Ort laut nuLiga geändert">verlegt</span>' : ''}${t.modus === 'anwesend' ? '<span class="pill ok" title="alle automatisch anwesend">auto ✓</span>' : ''}</div>
     <div class="titel">${esc(titel(t))}</div><div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
     ${t.abgesagt ? '' : `<div class="zahl"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span>${t.modus === 'anwesend' ? '' : `<span class="o">? ${z.offen}</span>`}${alt ? `<span style="margin-left:auto" class="${z.erf ? '' : 'o'}">${z.erf ? `da ${z.da}/${z.n}` : 'Anwesenheit offen'}</span>` : ''}</div>`}
   </div></div></div>`;
@@ -282,6 +430,7 @@ function vStart() {
         ${rw() && offen.length ? `<button class="btn sm" id="s-erinn">Erinnerung teilen</button>` : ''}</div></div>`;
     if (rw() && offen.length) setTimeout(() => { const b = $('#s-erinn'); if (b) b.onclick = () => teilen(`${A.verein.kurz} ${g.name}: ${ART[naechster.art]} ${K.wd(naechster.datum)} ${naechster.datum.slice(8, 10)}.${naechster.datum.slice(5, 7)}.${naechster.beginn ? ' um ' + (naechster.treffpunkt || naechster.beginn) + ' Uhr' : ''}\nNoch keine Rückmeldung: ${offen.join(', ')}\nBitte kurz zu- oder absagen: ${ELTERN_URL}`); });
   } else h += `<div class="card leer">Keine kommenden Termine.${rw() ? ' Trainings anlegen über „Kalender“.' : ''}</div>`;
+  h += '<div id="nl-start"></div>';
   if (offenAnw.length) h += `<div class="card" style="background:#fff4e5;border-color:#f5c27a"><b>Anwesenheit nachtragen</b>
     <div class="row" style="margin-top:6px">${offenAnw.slice(0, 8).map(t => `<button class="btn sm" data-open="${t.id}">${kurz(t.datum)} ${ART[t.art]}</button>`).join('')}</div></div>`;
   if (rw()) h += `<div class="schnell" style="margin-bottom:12px">
@@ -292,6 +441,7 @@ function vStart() {
   if (!D.spieler.length && rw()) h += `<div class="card" data-s="spieler" style="cursor:pointer;border:2px dashed var(--red)"><b>Erste Schritte</b><div class="muted">1. ☰ → Gruppe: Trainingszeiten + Modus · 2. Spieler anlegen + QR-Karten · 3. Kalender: Trainings eintragen ›</div></div>`;
   $('#app').innerHTML = h;
   $('#app').querySelectorAll('[data-s]').forEach(b => b.onclick = () => b.dataset.s === 'pdf' ? monatsDialog() : gehe(b.dataset.s));
+  nuligaStart();
 }
 
 // ---------- Termin-Detail: Zu-/Absagen + Anwesenheit ----------
@@ -315,7 +465,7 @@ function terminDetail(tid) {
   }).join('');
   const offen = autoM ? [] : sp.filter(s => s.aktiv && !eff(t, s).a).map(s => s.anzeige);
   $('#termin-in').innerHTML = `<div class="term ${t.abgesagt ? 'aus' : ''}">${datumBox(t)}<div class="info">
-      <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}</div>
+      <div class="row" style="gap:6px">${t.art !== 'training' || t.titel ? `<span class="pill ${ARTPILL[t.art]}">${ART[t.art]}</span>` : ''}${t.abgesagt ? '<span class="pill aus">fällt aus</span>' : ''}${t.geaendert && Date.now() - Date.parse(t.geaendert) < 21 * 864e5 ? '<span class="pill warn" title="Zeit/Ort laut nuLiga geändert">verlegt</span>' : ''}</div>
       <div class="titel">${esc(titel(t))}</div><div class="sub">${esc([zeit(t), t.ort].filter(Boolean).join(' · '))}</div>
       ${t.notiz ? `<div class="sub">📝 ${esc(t.notiz)}</div>` : ''}
       <div class="zahl"><span class="j">✓ ${z.ja}</span><span class="n">✗ ${z.nein}</span><span class="o">? ${z.offen}</span>${z.erf ? `<span>da ${z.da}/${z.n}</span>` : ''}</div>
@@ -420,6 +570,7 @@ function vKalender() {
     <p class="hinweis">${rw() ? 'Freie Tage antippen = auswählen (mehrere möglich), dann unten „Training anlegen“. Tage mit Termin öffnen den Termin.' : 'Tage mit Termin antippen zum Öffnen.'}</p></div>`;
   if (rw()) h += `<div class="card"><b>Regelmäßige Trainings eintragen</b><div class="muted">${(gruppe().zeiten || []).length ? (gruppe().zeiten.map(z => WT[z.tag] + ' ' + z.beginn + '–' + z.ende).join(', ') + ' · Ferien und Feiertage (Niedersachsen) werden ausgelassen, vorhandene Trainings nicht doppelt angelegt.') : 'Zuerst unter „Gruppe“ die Trainingszeiten eintragen.'}</div>
     ${(gruppe().zeiten || []).length ? `<form class="row" id="f-serie" style="margin-top:8px"><label class="muted">von <input type="date" name="von" value="${K.today()}"></label><label class="muted">bis <input type="date" name="bis" value="${(+K.today().slice(0, 4) + (+K.today().slice(5, 7) >= 7 ? 1 : 0)) + '-06-30'}"></label><button class="btn pri">Vorschau</button></form>` : ''}</div>`;
+  h += '<div id="nl-box"></div>';
   if (auswahl.size) {
     const zs = gruppe().zeiten || [];
     h += `<div class="selbar"><b>${auswahl.size} Tag(e)</b><select id="sel-zeit">${zs.map((z, i) => `<option value="${i}">${z.beginn}–${z.ende}${z.ort ? ' · ' + esc(z.ort) : ''}</option>`).join('')}<option value="x">andere Zeit …</option></select>
@@ -445,6 +596,7 @@ function vKalender() {
     await rpc('anw_t_termine', { p_gruppe: gid, p_termine: liste }); auswahl.clear(); await laden(); toast(liste.length + ' Training(s) angelegt');
   });
   if ($('#f-serie')) $('#f-serie').onsubmit = e => { e.preventDefault(); serieVorschau(e.target.von.value, e.target.bis.value); };
+  nuligaBox($('#nl-box'));
 }
 function tagWahl(s, ts) {
   $('#info-in').innerHTML = `<h3>${kurz(s)}</h3>${ts.map(t => `<button class="btn" style="width:100%;margin-bottom:6px;text-align:left" data-w="${t.id}">${ART[t.art]} · ${esc(titel(t))} ${t.beginn || ''}</button>`).join('')}<button class="btn" id="b-zu2">Schließen</button>`;
@@ -823,6 +975,7 @@ function vGruppe() {
       <div style="margin:12px 0 4px" class="muted">Regelmäßige Trainingszeiten</div>
       <table class="zeiten">${[1, 2, 3, 4, 5, 6, 7].map(zeile).join('')}</table>
       <div class="row" style="margin-top:12px"><button class="btn pri">Speichern</button></div></form></div>
+    <div class="card" id="k-nuliga"><h2>nuLiga</h2><div id="nl-wahl" class="muted">lädt …</div></div>
     <div class="card" id="k-verkn"><h2>Gruppen &amp; Teams</h2>${D && D.lerngruppe
       ? `<p class="muted">Verknüpft mit <b>${esc(D.lerngruppe.name)}</b>. Spieler und Namen kommen von dort und gelten in allen Tools.</p>
          ${istTrainer() ? `<div class="row"><a class="btn sm" href="${GRUPPEN_URL}">Gruppen &amp; Teams öffnen ›</a><button class="btn sm del" id="b-loesen">Verknüpfung lösen</button></div>` : `<p><b>${NUR_TRAINER}</b></p>`}`
@@ -843,6 +996,7 @@ function vGruppe() {
     await rpc('anw_t_verknuepfen', { p_gruppe: gid, p_lerngruppe: null, p_zuordnung: [] }); await start(); toast('Verknüpfung gelöst');
   });
   if ($('#verkn-wahl')) verknuepfenAnzeigen();
+  nuligaWahl($('#nl-wahl'));
   if ($('#f-co')) $('#f-co').onsubmit = e => { e.preventDefault(); knopf(e.submitter, async () => { await rpc('anw_t_cotrainer', { p_gruppe: gid, p_email: e.target.m.value, p_an: true }); await start(); toast('Co-Trainer eingetragen'); }); };
   $('#app').querySelectorAll('[data-co]').forEach(b => b.onclick = () => knopf(b, async () => { await rpc('anw_t_cotrainer', { p_gruppe: gid, p_email: b.dataset.co, p_an: false }); await start(); }));
   $('#b-link').onclick = () => teilen(`Zu- und Absagen für ${g.name} (${A.verein.kurz}): ${ELTERN_URL}\nDen persönlichen Code/QR für euer Kind bekommt ihr von mir.`);

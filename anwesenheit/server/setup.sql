@@ -92,6 +92,15 @@ alter table public.anw_spieler add column if not exists mitglied   uuid referenc
 create unique index if not exists anw_gruppe_lerngruppe on public.anw_gruppe (lerngruppe) where lerngruppe is not null;
 create unique index if not exists anw_spieler_mitglied on public.anw_spieler (gruppe, mitglied) where mitglied is not null;
 
+-- nuLiga: Die Anwesenheit liest nur die Spieldaten, die trainerwerk/Teamseite ohnehin abrufen (tw_nuliga_staffel) –
+-- kein eigener Abruf. Gruppe ↔ Staffel + Teamname; Spiel-Termine merken Spielnummer und übernommenen Stand.
+alter table public.anw_gruppe  add column if not exists nuliga_staffel text;
+alter table public.anw_gruppe  add column if not exists nuliga_team   text;
+alter table public.anw_termin  add column if not exists nuliga_schluessel text;        -- Spielnummer (sonst heim|gast)
+alter table public.anw_termin  add column if not exists nuliga_stand jsonb;            -- übernommen/bestätigt: datum, zeit, ort
+alter table public.anw_termin  add column if not exists geaendert timestamptz;         -- Verlegung bestätigt → Hinweis für Eltern
+create unique index if not exists anw_termin_nuliga on public.anw_termin (gruppe, nuliga_schluessel) where nuliga_schluessel is not null;
+
 alter table public.anw_gruppe    enable row level security;
 alter table public.anw_cotrainer enable row level security;
 alter table public.anw_sparte    enable row level security;
@@ -177,7 +186,8 @@ language sql stable set search_path = public as $$
     'beginn', to_char(t.beginn, 'HH24:MI'), 'ende', to_char(t.ende, 'HH24:MI'),
     'treffpunkt', to_char(t.treffpunkt, 'HH24:MI'), 'ort', t.ort, 'titel', t.titel, 'heim', t.heim,
     'notiz', t.notiz, 'abgesagt', t.abgesagt, 'beginnt', public.anw_beginn(t), 'frist', public.anw_frist(t),
-    'modus', public.anw_modus(t), 'modus_eigen', t.modus)
+    'modus', public.anw_modus(t), 'modus_eigen', t.modus,
+    'nuliga', t.nuliga_schluessel is not null, 'geaendert', t.geaendert)
 $$;
 
 -- ============================================================
@@ -297,7 +307,7 @@ begin
     'gruppen', coalesce((
       select jsonb_agg(jsonb_build_object(
           'id', g.id, 'name', g.name, 'frist_std', g.frist_std, 'zeiten', g.zeiten, 'modus', g.modus,
-          'lerngruppe', g.lerngruppe,
+          'lerngruppe', g.lerngruppe, 'nuliga_staffel', g.nuliga_staffel, 'nuliga_team', g.nuliga_team,
           'eigene', g.besitzer = auth.uid(), 'schreiben', anw_darf(g.id, true),
           'trainer', (select email from auth.users where id = g.besitzer),
           'cotrainer', coalesce((select jsonb_agg(u.email order by u.email) from anw_cotrainer c
@@ -628,5 +638,163 @@ grant execute on function
   public.anw_t_spieler_loeschen(uuid), public.anw_t_termine(uuid, jsonb), public.anw_t_termine_loeschen(uuid[]),
   public.anw_t_teilnahme(uuid, jsonb), public.anw_s_uebersicht(date, date), public.anw_a_konten(), public.anw_a_sparte(uuid, boolean)
   to authenticated;
+
+-- ============================================================
+--  nuLiga-Spiele (nur lesen aus tw_nuliga_staffel, kein eigener Abruf)
+-- ============================================================
+-- Spiele des Teams einer Gruppe in einheitlicher Form:
+-- [{schluessel, nr, datum (date), zeit, heim (bool), gegner, ort, adresse, erg}]
+create or replace function public.anw_nuliga_spiele(g public.anw_gruppe) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare d jsonb; team text := lower(trim(coalesce(g.nuliga_team, ''))); exakt boolean; erg jsonb := '[]'; s jsonb;
+        h boolean; a boolean; dt date; schl text; halle jsonb;
+begin
+  if g.nuliga_staffel is null or team = '' or to_regclass('public.tw_nuliga_staffel') is null then return null; end if;
+  execute 'select daten from public.tw_nuliga_staffel where id = $1' into d using g.nuliga_staffel;
+  if d is null then return '[]'; end if;
+  exakt := exists (select 1 from jsonb_array_elements(coalesce(d -> 'spiele', '[]')) x
+                   where lower(trim(x ->> 'heim')) = team or lower(trim(x ->> 'gast')) = team);
+  for s in select * from jsonb_array_elements(coalesce(d -> 'spiele', '[]')) loop
+    h := case when exakt then lower(trim(s ->> 'heim')) = team else strpos(lower(s ->> 'heim'), team) > 0 end;
+    a := case when exakt then lower(trim(s ->> 'gast')) = team else strpos(lower(s ->> 'gast'), team) > 0 end;
+    continue when not (h or a);
+    continue when coalesce(s ->> 'datum', '') !~ '^\d{2}\.\d{2}\.\d{4}$';
+    dt := to_date(s ->> 'datum', 'DD.MM.YYYY');
+    schl := coalesce(nullif(trim(s ->> 'nr'), ''), lower(trim(s ->> 'heim')) || '|' || lower(trim(s ->> 'gast')));
+    halle := d -> 'hallen' -> (s ->> 'location');
+    erg := erg || jsonb_build_object('schluessel', schl, 'nr', s ->> 'nr', 'datum', dt,
+      'zeit', substring(coalesce(s ->> 'zeit', '') from '^\d{1,2}:\d{2}'),
+      'heim', h, 'gegner', case when h then s ->> 'gast' else s ->> 'heim' end,
+      'ort', coalesce(halle ->> 'name', nullif(s ->> 'hallenTitel', '')), 'adresse', halle ->> 'adresse', 'erg', nullif(s ->> 'erg', ''));
+  end loop;
+  return erg;
+end $$;
+
+-- Vorschläge und Abweichungen für eine Gruppe
+create or replace function public.anw_t_nuliga(p_gruppe uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare g anw_gruppe; sp jsonb; st jsonb; e jsonb; t anw_termin; liste jsonb := '[]'; gesehen text[] := '{}';
+begin
+  if not anw_darf(p_gruppe, false) then raise exception 'Keine Berechtigung.'; end if;
+  select * into g from anw_gruppe where id = p_gruppe;
+  sp := anw_nuliga_spiele(g);
+  if sp is null then return jsonb_build_object('verbunden', false); end if;
+  execute 'select jsonb_build_object(''stand'', stand, ''link'', link, ''fehler'', fehler) from public.tw_nuliga_staffel where id = $1'
+    into st using g.nuliga_staffel;
+  for e in select * from jsonb_array_elements(sp) loop
+    t := null;
+    select * into t from anw_termin where gruppe = p_gruppe and nuliga_schluessel = e ->> 'schluessel';
+    gesehen := gesehen || (e ->> 'schluessel');
+    if t.id is null then
+      continue when (e ->> 'datum')::date < current_date;            -- vergangene nicht mehr vorschlagen
+      liste := liste || (e || jsonb_build_object('status', 'neu'));
+    elsif (t.nuliga_stand ->> 'datum') is distinct from (e ->> 'datum') or (t.nuliga_stand ->> 'zeit') is distinct from (e ->> 'zeit')
+       or coalesce(t.nuliga_stand ->> 'ort', '') is distinct from coalesce(e ->> 'ort', '') then
+      liste := liste || (e || jsonb_build_object('status', 'geaendert', 'termin', t.id,
+        'alt', jsonb_build_object('datum', t.datum, 'zeit', to_char(t.beginn, 'HH24:MI'), 'ort', t.ort)));
+    else
+      liste := liste || (e || jsonb_build_object('status', 'ok', 'termin', t.id));
+    end if;
+  end loop;
+  -- übernommene Spiele, die es in nuLiga nicht mehr gibt (abgesetzt?) – nur kommende
+  for t in select * from anw_termin where gruppe = p_gruppe and nuliga_schluessel is not null
+             and not (nuliga_schluessel = any (gesehen)) and datum >= current_date loop
+    liste := liste || jsonb_build_object('status', 'fehlt', 'termin', t.id, 'schluessel', t.nuliga_schluessel,
+      'datum', t.datum, 'zeit', to_char(t.beginn, 'HH24:MI'), 'gegner', t.titel, 'heim', t.heim, 'ort', t.ort);
+  end loop;
+  return jsonb_build_object('verbunden', true, 'team', g.nuliga_team, 'stand', st -> 'stand', 'link', st -> 'link',
+    'fehler', st -> 'fehler', 'spiele', liste);
+end $$;
+
+-- Gruppe mit einer Staffel verbinden (p_staffel null = trennen)
+create or replace function public.anw_t_nuliga_setzen(p_gruppe uuid, p_staffel text, p_team text) returns void
+language plpgsql security definer set search_path = public as $$
+declare ok boolean;
+begin
+  if not anw_darf(p_gruppe, true) then raise exception 'Keine Berechtigung.'; end if;
+  if p_staffel is not null then
+    if length(coalesce(trim(p_team), '')) not between 1 and 80 then raise exception 'Bitte den Teamnamen wie auf nuLiga angeben.'; end if;
+    if to_regclass('public.tw_nuliga_staffel') is null then raise exception 'nuLiga ist auf diesem Server nicht eingerichtet.'; end if;
+    execute 'select exists (select 1 from public.tw_nuliga_staffel where id = $1)' into ok using p_staffel;
+    if not ok then raise exception 'Diese nuLiga-Staffel ist unbekannt – bitte zuerst in trainerwerk eintragen.'; end if;
+  end if;
+  update anw_gruppe set nuliga_staffel = p_staffel, nuliga_team = case when p_staffel is null then null else trim(p_team) end
+   where id = p_gruppe;
+end $$;
+
+-- Mögliche Staffeln: Teams der MTV-Teamseite (öffentlich); die trainerwerk-Mannschaft gibt die Seite selbst mit
+create or replace function public.anw_t_nuliga_quellen() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r jsonb;
+begin
+  if not (anw_ist_trainer() or anw_ist_sparte()) then raise exception 'Keine Berechtigung.'; end if;
+  if to_regclass('public.mtvteam_eintrag') is null then return '[]'; end if;
+  execute 'select coalesce(jsonb_agg(jsonb_build_object(''staffel'', staffel, ''team'', team, ''name'', name, ''liga'', liga)
+            order by reihenfolge, name), ''[]'') from public.mtvteam_eintrag' into r;
+  return r;
+end $$;
+
+-- Spiele übernehmen bzw. Verlegung bestätigen (Werte kommen vom Server, nicht von der Seite)
+create or replace function public.anw_t_nuliga_uebernehmen(p_gruppe uuid, p_schluessel text[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare g anw_gruppe; e jsonb; n int := 0; tid uuid; stand jsonb;
+begin
+  if not anw_darf(p_gruppe, true) then raise exception 'Keine Berechtigung.'; end if;
+  select * into g from anw_gruppe where id = p_gruppe;
+  for e in select * from jsonb_array_elements(coalesce(anw_nuliga_spiele(g), '[]')) loop
+    continue when not ((e ->> 'schluessel') = any (p_schluessel));
+    stand := jsonb_build_object('datum', e ->> 'datum', 'zeit', e ->> 'zeit', 'ort', coalesce(e ->> 'ort', ''));
+    tid := null;
+    select id into tid from anw_termin where gruppe = p_gruppe and nuliga_schluessel = e ->> 'schluessel';
+    if tid is null then
+      insert into anw_termin (gruppe, art, datum, beginn, titel, heim, ort, nuliga_schluessel, nuliga_stand)
+      values (p_gruppe, 'spiel', (e ->> 'datum')::date, nullif(e ->> 'zeit', '')::time, left(e ->> 'gegner', 80),
+              (e ->> 'heim')::boolean, left(nullif(e ->> 'ort', ''), 120), e ->> 'schluessel', stand);
+    else
+      update anw_termin set datum = (e ->> 'datum')::date, beginn = nullif(e ->> 'zeit', '')::time,
+             ort = coalesce(left(nullif(e ->> 'ort', ''), 120), ort), nuliga_stand = stand, geaendert = now()
+       where id = tid;
+    end if;
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
+-- Abweichung ignorieren: nuLiga-Stand als gesehen merken, Termin bleibt; in nuLiga verschwunden → Verknüpfung lösen
+create or replace function public.anw_t_nuliga_ignorieren(p_termin uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare t anw_termin; g anw_gruppe; e jsonb;
+begin
+  select * into t from anw_termin where id = p_termin;
+  if t.id is null or not anw_darf(t.gruppe, true) then raise exception 'Keine Berechtigung.'; end if;
+  select * into g from anw_gruppe where id = t.gruppe;
+  select x into e from jsonb_array_elements(coalesce(anw_nuliga_spiele(g), '[]')) x where x ->> 'schluessel' = t.nuliga_schluessel;
+  if e is null then update anw_termin set nuliga_schluessel = null, nuliga_stand = null where id = p_termin;
+  else update anw_termin set nuliga_stand = jsonb_build_object('datum', e ->> 'datum', 'zeit', e ->> 'zeit', 'ort', coalesce(e ->> 'ort', ''))
+        where id = p_termin; end if;
+end $$;
+
+-- Meldungen für trainerwerk: Abweichungen in allen Gruppen, die das Konto bearbeiten darf
+create or replace function public.anw_t_nuliga_meldungen() returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare g record; r jsonb := '[]'; x jsonb; e jsonb;
+begin
+  if not anw_ist_trainer() then return '[]'; end if;
+  for g in select id, name from anw_gruppe where nuliga_staffel is not null and anw_darf(id, true) loop
+    x := anw_t_nuliga(g.id);
+    for e in select * from jsonb_array_elements(coalesce(x -> 'spiele', '[]')) loop
+      if e ->> 'status' in ('geaendert', 'fehlt') then
+        r := r || (e || jsonb_build_object('gruppe', g.id, 'gruppe_name', g.name, 'link', x -> 'link'));
+      end if;
+    end loop;
+  end loop;
+  return r;
+end $$;
+
+revoke all on function public.anw_nuliga_spiele(public.anw_gruppe), public.anw_t_nuliga(uuid),
+  public.anw_t_nuliga_setzen(uuid, text, text), public.anw_t_nuliga_quellen(), public.anw_t_nuliga_uebernehmen(uuid, text[]),
+  public.anw_t_nuliga_ignorieren(uuid), public.anw_t_nuliga_meldungen() from public, anon, authenticated;
+grant execute on function public.anw_t_nuliga(uuid), public.anw_t_nuliga_setzen(uuid, text, text), public.anw_t_nuliga_quellen(),
+  public.anw_t_nuliga_uebernehmen(uuid, text[]), public.anw_t_nuliga_ignorieren(uuid), public.anw_t_nuliga_meldungen() to authenticated;
 
 notify pgrst, 'reload schema';

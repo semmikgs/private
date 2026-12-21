@@ -19,6 +19,16 @@ Trikotnummer, Codes, Zu-/Absagen und Statistik bleiben in der Anwesenheit. Abgle
 Mitglieder → neue Spieler ohne Code, Namensänderungen übernehmen, entfernte Mitglieder → inaktiv. Alte Gruppen lassen sich unter
 ☰ → Gruppe verknüpfen (Zuordnung über gleiche Namen, fehlende werden in der Konto-Gruppe ergänzt).
 
+## nuLiga-Spiele
+Eine Gruppe kann mit einer nuLiga-Mannschaft verbunden werden (☰ → Gruppe → nuLiga; Auswahl aus der eigenen
+trainerwerk-Einrichtung oder der MTV-Teamseite). Die Anwesenheit ruft nuLiga **nicht selbst** ab, sondern liest nur die
+Daten, die trainerwerk/Teamseite ohnehin sparsam holen (`tw_nuliga_staffel`). Unter „Kalender“ stehen noch nicht
+übernommene Spiele zum Anhaken bereit; übernommene Spiele merken Spielnummer und Stand. Weicht nuLiga später ab
+(Datum, Zeit, Halle) oder fehlt ein Spiel, meldet das die Startseite, der Kalender und trainerwerk – mit Link zur
+nuLiga-Seite; der Trainer übernimmt oder ignoriert. Erst nach dem Übernehmen sehen die Eltern die neue Zeit (mit „verlegt“).
+Zu- und Absagen bleiben dabei erhalten. ☰ → „Saison einrichten“ führt durch Trainingszeiten, Trainings bis Saisonende
+und Spiele (aus nuLiga oder als eingefügte Liste).
+
 ## Funktionen
 - **Eltern:** kommende Termine (Liste + Kalender), „Dabei“/„Absage“ mit optionalem Grund und Nachricht an den Trainer,
   sehen Vornamen + Zu-/Absage der eigenen Gruppe (keine Gründe), Saisonbilanz des eigenen Kindes.
