@@ -8,5 +8,5 @@
     "server/setup.sql",
     "server/002_verein.sql"
   ],
-  "hinweis": "setup.sql: nuLiga-Spiele – Gruppen können mit einer nuLiga-Mannschaft verbunden werden (neue Spalten anw_gruppe.nuliga_staffel/nuliga_team, anw_termin.nuliga_schluessel/nuliga_stand/geaendert); die Anwesenheit liest nur die vorhandenen Abrufdaten aus tw_nuliga_staffel (kein eigener Abruf), schlägt Spiele vor und meldet Verlegungen; keine Daten werden gelöscht."
+  "hinweis": "setup.sql: nuLiga-Spiele – Gruppen können mit einer nuLiga-Mannschaft verbunden werden (neue Spalten, keine Daten gelöscht); die Anwesenheit liest nur vorhandene Abrufdaten, meldet bei fehlenden Daten nichts als abgesetzt, verbindet von Hand eingetragene Spiele statt sie zu verdoppeln und hält die Staffel nur bei aktivem Aufruf im sparsamen Abruf (angefragt, höchstens alle 10 min)."
 }

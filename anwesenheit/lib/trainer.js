@@ -229,15 +229,15 @@ async function nuligaLaden() {
 function nlZeile(x, auswahl) {
   const w = x.heim ? 'Heim gegen' : 'Auswärts bei';
   const wann = `${deDatum(x.datum)} ${esc(x.zeit || '')}`;
-  if (x.status === 'neu') return `<label class="nl-z"><input type="checkbox" data-nl-neu="${esc(x.schluessel)}" ${auswahl ? 'checked' : ''}>
-      <span><b>${wann}</b> · ${w} ${esc(x.gegner || '?')}<small>${esc(x.ort || '')}</small></span></label>`;
+  if (x.status === 'neu') return `<label class="nl-z"><input type="checkbox" data-nl-neu="${esc(x.schluessel)}" ${auswahl && !x.vorhanden ? 'checked' : ''}>
+      <span><b>${wann}</b> · ${w} ${esc(x.gegner || '?')}<small>${esc(x.ort || '')}</small>${x.vorhanden ? `<small style="color:#b45309">Am ${deDatum(x.datum)} gibt es schon ein Spiel – Übernehmen verbindet es (Zu-/Absagen bleiben).</small>` : ''}</span></label>`;
   const alt = x.alt ? `${deDatum(x.alt.datum)} ${esc(x.alt.zeit || '')}${x.alt.ort && x.alt.ort !== x.ort ? ' · ' + esc(x.alt.ort) : ''}` : '';
   return `<div class="nl-z warn"><span><b>${w} ${esc(x.gegner || '?')}</b>
       <small>${x.status === 'fehlt' ? `${wann} – steht nicht mehr in nuLiga (abgesetzt?)` : `bisher ${alt} → nuLiga: ${wann}${x.ort ? ' · ' + esc(x.ort) : ''}`}</small>
       <span class="row" style="margin-top:6px">${x.status === 'geaendert' ? `<button class="btn sm pri" data-nl-ok="${esc(x.schluessel)}">Übernehmen</button>` : ''}
         <button class="btn sm" data-nl-ign="${esc(x.termin)}">${x.status === 'fehlt' ? 'Verknüpfung lösen' : 'Ignorieren'}</button>
         ${x.status === 'fehlt' ? `<button class="btn sm" data-open="${esc(x.termin)}">Termin öffnen</button>` : ''}
-        ${NL_LINK(NL && NL.link) ? `<a class="btn sm" href="${esc(NL.link)}" target="_blank" rel="noopener">auf nuLiga prüfen ↗</a>` : ''}</span></span></div>`;
+        ${NL_LINK(NL && NL.link) ? `<a class="btn sm" href="${esc(NL.link)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">auf nuLiga prüfen ↗</a>` : ''}</span></span></div>`;
 }
 async function nuligaBox(box) {
   if (!box) return;
@@ -248,13 +248,21 @@ async function nuligaBox(box) {
   }
   const neu = d.spiele.filter(x => x.status === 'neu'), warn = d.spiele.filter(x => x.status === 'geaendert' || x.status === 'fehlt');
   const ok = d.spiele.filter(x => x.status === 'ok').length;
+  const standTxt = d.stand ? new Date(d.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–';
+  const linkNL = NL_LINK(d.link) ? ` <a href="${esc(d.link)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">nuLiga-Seite ↗</a>` : '';
+  if (d.daten_fehlen) {
+    box.innerHTML = `<div class="card"><b>Spiele aus nuLiga · ${esc(d.team || '')}</b>
+      <p class="muted" style="margin:4px 0 0">nuLiga-Daten sind gerade nicht verfügbar (Stand ${standTxt}). Übernommene Spiele bleiben unverändert; die Daten werden beim nächsten Abruf aktualisiert.${linkNL}</p></div>`;
+    return;
+  }
   box.innerHTML = `<div class="card" id="nl-karte"><div class="row"><b class="grow">Spiele aus nuLiga · ${esc(d.team || '')}</b>
-      <span class="muted">Stand ${d.stand ? new Date(d.stand).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : '–'}</span></div>
+      <span class="muted">Stand ${standTxt}</span></div>
+    ${d.alt ? `<p class="hinweis" style="color:#b45309">nuLiga-Daten vom ${standTxt} – werden beim nächsten Abruf aktualisiert.${linkNL}</p>` : ''}
     ${warn.length ? `<div class="wk" style="color:#b45309">Änderungen prüfen (${warn.length})</div>${warn.map(x => nlZeile(x)).join('')}` : ''}
     ${neu.length ? `<div class="wk">Noch nicht übernommen (${neu.length})</div>${neu.map(x => nlZeile(x, true)).join('')}
        ${rw() ? '<div class="row" style="margin-top:8px"><button class="btn pri sm" id="nl-ueb">Ausgewählte als Spiele übernehmen</button><button class="btn sm" id="nl-alle">alle an/aus</button></div>' : ''}` : ''}
     ${!neu.length && !warn.length ? `<p class="muted">Alle ${ok} kommenden Spiele sind übernommen und aktuell. ✓</p>` : (ok ? `<p class="hinweis">${ok} Spiel(e) bereits übernommen und aktuell.</p>` : '')}
-    <p class="hinweis">Die Daten kommen aus dem gewohnten sparsamen nuLiga-Abruf (etwa täglich). Kurzfristige Verlegungen bitte auf nuLiga prüfen.</p></div>`;
+    <p class="hinweis">Die Daten kommen aus dem sparsamen nuLiga-Abruf (nur bei Bedarf, wenn jemand sie aufruft). Kurzfristige Verlegungen bitte auf nuLiga prüfen.</p></div>`;
   if (!rw()) box.querySelectorAll('button[data-nl-ok],button[data-nl-ign],input[data-nl-neu]').forEach(b => b.disabled = true);
   const nach = async (fn, txt) => { await knopf(null, async () => { await fn(); await laden(); toast(txt); }); };
   if ($('#nl-ueb')) $('#nl-ueb').onclick = () => {
@@ -280,7 +288,7 @@ async function nuligaWahl(box) {
   const g = gruppe(); if (!box) return;
   if (g.nuliga_staffel) {
     const d = await nuligaLaden();
-    box.innerHTML = `<p>Verbunden mit <b>${esc(g.nuliga_team)}</b>${d && NL_LINK(d.link) ? ` · <a href="${esc(d.link)}" target="_blank" rel="noopener">nuLiga-Seite ↗</a>` : ''}.</p>
+    box.innerHTML = `<p>Verbunden mit <b>${esc(g.nuliga_team)}</b>${d && NL_LINK(d.link) ? ` · <a href="${esc(d.link)}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer">nuLiga-Seite ↗</a>` : ''}.</p>
       <p class="muted">Spiele stehen unter „Kalender“ zum Übernehmen bereit; Verlegungen erscheinen dort, auf der Startseite und in trainerwerk.</p>
       ${rw() ? '<button class="btn sm del" id="nl-trennen">Verbindung trennen</button>' : ''}`;
     if ($('#nl-trennen')) $('#nl-trennen').onclick = e => knopf(e.target, async () => {
@@ -311,6 +319,7 @@ async function saisonAssistent() {
   const bis = (+heute.slice(0, 4) + (+heute.slice(5, 7) >= 7 ? 1 : 0)) + '-06-30';
   const nl = g.nuliga_staffel ? await nuligaLaden() : null;
   const neu = nl && nl.verbunden ? nl.spiele.filter(x => x.status === 'neu') : [];
+  const nlHinweis = nl && nl.verbunden && (nl.daten_fehlen || nl.alt) ? `<p class="hinweis" style="color:#b45309">${nl.daten_fehlen ? 'nuLiga-Daten sind gerade nicht verfügbar' : 'nuLiga-Daten vom ' + new Date(nl.stand).toLocaleDateString('de-DE')} – werden beim nächsten Abruf aktualisiert.</p>` : '';
   $('#info-in').innerHTML = `<h3>Saison einrichten · ${esc(g.name)}</h3>
     <div class="wk">1 · Trainingszeiten</div>
     <p>${zs.length ? zs.map(z => WT[z.tag] + ' ' + z.beginn + '–' + z.ende + (z.ort ? ' · ' + esc(z.ort) : '')).join('<br>') : '<span class="muted">Noch keine eingetragen.</span>'}</p>
@@ -319,7 +328,7 @@ async function saisonAssistent() {
     ${zs.length ? `<form class="row" id="sa-serie"><label class="muted">von <input type="date" name="von" value="${heute}"></label><label class="muted">bis <input type="date" name="bis" value="${bis}"></label><button class="btn sm pri">Vorschau ›</button></form>
       <p class="hinweis">Ferien und Feiertage (Niedersachsen) werden ausgelassen, vorhandene Trainings nicht doppelt angelegt.</p>` : '<p class="muted">Erst Trainingszeiten eintragen.</p>'}
     <div class="wk">3 · Spiele</div>
-    ${nl && nl.verbunden ? (neu.length ? `<p>${neu.length} Spiel(e) aus nuLiga noch nicht übernommen.</p><button class="btn sm pri" id="sa-nl">Alle ${neu.length} übernehmen</button>` : '<p class="muted">Alle Spiele aus nuLiga sind übernommen. ✓</p>')
+    ${nlHinweis}${nl && nl.verbunden ? (neu.length ? `<p>${neu.length} Spiel(e) aus nuLiga noch nicht übernommen.</p><button class="btn sm pri" id="sa-nl">Alle ${neu.length} übernehmen</button>` : (nl.daten_fehlen ? '' : '<p class="muted">Alle Spiele aus nuLiga sind übernommen. ✓</p>'))
       : `<p class="muted">Nicht mit nuLiga verbunden – <a href="#" id="sa-verb">verbinden</a> oder Spiele hier einfügen (eine Zeile pro Spiel, z. B. aus dem nuLiga-Spielplan kopiert):</p>
          <textarea id="sa-liste" placeholder="Sa 17.01.2027 10:00 MTV Schwarmstedt – TSV Walsrode&#10;So 25.01.2027 14:30 HSG Heidmark – MTV Schwarmstedt"></textarea>
          <div class="row" style="margin-top:6px"><input id="sa-team" placeholder="Eigener Teamname (für Heim/Auswärts)" value="${esc(g.nuliga_team || '')}" class="grow"><button class="btn sm" id="sa-pruefen">Prüfen ›</button></div><div id="sa-vorschau"></div>`}

@@ -679,15 +679,27 @@ begin
   select * into g from anw_gruppe where id = p_gruppe;
   sp := anw_nuliga_spiele(g);
   if sp is null then return jsonb_build_object('verbunden', false); end if;
+  -- aktiver Zugriff hält die Staffel im (sparsamen) Abruf – höchstens alle 10 min ein Schreibvorgang
+  execute 'update public.tw_nuliga_staffel set angefragt = now() where id = $1 and angefragt < now() - interval ''10 minutes'''
+    using g.nuliga_staffel;
   execute 'select jsonb_build_object(''stand'', stand, ''link'', link, ''fehler'', fehler) from public.tw_nuliga_staffel where id = $1'
     into st using g.nuliga_staffel;
+  -- Staffel fehlt, keine Daten oder keine Spiele für das Team: nichts als „abgesetzt“ melden
+  if jsonb_array_length(sp) = 0 then
+    return jsonb_build_object('verbunden', true, 'daten_fehlen', true, 'team', g.nuliga_team, 'stand', st -> 'stand',
+      'alt', coalesce((st ->> 'stand')::timestamptz < now() - interval '3 days', false),
+      'link', st -> 'link', 'fehler', st -> 'fehler', 'spiele', '[]'::jsonb);
+  end if;
   for e in select * from jsonb_array_elements(sp) loop
     t := null;
     select * into t from anw_termin where gruppe = p_gruppe and nuliga_schluessel = e ->> 'schluessel';
     gesehen := gesehen || (e ->> 'schluessel');
     if t.id is null then
       continue when (e ->> 'datum')::date < current_date;            -- vergangene nicht mehr vorschlagen
-      liste := liste || (e || jsonb_build_object('status', 'neu'));
+      -- schon von Hand eingetragenes Spiel am selben Tag? Dann nicht vorab anhaken, beim Übernehmen verbinden
+      liste := liste || (e || jsonb_build_object('status', 'neu', 'vorhanden',
+        (select to_jsonb(v.id) from anw_termin v where v.gruppe = p_gruppe and v.art = 'spiel' and v.nuliga_schluessel is null
+           and v.datum = (e ->> 'datum')::date order by v.beginn nulls last limit 1)));
     elsif (t.nuliga_stand ->> 'datum') is distinct from (e ->> 'datum') or (t.nuliga_stand ->> 'zeit') is distinct from (e ->> 'zeit')
        or coalesce(t.nuliga_stand ->> 'ort', '') is distinct from coalesce(e ->> 'ort', '') then
       liste := liste || (e || jsonb_build_object('status', 'geaendert', 'termin', t.id,
@@ -703,6 +715,7 @@ begin
       'datum', t.datum, 'zeit', to_char(t.beginn, 'HH24:MI'), 'gegner', t.titel, 'heim', t.heim, 'ort', t.ort);
   end loop;
   return jsonb_build_object('verbunden', true, 'team', g.nuliga_team, 'stand', st -> 'stand', 'link', st -> 'link',
+    'alt', coalesce((st ->> 'stand')::timestamptz < now() - interval '3 days', false),
     'fehler', st -> 'fehler', 'spiele', liste);
 end $$;
 
@@ -746,13 +759,27 @@ begin
     stand := jsonb_build_object('datum', e ->> 'datum', 'zeit', e ->> 'zeit', 'ort', coalesce(e ->> 'ort', ''));
     tid := null;
     select id into tid from anw_termin where gruppe = p_gruppe and nuliga_schluessel = e ->> 'schluessel';
+    if tid is null then          -- von Hand eingetragenes Spiel am selben Tag: verbinden (Zu-/Absagen bleiben)
+      select id into tid from anw_termin where gruppe = p_gruppe and art = 'spiel' and nuliga_schluessel is null
+         and datum = (e ->> 'datum')::date order by beginn nulls last limit 1;
+      if tid is not null then
+        update anw_termin set nuliga_schluessel = e ->> 'schluessel', nuliga_stand = stand,
+               beginn = coalesce(nullif(e ->> 'zeit', '')::time, beginn), ort = coalesce(left(nullif(e ->> 'ort', ''), 120), ort)
+         where id = tid;
+        n := n + 1;
+        continue;
+      end if;
+    end if;
     if tid is null then
       insert into anw_termin (gruppe, art, datum, beginn, titel, heim, ort, nuliga_schluessel, nuliga_stand)
       values (p_gruppe, 'spiel', (e ->> 'datum')::date, nullif(e ->> 'zeit', '')::time, left(e ->> 'gegner', 80),
               (e ->> 'heim')::boolean, left(nullif(e ->> 'ort', ''), 120), e ->> 'schluessel', stand);
     else
+      -- „verlegt“ nur, wenn sich Datum, Zeit oder Ort wirklich ändern
       update anw_termin set datum = (e ->> 'datum')::date, beginn = nullif(e ->> 'zeit', '')::time,
-             ort = coalesce(left(nullif(e ->> 'ort', ''), 120), ort), nuliga_stand = stand, geaendert = now()
+             ort = coalesce(left(nullif(e ->> 'ort', ''), 120), ort), nuliga_stand = stand,
+             geaendert = case when datum is distinct from (e ->> 'datum')::date or beginn is distinct from nullif(e ->> 'zeit', '')::time
+                                or ort is distinct from coalesce(left(nullif(e ->> 'ort', ''), 120), ort) then now() else geaendert end
        where id = tid;
     end if;
     n := n + 1;
@@ -768,6 +795,9 @@ begin
   select * into t from anw_termin where id = p_termin;
   if t.id is null or not anw_darf(t.gruppe, true) then raise exception 'Keine Berechtigung.'; end if;
   select * into g from anw_gruppe where id = t.gruppe;
+  if jsonb_array_length(coalesce(anw_nuliga_spiele(g), '[]')) = 0 then
+    raise exception 'nuLiga-Daten sind gerade nicht verfügbar – bitte später erneut versuchen.';
+  end if;
   select x into e from jsonb_array_elements(coalesce(anw_nuliga_spiele(g), '[]')) x where x ->> 'schluessel' = t.nuliga_schluessel;
   if e is null then update anw_termin set nuliga_schluessel = null, nuliga_stand = null where id = p_termin;
   else update anw_termin set nuliga_stand = jsonb_build_object('datum', e ->> 'datum', 'zeit', e ->> 'zeit', 'ort', coalesce(e ->> 'ort', ''))
